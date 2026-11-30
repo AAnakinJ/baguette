@@ -85,6 +85,10 @@ pub struct Invocation {
     pub system_prompt: Option<String>,
     /// `--safe-mode`: no CLAUDE.md, skills, plugins, hooks or MCP from the user's setup.
     pub safe_mode: bool,
+    /// `--strict-mcp-config` with no configuration: none of the user's connectors are loaded.
+    pub no_connectors: bool,
+    /// `--include-partial-messages`: usage as it streams, so that a stopped run is counted fully.
+    pub partial_messages: bool,
     pub json_schema: Option<serde_json::Value>,
     pub resume_session: Option<String>,
     pub add_dirs: Vec<PathBuf>,
@@ -141,6 +145,12 @@ impl Invocation {
         }
         if self.safe_mode {
             a.push("--safe-mode".into());
+        }
+        if self.no_connectors {
+            a.push("--strict-mcp-config".into());
+        }
+        if self.partial_messages {
+            a.push("--include-partial-messages".into());
         }
         if let Some(s) = &self.json_schema {
             a.push("--json-schema".into());
@@ -222,6 +232,7 @@ mod tests {
         assert!(!a.contains(&"--no-session-persistence".to_string()));
         // the prompt never appears on the command line (it goes through stdin)
         assert!(!a.contains(&"hello".to_string()));
+        assert!(!a.contains(&"--strict-mcp-config".to_string()) && !a.contains(&"--include-partial-messages".to_string()));
     }
 
     #[test]
@@ -237,7 +248,10 @@ mod tests {
         inv.disallowed_tools = vec!["Bash(git push *)".into()];
         inv.json_schema = Some(serde_json::json!({"type":"object"}));
         inv.persist_session = false;
+        inv.no_connectors = true;
+        inv.partial_messages = true;
         let a = inv.args();
+        assert!(a.contains(&"--strict-mcp-config".to_string()) && a.contains(&"--include-partial-messages".to_string()));
         assert_eq!(a[pos(&a, "--model") + 1], "sonnet");
         assert_eq!(a[pos(&a, "--effort") + 1], "high");
         assert_eq!(a[pos(&a, "--permission-mode") + 1], "acceptEdits");

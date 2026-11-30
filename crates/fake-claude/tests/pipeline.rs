@@ -534,6 +534,7 @@ async fn questions_only_read_the_project() {
     let args = args_of(&calls[0]);
     let tools = &args[args.iter().position(|a| a == "--tools").unwrap() + 1];
     assert!(["Read", "Glob", "Grep"].iter().all(|t| tools.contains(t)) && !tools.contains("Write") && !tools.contains("Bash") && !tools.contains("Edit"), "{tools}");
+    assert!(args.iter().any(|a| a == "--strict-mcp-config"), "the user's connectors are not loaded for a question");
     assert!(!args.iter().any(|a| a == "--json-schema"));
     assert!(calls[0]["prompt_head"].as_str().unwrap().contains("Do not modify"));
     // It counts in the spending like everything else, and shows in the history.
@@ -692,14 +693,16 @@ async fn express_path_skips_preparation_and_is_checked_by_the_projects_tests() {
 
 #[tokio::test]
 async fn the_automatic_correction_never_costs_more_than_the_first_attempt() {
-    let heavy = json!({"input_tokens": 20000, "output_tokens": 1000});
+    // Mostly output, which the stream only gives at the end of each message, and a Claude Code that
+    // counts three times the app's list prices ($0.22 here): both must be reflected in the stop.
+    let heavy = json!({"input_tokens": 1000, "output_tokens": 2000});
     let e = env(json!({
         "grill": {"ready": true, "questions": []},
         "brief": brief(json!([
             {"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}},
             {"id": "c2", "description": "Readable on a phone", "check": {"kind": "judge"}}
         ]), "small"),
-        "task": {"files": {"index.html": "<h1>Bakery</h1>"}, "text": "done", "steps": 2, "usage_per_step": heavy},
+        "task": {"files": {"index.html": "<h1>Bakery</h1>"}, "text": "done", "steps": 10, "usage_per_step": heavy, "cost": 0.66},
         "resume_task": {"text": "still adjusting the layout", "steps": 40, "usage_per_step": heavy},
         "judge": [
             {"results": [{"id": "c2", "passed": false, "evidence": "mobile.png: the title overflows"}]},
@@ -714,7 +717,9 @@ async fn the_automatic_correction_never_costs_more_than_the_first_attempt() {
     assert_eq!(t.attempts.len(), 2);
     let (first, second) = (&t.attempts[0], &t.attempts[1]);
     assert_eq!(second.stopped, Some(StopReason::RetryLimit), "the 40-step correction is cut at the first attempt's cost");
-    assert!(second.cost_usd <= first.cost_usd + 0.1, "first ${:.3}, correction ${:.3}", first.cost_usd, second.cost_usd);
+    assert!((e.store.price_scale(first.model.as_deref().unwrap()) - 3.0).abs() < 0.05);
+    assert!((0.64..=0.76).contains(&second.cost_usd), "first ${:.3}, correction ${:.3}", first.cost_usd, second.cost_usd);
+    assert!((t.total_cost_usd - e.store.spent().unwrap().today_usd).abs() < 1e-6, "what is shown is what is counted");
     // Stopped at its limit, the work is still verified: here the remark is already fixed.
     assert_eq!(t.status, TaskStatus::Done, "{:?}", t.report);
     assert!(t.report.as_ref().unwrap().items.iter().all(|i| i.status == ItemStatus::Passed));

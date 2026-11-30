@@ -254,7 +254,7 @@
     "autoRetry": "If a criterion fails, fix it automatically once",
     "autoRetryHelp": "Claude Code continues in the same session with the reviewer's findings. Your caps still apply.",
     "express": "Express path for small precise requests",
-    "expressHelp": "When a request names code (a function, a file, a command) and the project has tests, Baguette skips the preparation and checks the result with the project's tests only. Faster and cheaper."
+    "expressHelp": "When a request names code (a function, a file, a command) and the project has tests, Baguette skips the preparation and checks the result with the project's tests only."
   },
   "errors": {
     "claude_not_found": "Claude Code was not found on this computer.",
@@ -547,7 +547,7 @@
     "modeTask": "Task",
     "modeQuestion": "Question",
     "placeholder": "For example: where is the contact form handled? Why is the page slow on phones?",
-    "hint": "Claude Code only reads your project: nothing is changed. No brief and no checks, so it is fast and cheap.",
+    "hint": "Claude Code only reads your project: nothing is changed. No brief, no quote and no checks.",
     "submit": "Ask",
     "searching": "Looking through your project",
     "reading": "Reading the files…",

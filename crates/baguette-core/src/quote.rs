@@ -50,7 +50,7 @@ pub fn prior_tokens(size: TaskSize) -> TokenUsage {
         TaskSize::Large => (8_000, 250_000, 5_000_000, 70_000),
         TaskSize::Huge => (15_000, 600_000, 14_000_000, 180_000),
     };
-    TokenUsage { input_tokens: input, output_tokens: output, cache_creation_input_tokens: cache_write, cache_read_input_tokens: cache_read }
+    TokenUsage { input_tokens: input, output_tokens: output, cache_creation_input_tokens: cache_write, cache_read_input_tokens: cache_read, ..Default::default() }
 }
 
 /// Helper calls (lean mode), measured on 2026-11-24: grill ≈ $0.03, brief ≈ $0.05,
@@ -99,6 +99,7 @@ pub fn estimate_tokens(size: TaskSize, effort: Effort, project_factor: f64) -> T
         output_tokens: work(p.output_tokens),
         cache_creation_input_tokens: setup(p.cache_creation_input_tokens),
         cache_read_input_tokens: work(p.cache_read_input_tokens),
+        ..Default::default()
     }
 }
 

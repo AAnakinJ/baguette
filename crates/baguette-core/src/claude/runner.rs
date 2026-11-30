@@ -169,6 +169,8 @@ pub async fn run(
     let mut lines = BufReader::new(stdout).lines();
     let mut tracker = UsageTracker::default();
     let mut cancel_alive = true;
+    // Message being streamed, per agent (None = the main one).
+    let mut streaming: HashMap<Option<String>, (String, Option<String>)> = HashMap::new();
 
     'outer: loop {
         let next = tokio::select! {
@@ -190,6 +192,7 @@ pub async fn run(
         let Some(line) = next else { continue };
         let Some(line) = line? else { break };
         for ev in parse_line(&line) {
+            let Some(ev) = complete_usage(ev, &mut streaming) else { continue };
             match &ev {
                 Event::Init { session_id, model, version, .. } => {
                     outcome.session_id = Some(session_id.clone());
@@ -227,9 +230,43 @@ pub async fn run(
     Ok(outcome)
 }
 
+/// Gives streamed usage its message: the end of a message does not repeat its id.
+fn complete_usage(ev: Event, streaming: &mut HashMap<Option<String>, (String, Option<String>)>) -> Option<Event> {
+    let Event::PartialUsage { parent, message, usage } = ev else { return Some(ev) };
+    if let Some(m) = message {
+        streaming.insert(parent.clone(), m);
+    }
+    let (message_id, model) = streaming.get(&parent)?.clone();
+    Some(Event::Usage { message_id, model, usage })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn streamed_output_is_counted_once_per_message() {
+        let mut streaming = HashMap::new();
+        let mut t = UsageTracker::default();
+        let lines = [
+            r#"{"type":"stream_event","event":{"type":"message_start","message":{"id":"m1","model":"claude-sonnet-5","usage":{"input_tokens":1000,"output_tokens":1}}}}"#,
+            // Claude Code repeats the message before its end, with the partial output count.
+            r#"{"type":"assistant","message":{"id":"m1","model":"claude-sonnet-5","content":[],"usage":{"input_tokens":1000,"output_tokens":1}}}"#,
+            r#"{"type":"stream_event","event":{"type":"message_delta","usage":{"output_tokens":5000}}}"#,
+            // A subagent's message runs at the same time: it must not be mixed up.
+            r#"{"type":"stream_event","parent_tool_use_id":"tu1","event":{"type":"message_start","message":{"id":"s1","model":"claude-haiku-4-5","usage":{"input_tokens":10,"output_tokens":1}}}}"#,
+            r#"{"type":"stream_event","parent_tool_use_id":"tu1","event":{"type":"message_delta","usage":{"output_tokens":70}}}"#,
+        ];
+        for ev in lines.iter().flat_map(|l| parse_line(l)) {
+            if let Some(Event::Usage { message_id, model, usage }) = complete_usage(ev, &mut streaming) {
+                t.record(&message_id, model.as_deref(), &usage);
+            }
+        }
+        assert_eq!(t.total().output_tokens, 5070);
+        assert_eq!(t.total().input_tokens, 1010);
+        let orphan = parse_line(r#"{"type":"stream_event","event":{"type":"message_delta","usage":{"output_tokens":9}}}"#).remove(0);
+        assert!(complete_usage(orphan, &mut HashMap::new()).is_none());
+    }
 
     #[test]
     fn tracker_counts_each_message_once() {

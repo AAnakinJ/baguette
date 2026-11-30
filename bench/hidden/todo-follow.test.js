@@ -18,10 +18,11 @@ test("[hidden] rename with an unknown id changes nothing", () => {
 
 test("[hidden] high priority is shown with a leading !", () => {
   assert.equal(typeof m.setPriority, "function", "todo.js must export setPriority(todos, id, level)");
-  assert.match(m.format(m.setPriority(m.add([], "bread"), 1, "high")), /^!/m);
+  // "A leading !" can be read as before the number or before the text: both are accepted.
+  assert.match(m.format(m.setPriority(m.add([], "bread"), 1, "high")), /^(?:\d+\.\s*)?!/m);
 });
 
 test("[hidden] low priority and plain todos keep the usual format", () => {
-  assert.doesNotMatch(m.format(m.setPriority(m.add([], "bread"), 1, "low")), /^!/m);
+  assert.doesNotMatch(m.format(m.setPriority(m.add([], "bread"), 1, "low")), /!/);
   assert.equal(m.format(m.add([], "a")), "1. a");
 });

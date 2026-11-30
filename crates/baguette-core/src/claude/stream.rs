@@ -11,6 +11,9 @@ pub struct TokenUsage {
     pub output_tokens: u64,
     pub cache_creation_input_tokens: u64,
     pub cache_read_input_tokens: u64,
+    /// Part of `cache_creation_input_tokens` written for one hour (billed 2x input, not 1.25x).
+    #[serde(default)]
+    pub cache_creation_1h_input_tokens: u64,
 }
 
 impl TokenUsage {
@@ -21,6 +24,7 @@ impl TokenUsage {
             output_tokens: g("output_tokens"),
             cache_creation_input_tokens: g("cache_creation_input_tokens"),
             cache_read_input_tokens: g("cache_read_input_tokens"),
+            cache_creation_1h_input_tokens: v.pointer("/cache_creation/ephemeral_1h_input_tokens").and_then(Value::as_u64).unwrap_or(0),
         }
     }
     pub fn add(&mut self, o: &TokenUsage) {
@@ -28,6 +32,7 @@ impl TokenUsage {
         self.output_tokens += o.output_tokens;
         self.cache_creation_input_tokens += o.cache_creation_input_tokens;
         self.cache_read_input_tokens += o.cache_read_input_tokens;
+        self.cache_creation_1h_input_tokens += o.cache_creation_1h_input_tokens;
     }
     /// Field-wise maximum (stream events may repeat a message's usage).
     pub fn max(&self, o: &TokenUsage) -> TokenUsage {
@@ -36,6 +41,7 @@ impl TokenUsage {
             output_tokens: self.output_tokens.max(o.output_tokens),
             cache_creation_input_tokens: self.cache_creation_input_tokens.max(o.cache_creation_input_tokens),
             cache_read_input_tokens: self.cache_read_input_tokens.max(o.cache_read_input_tokens),
+            cache_creation_1h_input_tokens: self.cache_creation_1h_input_tokens.max(o.cache_creation_1h_input_tokens),
         }
     }
     pub fn total(&self) -> u64 {
@@ -122,6 +128,15 @@ pub enum Event {
         model: Option<String>,
         usage: TokenUsage,
     },
+    /// Usage of a message being streamed (`--include-partial-messages`). The start names the
+    /// message, the end only carries the totals: the runner turns both into `Usage`.
+    PartialUsage {
+        /// Set for a subagent's messages.
+        parent: Option<String>,
+        /// (id, model), on the start only.
+        message: Option<(String, Option<String>)>,
+        usage: TokenUsage,
+    },
     ApiError {
         code: String,
         message: String,
@@ -200,6 +215,7 @@ pub fn parse_line(line: &str) -> Vec<Event> {
             other => vec![Event::Other { raw_type: format!("system/{other}") }],
         },
         "assistant" => parse_assistant(&v),
+        "stream_event" => parse_partial(&v).into_iter().collect(),
         "user" => parse_user(&v),
         "result" => vec![Event::Result { result: parse_result(&v) }],
         t if t.contains("rate_limit") => vec![Event::RateLimit { info: RateLimitInfo::from_value(&v) }],
@@ -243,6 +259,20 @@ fn parse_assistant(v: &Value) -> Vec<Event> {
         }
     }
     out
+}
+
+/// Only the start and the end of a streamed message carry usage; every other chunk is ignored.
+fn parse_partial(v: &Value) -> Option<Event> {
+    let ev = v.get("event")?;
+    let parent = opt_s(v, "parent_tool_use_id");
+    match ev.get("type").and_then(Value::as_str)? {
+        "message_start" => {
+            let msg = ev.get("message")?;
+            Some(Event::PartialUsage { parent, message: Some((s(msg, "id"), opt_s(msg, "model"))), usage: TokenUsage::from_value(msg.get("usage")?) })
+        }
+        "message_delta" => Some(Event::PartialUsage { parent, message: None, usage: TokenUsage::from_value(ev.get("usage")?) }),
+        _ => None,
+    }
 }
 
 fn parse_user(v: &Value) -> Vec<Event> {
@@ -301,6 +331,19 @@ mod tests {
     const RESULT_ERR: &str = r#"{"is_error":true,"duration_api_ms":0,"num_turns":1,"stop_reason":"stop_sequence","session_id":"f219","total_cost_usd":0,"usage":{"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0},"modelUsage":{},"permission_denials":[],"terminal_reason":"api_error","subtype":"success","result":"Failed to authenticate: OAuth session expired and could not be refreshed","type":"result","duration_ms":175}"#;
 
     #[test]
+    fn streamed_chunks_only_give_usage() {
+        let start = r#"{"type":"stream_event","event":{"type":"message_start","message":{"id":"m1","model":"claude-sonnet-5","usage":{"input_tokens":3,"output_tokens":1,"cache_creation_input_tokens":900,"cache_creation":{"ephemeral_5m_input_tokens":100,"ephemeral_1h_input_tokens":800}}}},"parent_tool_use_id":null}"#;
+        let Event::PartialUsage { parent, message, usage } = &parse_line(start)[0] else { panic!() };
+        assert!(parent.is_none());
+        assert_eq!(message.as_ref().unwrap().0, "m1");
+        assert_eq!((usage.cache_creation_input_tokens, usage.cache_creation_1h_input_tokens), (900, 800));
+        let end = r#"{"type":"stream_event","event":{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":4200}},"parent_tool_use_id":null}"#;
+        assert!(matches!(&parse_line(end)[0], Event::PartialUsage { message: None, usage, .. } if usage.output_tokens == 4200));
+        let chunk = r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hi"}}}"#;
+        assert!(parse_line(chunk).is_empty(), "chunks never reach the interface");
+    }
+
+    #[test]
     fn parses_real_init() {
         let ev = parse_line(INIT);
         assert_eq!(
@@ -345,7 +388,7 @@ mod tests {
     #[test]
     fn unknown_and_broken_lines_do_not_fail() {
         assert_eq!(parse_line("not json"), vec![Event::Other { raw_type: "unparsable".into() }]);
-        assert_eq!(parse_line(r#"{"type":"stream_event"}"#), vec![Event::Other { raw_type: "stream_event".into() }]);
+        assert_eq!(parse_line(r#"{"type":"some_future_event"}"#), vec![Event::Other { raw_type: "some_future_event".into() }]);
         assert!(parse_line("   ").is_empty());
     }
 

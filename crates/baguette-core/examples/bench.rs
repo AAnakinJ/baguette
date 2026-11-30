@@ -5,7 +5,9 @@
 //!
 //! Usage (from the repository root):
 //!   cargo run -p baguette-core --example bench -- --task all --mode ab --runs 1
-//! Options: --task <id|all>  --mode a|b|ab  --runs N  --out bench/results
+//! Options: --task <id[,id...]|all>  --mode a|b|ab  --runs N  --out bench/results
+//! A 5-hour usage limit is waited out (the run is redone after the reset); a longer one (weekly)
+//! stops the benchmark and keeps the results so far.
 //! Uses the installed Claude Code in subscription mode (set BATON_CLAUDE_BIN to use another binary).
 
 use baguette_core::claude::{locate, ConnectionMode, Control, Invocation, PermissionMode, Runner};
@@ -56,6 +58,8 @@ struct Outcome {
     error: Option<String>,
     answer: String,
     follow_up: Option<(f64, f64)>,
+    /// When the run hit a usage limit: when it resets (Unix seconds), if Claude Code said.
+    resets_at: Option<i64>,
 }
 
 /// Every file of a folder with its content, to prove that a question changed nothing.
@@ -210,7 +214,8 @@ async fn run_a_once(runner: &Runner, request: &str, dir: &Path, resume: Option<S
         Ok(o) => {
             let error = o.api_error.clone().or_else(|| o.result.as_ref().filter(|r| r.is_error).map(|r| r.text.clone()));
             let r = o.result.as_ref();
-            let out = Outcome { cost: o.cost_usd(), turns: r.map_or(0, |r| r.num_turns), error, answer: r.map(|r| r.text.clone()).unwrap_or_default(), ..Outcome::default() };
+            let resets_at = o.rate_limit.as_ref().and_then(|l| l.resets_at);
+            let out = Outcome { cost: o.cost_usd(), turns: r.map_or(0, |r| r.num_turns), error, answer: r.map(|r| r.text.clone()).unwrap_or_default(), resets_at, ..Outcome::default() };
             (out, o.session_id.clone())
         }
         Err(e) => (Outcome { error: Some(e.to_string()), ..Outcome::default() }, None),
@@ -227,6 +232,7 @@ async fn run_a(runner: &Runner, task: &Value, dir: &Path) -> Outcome {
         first.cost += second.cost;
         first.turns += second.turns;
         first.error = second.error;
+        first.resets_at = second.resets_at;
     }
     first
 }
@@ -284,7 +290,16 @@ async fn run_b(runner: &Runner, task: &Value, dir: &Path, db: &Path) -> Outcome 
     .await;
     match result {
         Ok(o) => o,
-        Err(e) => Outcome { cost: store.spent().map(|s| s.today_usd).unwrap_or(0.0), error: Some(format!("{}: {e}", e.code())), ..Outcome::default() },
+        Err(e) => {
+            // The engine keeps the limit's reset time on the last attempt of the last task.
+            let resets_at = store
+                .list_task_json(None, 1)
+                .ok()
+                .and_then(|v| v.into_iter().next())
+                .and_then(|j| serde_json::from_str::<TaskRecord>(&j).ok())
+                .and_then(|t| t.attempts.last().and_then(|a| a.rate_limit.as_ref()).and_then(|l| l.resets_at));
+            Outcome { cost: store.spent().map(|s| s.today_usd).unwrap_or(0.0), error: Some(format!("{}: {e}", e.code())), resets_at, ..Outcome::default() }
+        }
     }
 }
 
@@ -310,24 +325,46 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let work_root = std::env::current_dir()?.join("bench").join("work").join(&stamp);
     std::fs::create_dir_all(&out)?;
     let mut records: Vec<RunRecord> = Vec::new();
+    let mut exhausted = false;
 
-    for task in spec["tasks"].as_array().cloned().unwrap_or_default() {
+    'tasks: for task in spec["tasks"].as_array().cloned().unwrap_or_default() {
         let id = task["id"].as_str().unwrap_or("?").to_string();
-        if task_filter != "all" && task_filter != id {
+        if task_filter != "all" && !task_filter.split(',').any(|f| f.trim() == id) {
             continue;
         }
         for run in 1..=runs {
             for m in mode.chars().filter(|c| *c == 'a' || *c == 'b') {
                 let dir = work_root.join(format!("{id}-{m}-{run}"));
-                match task["fixture"].as_str() {
-                    Some(f) => copy_dir(&bench_dir.join("fixtures").join(f), &dir)?,
-                    None => std::fs::create_dir_all(&dir)?,
-                }
                 println!("== {id} | mode {} | run {run} | {}", m.to_ascii_uppercase(), dir.display());
-                let before = snapshot(&dir);
-                let started = Instant::now();
-                let o = if m == 'a' { run_a(&runner, &task, &dir).await } else { run_b(&runner, &task, &dir, &work_root.join(format!("{id}-{run}.db"))).await };
-                let seconds = started.elapsed().as_secs_f64();
+                let mut tries = 0;
+                let (o, seconds, before) = loop {
+                    // A fresh copy for every try: a run cut by a limit may have left files.
+                    let _ = std::fs::remove_dir_all(&dir);
+                    match task["fixture"].as_str() {
+                        Some(f) => copy_dir(&bench_dir.join("fixtures").join(f), &dir)?,
+                        None => std::fs::create_dir_all(&dir)?,
+                    }
+                    let db = work_root.join(format!("{id}-{run}.db"));
+                    let _ = std::fs::remove_file(&db);
+                    let before = snapshot(&dir);
+                    let started = Instant::now();
+                    let o = if m == 'a' { run_a(&runner, &task, &dir).await } else { run_b(&runner, &task, &dir, &db).await };
+                    let seconds = started.elapsed().as_secs_f64();
+                    let limited = o.error.as_deref().is_some_and(|e| e.contains("rate_limit"));
+                    tries += 1;
+                    if !limited || tries > 2 {
+                        break (o, seconds, before);
+                    }
+                    let now = chrono::Utc::now().timestamp();
+                    let wait = o.resets_at.map_or(1800, |r| (r - now).max(0) + 90);
+                    if wait > 6 * 3600 {
+                        println!("   usage limit until {:?} (more than 6 h away): stopping, results so far are kept", o.resets_at.and_then(|r| chrono::DateTime::from_timestamp(r, 0)).map(|d| d.with_timezone(&chrono::Local).format("%a %d %b %H:%M").to_string()));
+                        exhausted = true;
+                        break (o, seconds, before);
+                    }
+                    println!("   usage limit: waiting {} min, then this run starts again", wait / 60);
+                    tokio::time::sleep(Duration::from_secs(wait as u64)).await;
+                };
                 let checks = run_checks(&task, &dir, &bench_dir, &o.answer, &before).await;
                 let score = checks.iter().filter(|c| c.passed).count() as f64 / checks.len().max(1) as f64;
                 let Outcome { cost, turns, questions, error, follow_up, .. } = o;
@@ -336,6 +373,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("   [{}] {} {}", if c.passed { "x" } else { " " }, c.id, c.detail);
                 }
                 records.push(RunRecord { task: id.clone(), mode: m.to_ascii_uppercase().to_string(), run, score, checks, cost_usd: cost, seconds, turns, questions, error, follow_up });
+                if exhausted {
+                    break 'tasks;
+                }
             }
         }
     }
