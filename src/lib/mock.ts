@@ -198,7 +198,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
     case "app_status": {
       const s: AppStatus = {
         product: "Baguette",
-        version: "0.1.1",
+        version: "0.1.2",
         settings: { ...settings },
         claude: { found: true, version: "2.1.220", version_ok: true, subscription_signed_in: true, auth_method: "claude.ai", plan: "pro" },
         api_key_set: false,

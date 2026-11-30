@@ -73,6 +73,22 @@ What it says:
 - **Automatic correction**: it answered a false alarm. Headless Edge lays a "390 px" window out at 492 px and cuts the picture at 390, so the AI reviewer saw text overflowing. Whether the hidden checks already passed before these corrections was not measured: they only run at the end.
 - **Correction limit**: it stopped all three corrections it applied to, but the recorded cost ($0.33–0.41) missed most of the output, so each one spent more than its limit.
 
-Fixed since, **not measured again yet**: phone screenshots at the true 390 px, no connectors in Question mode, and the cost of stopped runs counted from the full stream at Claude Code's own prices.
+Fixed the same evening and measured again (next section): phone screenshots at the true 390 px, no connectors in Question mode, and the cost of stopped runs counted from the full stream at Claude Code's own prices.
 
 Limits: small sample. Both sides load the machine owner's own Claude Code settings, memory and connectors, which inflates t6 and can influence answers: the figures are for this machine rather than a clean one.
+
+## After the fixes — 30 November 2026, evening
+
+Baguette only, three runs per task, same checks, Claude Code 2.1.220, Sonnet 5.
+
+| Task (Baguette) | Scores | Cost of each run | Time of each run | Median that morning |
+|---|---|---|---|---|
+| t1 website, detailed request | 100, 100, 100 % | $0.48, $0.89, $0.48 | 85, 180, 99 s | at least $1.25, 271 s |
+| t4 website, vague request | 88, 88, 88 % | $0.60, $0.49, $1.63 | 148, 113, 303 s | at least $1.07, 219 s |
+| t6 question | 100, 100, 100 % | $0.06, $0.06, $0.06 | 16, 10, 11 s | $1.13, 11 s |
+
+- **No automatic correction was triggered in the six website runs**, against three in six that morning: the reviewer no longer sees cut-off text on phones.
+- **Question mode** writes about 7,400 tokens to the cache instead of about 178,000.
+- **The recorded cost is now exact**: in all nine runs it equals the cost recomputed from the run's own tokens.
+- **t4 got no better**: all three pages miss a way to contact the bakery with a click. Two show an invented phone number, e-mail and address as plain text, one shows only an address. The check was written before the runs and is fair; Baguette's own reviewer accepted these pages.
+- **Claude Code alone was not run again that evening.** Its figures above come from other days or hours, with another cache state (part of the prompt was already cached here, which lowers Baguette's cost). These runs show that Baguette improved on itself; they do not show that it beats Claude Code alone.
