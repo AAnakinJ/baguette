@@ -1,6 +1,8 @@
 // Drives the REAL desktop app (Tauri dev build) through the WebView2 debug port and calls its
 // Rust commands from inside the window, like the interface does. No Claude tokens are spent.
-//   1. $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9229"; npm run tauri dev
+// It writes settings, projects and profiles, so it only accepts the app started with its own
+// identifier (src-tauri/tauri.e2e.conf.json), whose data folder is separate from the real one.
+//   1. $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9229"; npm run tauri dev -- --config src-tauri/tauri.e2e.conf.json
 //   2. node scripts/e2e-app.mjs [screenshot.png]
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,6 +53,13 @@ const invoke = (cmd, args = {}) => js(`window.__TAURI_INTERNALS__.invoke(${JSON.
 // Wait for the interface to be ready.
 for (let i = 0; i < 60 && !(await js("document.readyState === 'complete' && !!window.__TAURI_INTERNALS__")); i++) await new Promise((r) => setTimeout(r, 500));
 
+// Safety first: never write into the data of the app people really use.
+const identifier = (await invoke("plugin:app|identifier")).ok;
+if (identifier !== "dev.baguette.desktop.e2e") {
+  console.error(`refused: this is "${identifier ?? "an unknown app"}", not the test app. Start it with --config src-tauri/tauri.e2e.conf.json`);
+  process.exit(2);
+}
+
 const results = [];
 const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail });
 
@@ -98,6 +107,17 @@ const ask = await invoke("task_ask", { projectId: pid, question: "   " });
 check("task_ask refuses an empty question", ask.err?.code === "invalid", JSON.stringify(ask.err ?? ask.ok).slice(0, 90));
 const fu = await invoke("task_follow_up", { taskId: "no-such-task", request: "add a footer" });
 check("task_follow_up refuses an unknown task", fu.err?.code === "not_found", JSON.stringify(fu.err ?? fu.ok).slice(0, 90));
+
+// Express path: prepared by the app alone, so a precise request costs nothing until it runs.
+check("status gives what the feedback form needs", (status?.os ?? "").split(" ").length === 2 && (status?.repo_url ?? "").startsWith("https://github.com/"), `${status?.os} ${status?.repo_url}`);
+const dir2 = mkdtempSync(join(tmpdir(), "baguette-e2e-"));
+writeFileSync(join(dir2, "package.json"), '{"type":"module","scripts":{"test":"node --test"}}');
+const sub = await invoke("save_settings", { settings: { ...settings, connection_mode: "subscription" } });
+const proj2 = await invoke("open_project", { path: dir2 });
+const ex = await invoke("task_start", { projectId: proj2.ok?.project?.id, request: "Add an exported function done(todos, id), with tests." });
+check("express path in the real app, without any model call", ex.ok?.spec?.express === true && ex.ok?.status === "planned" && ex.ok?.total_cost_usd === 0, ex.err ? JSON.stringify(ex.err) : `status=${ex.ok?.status} saved=${!!sub.ok}`);
+const full = await invoke("task_prepare_full", { taskId: "no-such-task" });
+check("task_prepare_full refuses an unknown task", full.err?.code === "not_found", JSON.stringify(full.err ?? full.ok).slice(0, 90));
 
 // Reload so the interface shows the saved settings, then a screenshot of the real window.
 await js("location.reload()");

@@ -21,7 +21,7 @@ cargo build -p baguette-desktop
 4. For changes that touch the interface and the engine together, also check the real app (no tokens spent): start it with a debug port, then let the script call every command from inside the window.
 
 ```powershell
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9229"; npm run tauri dev
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9229"; npm run tauri dev -- --config src-tauri/tauri.e2e.conf.json
 node scripts/e2e-app.mjs screenshot.png
 ```
 
