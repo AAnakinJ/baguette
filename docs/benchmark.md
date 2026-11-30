@@ -1,5 +1,7 @@
 # Benchmark: Claude Code alone vs Baguette
 
+> **In short (30 November 2026):** with three runs per task and fair checks, quality is close on both sides, and Baguette usually takes longer and costs more. The early results below come from one or two runs each. In particular, the 100 % against 62 % on the vague website was **not confirmed**: see the latest update at the end.
+
 Run on 24–25 November 2026, Claude Code 2.1.220, same default model on both sides, Claude subscription. These runs used the same five requests written in French, with the language checks looking for French pages; `bench/tasks.json` now holds them in English.
 
 ## Method
@@ -21,7 +23,7 @@ Run on 24–25 November 2026, Claude Code 2.1.220, same default model on both si
 
 ## What it says
 
-- **Vague requests**: Baguette meets every hidden criterion where Claude Code alone met 62 %, for a lower cost and in less time. This is what beginners write, and where Baguette helps most.
+- **Vague requests**: in this single run, Baguette met every hidden criterion where Claude Code alone met 62 %. *Not confirmed since (30 November).*
 - **Precise requests**: same quality, but Baguette costs more and takes longer, because it prepares a brief and checks the result. Reducing that overhead is ongoing work.
 - The verification caught a real false "done" during development (files written to the wrong folder).
 
@@ -37,3 +39,40 @@ Changes measured: project commands and the AI reviewer now run **in parallel** d
 | Function + tests | 1/1, $0.29, 42 s | 3/4 runs at 100 %; the miss named a field `completed` where the hidden test expected `done`. With the naming rule: **2/2, $0.29–0.31, 42–49 s** |
 
 Where the time goes now on a precise task (function + tests): about 12–14 s of preparation, 25–30 s of Claude Code work, 8–11 s of verification.
+
+## Update — 30 November 2026
+
+Claude Code 2.1.220, same default model on both sides (Sonnet 5), three runs per cell on 26 and 30 November. All runs listed completed.
+
+| Task | Claude Code alone: scores, median cost, median time | Baguette: scores, median cost, median time |
+|---|---|---|
+| t1 website, detailed request | 100, 100, 100 %, $0.74, 139 s (26 Nov) | 100, 100, 100 %, at least $1.25\*, 271 s |
+| t2 function + tests | 100, 100, 100 %, $0.29, 23 s (26 Nov) | 100, 100, 100 %, $0.35, 39 s |
+| t3 rounding bug (26 Nov) | 100, 100, 100 %, $0.29, 31 s | 100, 100, 100 %, $0.32, 73 s |
+| t4 website, vague request | 100, 88, 0 %, $0.49, 105 s | 88, 100, 100 %, at least $1.07\*, 219 s |
+| t5 CSV export with a trap | 100, 100, 100 %, $0.39, 41 s | 100, 100, 100 %, $0.34, 44 s |
+| t6 question | 100, 100, 100 %, $0.21, 12 s | 100, 100, 100 %, $1.13, 11 s |
+| t7 follow-up (both requests) | 100, 100, 100 %, $0.62, 56 s | 100, 100, 100 %, $0.64, 77 s |
+
+Costs are what Claude Code 2.1.220 reports. It counts Sonnet 5 at $3 / $15 per million tokens, while the list price is $2 / $10 (the planned increase was cancelled): real API costs are about a third lower, on both sides. \* Recomputed from the session transcripts; Baguette had recorded $0.81 and $0.92 (see below).
+
+**The checks were corrected after the runs, and every stored run was scored again on both sides.** The earlier checks were unfair, mostly to Claude Code alone:
+
+- t1: the opening hours were only recognised as "7am", not "7:00 AM". Claude Code alone was shown at 78 %; its pages were right.
+- t5: a check counted added tests, which the request does not ask for. Claude Code alone was shown at 50 %; its code passed the hidden CSV test every time.
+- t4: the hours were only recognised in English, on pages that can be in French.
+- t7: "a leading !" was accepted before the number only. Each side had lost one run to that reading.
+
+With fair checks most tasks reach 100 % on both sides: this benchmark no longer tells them apart on quality.
+
+What it says:
+
+- **Quality**: no measured advantage for Baguette. On t4, adding the valid runs of 26 November, Claude Code alone scored 100, 100, 88 and 0 %, Baguette 88, 88, 100 and 100 %. In the 0 % run Claude Code alone stopped to ask questions, which nobody answers in the benchmark.
+- **Express path** (no preparation call for a request that names code): no quality loss seen on 12 requests, and **no gain either**. It saves about 13 s of preparation, but Claude Code then works longer (39 s against 36 s before on t2).
+- **t6**: Question mode cost over five times more, because limiting the tools removed ToolSearch and loaded every connector of the user (160,000 to 190,000 tokens written to the cache).
+- **Automatic correction**: it answered a false alarm. Headless Edge lays a "390 px" window out at 492 px and cuts the picture at 390, so the AI reviewer saw text overflowing. Whether the hidden checks already passed before these corrections was not measured: they only run at the end.
+- **Correction limit**: it stopped all three corrections it applied to, but the recorded cost ($0.33–0.41) missed most of the output, so each one spent more than its limit.
+
+Fixed since, **not measured again yet**: phone screenshots at the true 390 px, no connectors in Question mode, and the cost of stopped runs counted from the full stream at Claude Code's own prices.
+
+Limits: small sample. Both sides load the machine owner's own Claude Code settings, memory and connectors, which inflates t6 and can influence answers: the figures are for this machine rather than a clean one.

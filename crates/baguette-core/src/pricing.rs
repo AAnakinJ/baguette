@@ -1,7 +1,10 @@
 //! List prices used for quotes and live cost tracking (USD per million tokens).
 //! Source: Anthropic first-party API price list cached 2026-11-03. The CLI's own
 //! `total_cost_usd` stays the reference for finished runs; this table only estimates.
-//! Assumptions: cache writes = 1.25x input (5-minute cache), cache reads as listed or 0.1x input.
+//! Checked on the pricing page on 2026-11-30 (Sonnet 5 stays at $2 / $10).
+//! Cache writes = 1.25x input for 5 minutes, 2x for one hour; cache reads as listed or 0.1x input.
+//! The CLI's table can differ (2.1.220 still counts Sonnet 5 at $3 / $15): the app learns the ratio
+//! from finished runs so that live figures, caps and stopped runs use the same scale.
 
 use crate::claude::TokenUsage;
 use serde::Serialize;
@@ -62,7 +65,8 @@ pub fn cost_usd(model: &str, u: &TokenUsage) -> f64 {
     let pr = price_for(model);
     (u.input_tokens as f64 * pr.input
         + u.output_tokens as f64 * pr.output
-        + u.cache_creation_input_tokens as f64 * pr.cache_write
+        + u.cache_creation_input_tokens.saturating_sub(u.cache_creation_1h_input_tokens) as f64 * pr.cache_write
+        + u.cache_creation_1h_input_tokens as f64 * pr.input * 2.0
         + u.cache_read_input_tokens as f64 * pr.cache_read)
         / 1_000_000.0
 }
@@ -83,8 +87,11 @@ mod tests {
 
     #[test]
     fn cost_formula() {
-        let u = TokenUsage { input_tokens: 1_000_000, output_tokens: 100_000, cache_creation_input_tokens: 0, cache_read_input_tokens: 1_000_000 };
+        let u = TokenUsage { input_tokens: 1_000_000, output_tokens: 100_000, cache_read_input_tokens: 1_000_000, ..Default::default() };
         // sonnet 5.5: 2 + 1 + 0.10
         assert!((cost_usd("claude-sonnet-5-5", &u) - 3.10).abs() < 1e-9);
+        // One-hour cache writes cost 2x input, five-minute ones 1.25x.
+        let w = TokenUsage { cache_creation_input_tokens: 1_000_000, cache_creation_1h_input_tokens: 400_000, ..Default::default() };
+        assert!((cost_usd("claude-sonnet-5-5", &w) - (0.6 * 2.5 + 0.4 * 4.0)).abs() < 1e-9);
     }
 }

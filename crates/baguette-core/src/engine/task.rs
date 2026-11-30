@@ -230,10 +230,22 @@ impl<'a> Pipeline<'a> {
     }
 
     fn charge(&self, t: &mut TaskRecord, outcome: &RunOutcome, kind: &str) -> Result<f64> {
-        let usd = outcome.cost_usd();
+        let model = outcome.model.clone().unwrap_or_default();
+        let cli = outcome.result.as_ref().map_or(0.0, |r| r.total_cost_usd);
+        // Main runs stream their full usage: the only ones that teach the price scale.
+        if matches!(kind, "run" | "question") && outcome.stopped.is_none() && cli > 0.0 && outcome.streamed_cost_usd > 0.0 {
+            self.store.learn_price_scale(&model, cli, outcome.streamed_cost_usd)?;
+        }
+        // A stopped run has no total from the CLI: estimated from what it streamed, at its prices.
+        let usd = if cli > 0.0 { cli } else { outcome.streamed_cost_usd * self.store.price_scale(&model) };
         t.total_cost_usd += usd;
         self.store.add_spend(Some(&t.id), usd, mode_str(self.runner.mode), kind)?;
         Ok(usd)
+    }
+
+    /// Model a run will use: the one asked for, else the one Claude Code last picked by itself.
+    fn run_model(&self, asked: Option<&str>) -> String {
+        self.store.resolve_model(asked.unwrap_or(routing::DEFAULT_MODEL))
     }
 
     fn quota_model(&self) -> Option<quote::QuotaModel> {
@@ -466,6 +478,7 @@ impl<'a> Pipeline<'a> {
         inv.disallowed_tools = route.disallowed_tools.clone();
         inv.max_budget_usd = cap.map(budget::cli_budget);
         inv.resume_session = resume;
+        inv.partial_messages = true;
         Ok(inv)
     }
 
@@ -510,7 +523,8 @@ impl<'a> Pipeline<'a> {
         let wall_start = std::time::SystemTime::now();
 
         let mut tracker = UsageTracker::default();
-        let default_model = self.store.resolve_model(&inv.model.clone().unwrap_or_default());
+        let default_model = self.run_model(inv.model.as_deref());
+        let scale = self.store.price_scale(&default_model);
         let task_id = t.id.clone();
         let started = now_ts();
         let clock = std::time::Instant::now();
@@ -520,7 +534,7 @@ impl<'a> Pipeline<'a> {
                 if let Event::Usage { message_id, model, usage } = ev {
                     tracker.record(message_id, model.as_deref(), usage);
                 }
-                let so_far = tracker.cost_usd(&default_model);
+                let so_far = tracker.cost_usd(&default_model) * scale;
                 on_event(LiveEvent { task_id: task_id.clone(), event: ev.clone(), cost_so_far_usd: so_far });
                 match (cap, limit) {
                     (Some(c), _) if so_far >= c => Control::Stop(StopReason::Budget),
@@ -618,7 +632,7 @@ impl<'a> Pipeline<'a> {
         }
         if self.should_auto_retry(&t)? {
             // Never dearer than the first attempt. Benchmark 2026-11-26: uncapped corrections of
-            // a phone-layout remark cost $1.5-1.9 (4-5x the first attempt) and did not satisfy it.
+            // a phone-layout remark (a false one, see screens.rs) cost 3 to 5x the first attempt.
             let limit = t.last_attempt().map(|a| a.cost_usd.max(RETRY_FLOOR_USD));
             return self.retry_with(task_id, limit, cancel, on_event).await;
         }
@@ -676,12 +690,17 @@ impl<'a> Pipeline<'a> {
         inv.tools = Some(read_only.clone());
         inv.allowed_tools = read_only;
         inv.permission_mode = Some(crate::claude::PermissionMode::DontAsk);
+        // Without ToolSearch, Claude Code loads every connector of the user in full (160,000 to
+        // 190,000 tokens per question, 2026-11-30). A question only reads the project: none needed.
+        inv.no_connectors = true;
+        inv.partial_messages = true;
         inv.effort = Some(Effort::Low);
         inv.max_turns = Some(25);
         inv.max_budget_usd = cap.map(budget::cli_budget);
 
         let mut tracker = UsageTracker::default();
-        let default_model = self.store.resolve_model("");
+        let default_model = self.run_model(None);
+        let scale = self.store.price_scale(&default_model);
         let task_id = t.id.clone();
         let started = now_ts();
         let clock = std::time::Instant::now();
@@ -691,7 +710,7 @@ impl<'a> Pipeline<'a> {
                 if let Event::Usage { message_id, model, usage } = ev {
                     tracker.record(message_id, model.as_deref(), usage);
                 }
-                let so_far = tracker.cost_usd(&default_model);
+                let so_far = tracker.cost_usd(&default_model) * scale;
                 on_event(LiveEvent { task_id: task_id.clone(), event: ev.clone(), cost_so_far_usd: so_far });
                 match cap {
                     Some(c) if so_far >= c => Control::Stop(StopReason::Budget),
@@ -700,6 +719,7 @@ impl<'a> Pipeline<'a> {
             })
             .await?;
         t.timings.run_ms = clock.elapsed().as_millis() as u64;
+        self.learn_model(routing::DEFAULT_MODEL, &outcome);
         let cost = self.charge(&mut t, &outcome, "question")?;
         let result = outcome.result.clone().unwrap_or_default();
         t.attempts.push(Attempt {

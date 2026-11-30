@@ -254,7 +254,7 @@
     "autoRetry": "Si un criterio falla, corregirlo automáticamente una vez",
     "autoRetryHelp": "Claude Code continúa en la misma sesión con las observaciones del revisor. Tus límites siguen aplicándose.",
     "express": "Vía exprés para peticiones pequeñas y precisas",
-    "expressHelp": "Cuando una petición nombra código (una función, un archivo, un comando) y el proyecto tiene tests, Baguette se salta la preparación y verifica el resultado solo con los tests del proyecto. Más rápido y más barato."
+    "expressHelp": "Cuando una petición nombra código (una función, un archivo, un comando) y el proyecto tiene tests, Baguette se salta la preparación y verifica el resultado solo con los tests del proyecto."
   },
   "errors": {
     "claude_not_found": "No se encontró Claude Code en este ordenador.",
@@ -547,7 +547,7 @@
     "modeTask": "Tarea",
     "modeQuestion": "Pregunta",
     "placeholder": "Por ejemplo: ¿dónde se gestiona el formulario de contacto? ¿Por qué la página va lenta en el móvil?",
-    "hint": "Claude Code solo lee tu proyecto: no se cambia nada. Sin briefing ni verificación, así que es rápido y barato.",
+    "hint": "Claude Code solo lee tu proyecto: no se cambia nada. Sin briefing, sin presupuesto y sin verificación.",
     "submit": "Preguntar",
     "searching": "Buscando en tu proyecto",
     "reading": "Leyendo los archivos…",

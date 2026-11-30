@@ -147,8 +147,20 @@ fn main() {
     let steps = task.get("steps").and_then(Value::as_u64).unwrap_or(1);
     let usage = task.get("usage_per_step").cloned().unwrap_or_else(|| json!({"input_tokens": 1000, "output_tokens": 200}));
     let step_model = task.get("model").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| model.clone());
+    // Like the real CLI: the assistant line carries a placeholder for the output, and the true count
+    // only comes at the end of the message, with --include-partial-messages.
+    let partial = args.iter().any(|a| a == "--include-partial-messages");
+    let mut early = usage.clone();
+    early["output_tokens"] = json!(1);
     for i in 0..steps {
-        emit(json!({"type": "assistant", "message": {"id": format!("m{i}"), "model": step_model, "content": [{"type": "text", "text": format!("step {i}")}], "usage": usage}}));
+        let id = format!("m{i}");
+        if partial {
+            emit(json!({"type": "stream_event", "parent_tool_use_id": null, "event": {"type": "message_start", "message": {"id": id, "model": step_model, "usage": early}}}));
+        }
+        emit(json!({"type": "assistant", "message": {"id": id, "model": step_model, "content": [{"type": "text", "text": format!("step {i}")}], "usage": early}}));
+        if partial {
+            emit(json!({"type": "stream_event", "parent_tool_use_id": null, "event": {"type": "message_delta", "usage": {"output_tokens": usage["output_tokens"]}}}));
+        }
         std::thread::sleep(Duration::from_millis(30));
     }
     if let Some(files) = task.get("files").and_then(Value::as_object) {

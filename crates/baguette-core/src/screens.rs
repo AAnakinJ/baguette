@@ -67,6 +67,14 @@ fn file_url(p: &Path) -> String {
     format!("file:///{enc}")
 }
 
+/// A page that shows `page` in a frame of exactly w x h. Headless Edge and Chrome on Windows
+/// never lay a window out narrower than about 490 px: a "390 px" shot taken directly is a wider
+/// page cut on the right, which looks like text overflowing. A frame has the real device width.
+fn frame_html(page: &Path, w: u32, h: u32) -> String {
+    let url = file_url(page).replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;");
+    format!("<!doctype html><meta charset=\"utf-8\"><style>html,body{{margin:0;overflow:hidden;background:#fff}}iframe{{display:block;border:0;width:{w}px;height:{h}px}}</style><iframe src=\"{url}\"></iframe>")
+}
+
 /// Photographs `page` for each device into `out_dir`. Returns the shots that worked.
 pub async fn capture(browser: &Path, page: &Path, out_dir: &Path) -> Result<Vec<Shot>> {
     std::fs::create_dir_all(out_dir)?;
@@ -75,6 +83,8 @@ pub async fn capture(browser: &Path, page: &Path, out_dir: &Path) -> Result<Vec<
     for (device, w, h) in DEVICES {
         let out = out_dir.join(format!("{device}.png"));
         let _ = std::fs::remove_file(&out);
+        let frame = profile.join(format!("frame-{device}.html"));
+        std::fs::write(&frame, frame_html(page, *w, *h))?;
         let mut cmd = base_command(browser);
         cmd.args([
             "--headless=new",
@@ -90,7 +100,7 @@ pub async fn capture(browser: &Path, page: &Path, out_dir: &Path) -> Result<Vec<
         .arg(format!("--user-data-dir={}", profile.display()))
         .arg(format!("--window-size={w},{h}"))
         .arg(format!("--screenshot={}", out.display()))
-        .arg(file_url(page))
+        .arg(file_url(&frame))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -167,6 +177,31 @@ mod tests {
         let other = tempfile::tempdir().unwrap();
         std::fs::write(other.path().join("b.png"), [1u8]).unwrap();
         assert!(data_url(&other.path().join("b.png"), d.path()).is_err());
+    }
+
+    #[test]
+    fn the_frame_has_the_device_size_and_a_safe_address() {
+        let html = frame_html(Path::new("/tmp/a b&c/index.html"), 390, 844);
+        assert!(html.contains("width:390px;height:844px"));
+        assert!(html.contains("a%20b&amp;c/index.html\"></iframe>"), "{html}");
+    }
+
+    /// The page is plain white only at the exact device sizes, and noisy (a heavy PNG) otherwise.
+    #[tokio::test]
+    async fn pages_are_laid_out_at_the_true_device_size() {
+        let Some(browser) = find_browser() else { return };
+        let site = tempfile::tempdir().unwrap();
+        let page = site.path().join("index.html");
+        std::fs::write(&page, "<!doctype html><meta name=viewport content='width=device-width'><body style='margin:0'><script>\
+            const s=innerWidth+'x'+innerHeight;if(s!=='390x844'&&s!=='1280x800'){for(let i=0;i<6000;i++){const d=document.createElement('i');\
+            d.style.cssText='position:absolute;width:9px;height:9px;left:'+(i*37%innerWidth)+'px;top:'+(i*53%innerHeight)+'px;background:hsl('+(i*97%360)+' 90% 50%)';document.body.append(d)}}</script>").unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let shots = capture(&browser, &page, out.path()).await.unwrap();
+        assert_eq!(shots.len(), 2);
+        for s in &shots {
+            let size = std::fs::metadata(&s.path).unwrap().len();
+            assert!(size < 20_000, "{} was not laid out at {}x{} ({size} bytes)", s.device, s.width, s.height);
+        }
     }
 
     #[tokio::test]

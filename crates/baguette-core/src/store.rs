@@ -317,6 +317,22 @@ impl Store {
         Ok(())
     }
 
+    // ---------- price scale learned from the CLI ----------
+
+    /// Remembers how the CLI's own cost compares with the app's estimate for a finished run.
+    pub fn learn_price_scale(&self, model: &str, cli_usd: f64, estimated_usd: f64) -> Result<()> {
+        let ratio = cli_usd / estimated_usd;
+        if model.is_empty() || !ratio.is_finite() || !(0.2..=5.0).contains(&ratio) {
+            return Ok(());
+        }
+        self.set_value(&format!("price_scale:{model}"), &ratio.to_string())
+    }
+
+    /// What to multiply the app's estimates by to speak the CLI's prices (1 until a run taught it).
+    pub fn price_scale(&self, model: &str) -> f64 {
+        self.get_value(&format!("price_scale:{model}")).ok().flatten().and_then(|v| v.parse::<f64>().ok()).filter(|r| (0.2..=5.0).contains(r)).unwrap_or(1.0)
+    }
+
     /// Model id behind an alias for pricing: learned value, else the documented default.
     pub fn resolve_model(&self, alias_or_id: &str) -> String {
         let learned: Option<String> = self

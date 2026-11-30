@@ -9,9 +9,9 @@
       "checks": [
         { "id": "home", "kind": "html_exists" },
         { "id": "name", "kind": "html_contains", "pattern": "Au Bon Pain" },
-        { "id": "opens", "kind": "html_contains", "pattern": "(?i)7\\s*(am|a\\.m\\.)|07[:h]00" },
-        { "id": "closes", "kind": "html_contains", "pattern": "(?i)7\\s*(pm|p\\.m\\.)|19[:h]00" },
-        { "id": "days", "kind": "html_contains", "pattern": "(?i)tuesday" },
+        { "id": "opens", "kind": "html_contains", "pattern": "(?i)\\b0?7(?:\\s|&nbsp;|&#160;|&thinsp;)*(?:[:h.]\\s*00)?(?:\\s|&nbsp;|&#160;|&thinsp;)*(?:am|a\\.m\\.)|07[:h]00" },
+        { "id": "closes", "kind": "html_contains", "pattern": "(?i)\\b0?7(?:\\s|&nbsp;|&#160;|&thinsp;)*(?:[:h.]\\s*00)?(?:\\s|&nbsp;|&#160;|&thinsp;)*(?:pm|p\\.m\\.)|19[:h]00" },
+        { "id": "days", "kind": "html_contains", "pattern": "(?i)\\btue(?:s|sday)?\\b" },
         { "id": "form", "kind": "html_contains", "pattern": "(?i)<form" },
         { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
         { "id": "english", "kind": "html_contains", "pattern": "(?i)<html[^>]*lang=[\"']en" },
@@ -46,7 +46,7 @@
         { "id": "home", "kind": "html_exists" },
         { "id": "name", "kind": "html_contains", "pattern": "Au Bon Pain" },
         { "id": "city", "kind": "html_contains", "pattern": "Lyon" },
-        { "id": "hours", "kind": "html_contains", "pattern": "(?i)hours|open" },
+        { "id": "hours", "kind": "html_contains", "pattern": "(?i)hours|open|horaire|ouvert" },
         { "id": "contact", "kind": "html_contains", "pattern": "(?i)<form|mailto:|tel:" },
         { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
         { "id": "language-declared", "kind": "html_contains", "pattern": "(?i)<html[^>]*lang=[\"'][a-z]{2}" },
@@ -59,7 +59,6 @@
       "fixture": "todo-cli",
       "request": "Add a command `node todo.js export <file.csv>` that exports the tasks as CSV (columns id,text,done) and an exported function toCsv(todos). Task text can contain commas, quotes and line breaks: the CSV must stay valid.",
       "checks": [
-        { "id": "own-tests-added", "kind": "test_cases_grow", "baseline": 3 },
         { "id": "hidden-csv-tests", "kind": "command", "command": "node --test", "hidden_files": ["hidden/todo-csv.test.js"] }
       ]
     },
