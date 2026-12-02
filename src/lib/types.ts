@@ -286,6 +286,18 @@ export interface Project {
   created_at: number;
 }
 
+/** A folder the user worked in with Claude Code alone (read from its own history). */
+export interface PastProject {
+  path: string;
+  name: string;
+  conversations: number;
+  /** Unix seconds of the latest conversation. */
+  last_used: number;
+  title: string | null;
+  /** Someone talked with Claude Code there (runs started by a program have no title). */
+  named: boolean;
+}
+
 export interface ProjectStats {
   files: number;
   bytes: number;

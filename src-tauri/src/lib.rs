@@ -2,7 +2,7 @@
 //! Errors cross the boundary as `{ code, message }` (message redacted, code translated by the UI).
 
 use baguette_core::budget::Spent;
-use baguette_core::claude::{auth, locate, AuthEnv, ConnectionMode, Event, Runner};
+use baguette_core::claude::{auth, history, locate, AuthEnv, ConnectionMode, Event, Runner};
 mod awake;
 
 use baguette_core::engine::grill::Answer;
@@ -108,6 +108,10 @@ async fn claude_status() -> ClaudeStatus {
 async fn app_status(state: State<'_, AppState>) -> CmdResult<AppStatus> {
     let mut settings = state.store.load_settings().map_err(fail)?;
     let claude = claude_status().await;
+    // Remembered for quotes: what Claude Code runs by default depends on its version.
+    if let Some(v) = &claude.version {
+        let _ = state.store.set_value("claude.version", v);
+    }
     if let Some(p) = claude.plan {
         if settings.plan != p {
             settings.plan = p;
@@ -189,6 +193,24 @@ fn open_project(state: State<'_, AppState>, path: String) -> CmdResult<ProjectVi
 
 #[tauri::command]
 fn list_projects(state: State<'_, AppState>) -> CmdResult<Vec<Project>> {
+    state.store.list_projects().map_err(fail)
+}
+
+/// Folders the user worked in with Claude Code alone (read from its own history, never
+/// changed) and not yet in Baguette, newest first.
+#[tauri::command]
+async fn claude_code_projects(state: State<'_, AppState>) -> CmdResult<Vec<history::PastProject>> {
+    let known: Vec<String> = state.store.list_projects().map_err(fail)?.into_iter().map(|p| p.path).collect();
+    let Some(dir) = history::projects_dir() else { return Ok(Vec::new()) };
+    tauri::async_runtime::spawn_blocking(move || history::past_projects(&dir, &history::Hide::usual(known)))
+        .await
+        .map_err(|e| fail(Error::Io(std::io::Error::other(e.to_string()))))
+}
+
+/// Takes a project out of the list; nothing is deleted, and opening the folder brings it back.
+#[tauri::command]
+fn hide_project(state: State<'_, AppState>, project_id: String) -> CmdResult<Vec<Project>> {
+    state.store.hide_project(&project_id).map_err(fail)?;
     state.store.list_projects().map_err(fail)
 }
 
@@ -733,6 +755,8 @@ pub fn run() {
             start_login,
             open_project,
             list_projects,
+            claude_code_projects,
+            hide_project,
             forget_memory,
             task_start,
             task_plan,

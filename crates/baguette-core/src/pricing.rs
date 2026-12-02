@@ -59,6 +59,21 @@ pub fn default_alias_target(alias: &str) -> Option<&'static str> {
     }
 }
 
+/// Claude Code version from which a subscription runs Opus when no model is named (it was
+/// Sonnet on Pro and Team before; monthly watch of December 2026).
+pub const OPUS_BY_DEFAULT_SINCE: (u32, u32, u32) = (2, 1, 280);
+
+/// What Claude Code runs when no model is named, before Baguette has seen it run once: Opus on a
+/// subscription with a recent Claude Code (or an unknown version: people install the latest),
+/// Sonnet otherwise. After the first run, the model Claude Code really used is learned instead.
+pub fn default_model_guess(subscription: bool, claude_version: Option<(u32, u32, u32)>) -> &'static str {
+    if subscription && claude_version.is_none_or(|v| v >= OPUS_BY_DEFAULT_SINCE) {
+        "claude-opus-5-5"
+    } else {
+        "claude-sonnet-5-5"
+    }
+}
+
 pub fn price_for(model: &str) -> ModelPrice {
     let id = default_alias_target(model).unwrap_or(model).to_ascii_lowercase();
     TABLE
@@ -91,6 +106,16 @@ pub fn request_cost_usd(model: &str, u: &TokenUsage) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_guess_follows_the_connection_and_the_version() {
+        assert_eq!(default_model_guess(true, Some((2, 1, 334))), "claude-opus-5-5");
+        assert_eq!(default_model_guess(true, Some((2, 1, 280))), "claude-opus-5-5");
+        assert_eq!(default_model_guess(true, Some((2, 1, 220))), "claude-sonnet-5-5", "older Claude Code: Sonnet on Pro");
+        assert_eq!(default_model_guess(true, None), "claude-opus-5-5");
+        assert_eq!(default_model_guess(false, Some((2, 1, 334))), "claude-sonnet-5-5", "API key: Sonnet");
+        assert!(price_for(default_model_guess(true, None)).input > price_for(default_model_guess(false, None)).input);
+    }
 
     #[test]
     fn specific_ids_win() {

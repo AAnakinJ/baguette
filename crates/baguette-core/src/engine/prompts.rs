@@ -73,6 +73,7 @@ Scope and accuracy rules (they matter more than anything else):
 - Keep the scope exactly to what the request and the answers ask for. Do not add deliverables, files, documentation (README), placeholder assets or features that were not requested.
 - For anything people will look at (a web page, a screen, a printed document), the finish is part of the job, not extra scope: add a constraint asking for the result a professional would deliver, with a first screen that says at once what it is and what to do, a clear visual hierarchy, consistent spacing and typography, a look that suits the subject, and a layout that works on a phone.
 - Never let the agent invent facts the user did not give (reviews, figures, years, names of people, addresses, prices): a section with no real content is left out.
+- The words of the brief set the level of the work: never describe the role or the expected result as simple, basic, plain or minimal unless the user asked for that. A single page, a static site or no framework is a technical choice, not a lower standard: write it as such ("one static page") and keep the role an expert one.
 - Constraints say WHAT must be true, never HOW to implement it: do not prescribe algorithms, rounding methods or code structure unless the user did.
 - Never state technical facts about the existing code (module system, frameworks, file layout, test runner) unless they appear in <project>; otherwise write "follow the existing conventions of the project".
 - Success criteria check only what was asked.
@@ -503,6 +504,11 @@ mod tests {
         assert!(b.contains("the finish is part of the job, not extra scope") && b.contains("works on a phone"), "{b}");
         assert!(b.contains("Never let the agent invent facts the user did not give"), "{b}");
         assert!(prepare("make a site", "fr", UiMode::Beginner, "Empty folder", &[], 3).contains("Never let the agent invent facts"));
+        // Briefs of 2026-12-01/02 called the role and the page "simple" almost every time ("a developer
+        // skilled at building simple pages", "build one simple static page"): the agent then aimed low.
+        for p in [b.clone(), prepare("make a site", "fr", UiMode::Beginner, "Empty folder", &[], 3)] {
+            assert!(p.contains("never describe the role or the expected result as simple, basic, plain or minimal"), "{p}");
+        }
         let t = task(&spec(), "r", "fr", UiMode::Beginner, "/p");
         assert!(t.contains("to a professional standard (layout, visual care, clear wording) is not extra") && t.contains("Never invent facts that were not given"), "{t}");
     }

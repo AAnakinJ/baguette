@@ -1016,6 +1016,20 @@ details summary {
 .link-row strong {
   font-weight: 500;
 }
+.recent-row {
+  flex-wrap: nowrap;
+}
+.recent-row .link-row {
+  flex: 1;
+  min-width: 0;
+}
+.recent-row .link-row .mono {
+  overflow-wrap: anywhere;
+}
+.recent-row .btn-ghost {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .history li + li,
 .plain-list li + li {
   border-block-start: 1px solid var(--border);

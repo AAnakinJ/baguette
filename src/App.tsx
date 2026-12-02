@@ -19,7 +19,7 @@ import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
 
-type View = "task" | "history" | "client" | "night" | "settings" | "health" | "skills";
+type View = "task" | "open" | "history" | "client" | "night" | "settings" | "health" | "skills";
 
 export default function App() {
   const { t } = useTranslation();
@@ -80,6 +80,15 @@ export default function App() {
     }
   }, []);
 
+  const hideProject = useCallback(async (id: string) => {
+    try {
+      setProjects(await api.hideProject(id));
+      setProject((p) => (p?.project.id === id ? null : p));
+    } catch (e) {
+      setError(e);
+    }
+  }, []);
+
   const chooseFolder = useCallback(async () => {
     const path = await pickFolder();
     if (path) await openProject(path);
@@ -112,7 +121,7 @@ export default function App() {
               </li>
             ))}
           </ul>
-          <button className="btn-ghost btn-block" onClick={chooseFolder}>
+          <button className={`btn-ghost btn-block${view === "open" ? " active" : ""}`} onClick={() => setView("open")}>
             + {t("nav.openFolder")}
           </button>
         </nav>
@@ -172,8 +181,8 @@ export default function App() {
           />
         ) : view === "skills" ? (
           <SkillsPanel status={status} project={project} save={saveSettings} />
-        ) : !project ? (
-          <ProjectPicker projects={projects} onPick={chooseFolder} onOpen={openProject} />
+        ) : view === "open" || !project ? (
+          <ProjectPicker projects={projects} onPick={chooseFolder} onOpen={openProject} onHide={hideProject} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
         ) : view === "history" ? (

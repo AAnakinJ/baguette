@@ -1,9 +1,48 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Project } from "../lib/types";
+import { api } from "../lib/api";
+import { date } from "../lib/format";
+import type { PastProject, Project } from "../lib/types";
 import { Card } from "../lib/ui";
 
-export function ProjectPicker({ projects, onPick, onOpen }: { projects: Project[]; onPick: () => void; onOpen: (path: string) => void }) {
-  const { t } = useTranslation();
+/** How many folders from Claude Code are shown before "Show all". */
+const SHOWN = 5;
+
+export function ProjectPicker({
+  projects,
+  onPick,
+  onOpen,
+  onHide,
+}: {
+  projects: Project[];
+  onPick: () => void;
+  onOpen: (path: string) => void;
+  onHide: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [past, setPast] = useState<PastProject[] | null>(null);
+  const [all, setAll] = useState(false);
+  const [unnamed, setUnnamed] = useState(false);
+
+  // Folders the user worked in with Claude Code alone, read again when Baguette's own list
+  // changes (a project taken out of it can show up here). Silent if it cannot be read.
+  useEffect(() => {
+    let stale = false;
+    api
+      .claudeCodeProjects()
+      .then((list) => !stale && setPast(list))
+      .catch(() => !stale && setPast([]));
+    return () => {
+      stale = true;
+    };
+  }, [projects]);
+
+  const named = (past ?? []).filter((p) => p.named);
+  // Without any named conversation (older Claude Code versions), every folder is shown.
+  const offered = unnamed || named.length === 0 ? (past ?? []) : named;
+  const hidden = (past?.length ?? 0) - offered.length;
+  const shown = all ? offered : offered.slice(0, SHOWN);
+
   return (
     <div className="narrow stack">
       <Card title={t("project.pickTitle")}>
@@ -12,18 +51,59 @@ export function ProjectPicker({ projects, onPick, onOpen }: { projects: Project[
           {t("project.pick")}
         </button>
       </Card>
-      {projects.length > 0 && (
-        <Card title={t("project.recent")}>
+      {offered.length > 0 && (
+        <Card title={t("project.claudeTitle")}>
+          <p className="muted">{t("project.claudeText")}</p>
           <ul className="plain-list">
-            {projects.map((p) => (
-              <li key={p.id}>
-                <button className="link-row" onClick={() => onOpen(p.path)}>
-                  <strong>{p.name}</strong>
-                  <span className="muted mono">{p.path}</span>
+            {shown.map((p) => (
+              <li key={p.path}>
+                <button className="link-row" onClick={() => onOpen(p.path)} title={p.path}>
+                  <span className="grow">
+                    <strong>{p.name}</strong>
+                    {p.title && <span>{p.title}</span>}
+                    <span className="muted small">{t("project.claudeMeta", { count: p.conversations, date: date(p.last_used, i18n.language) })}</span>
+                    <span className="muted mono small">{p.path}</span>
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
+          <div className="row">
+            {!all && offered.length > SHOWN && (
+              <button className="btn-ghost" onClick={() => setAll(true)}>
+                {t("project.showAll", { count: offered.length })}
+              </button>
+            )}
+            {!unnamed && hidden > 0 && (
+              <button
+                className="btn-ghost"
+                onClick={() => {
+                  setUnnamed(true);
+                  setAll(true);
+                }}
+              >
+                {t("project.showUnnamed", { count: hidden })}
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
+      {projects.length > 0 && (
+        <Card title={t("project.recent")}>
+          <ul className="plain-list">
+            {projects.map((p) => (
+              <li key={p.id} className="row between recent-row">
+                <button className="link-row" onClick={() => onOpen(p.path)}>
+                  <strong>{p.name}</strong>
+                  <span className="muted mono">{p.path}</span>
+                </button>
+                <button className="btn-ghost small" title={t("project.hideHint")} onClick={() => onHide(p.id)}>
+                  {t("project.hide")}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">{t("project.hideHint")}</p>
         </Card>
       )}
     </div>
