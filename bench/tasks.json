@@ -85,6 +85,78 @@
         { "id": "own-tests-added", "kind": "test_cases_grow", "baseline": 4 },
         { "id": "existing-and-hidden-tests", "kind": "command", "command": "node --test", "hidden_files": ["hidden/todo-follow.test.js"] }
       ]
+    },
+    {
+      "id": "t8-food-truck",
+      "persona": "beginner",
+      "fixture": null,
+      "request": "Make a website for my food truck \"Taco Loco\" in Bordeaux. We serve beef tacos (9 euros), veggie tacos (8 euros) and churros (4 euros). We park on Place des Quinconces, Monday to Friday, from 11:30 to 14:30. People can pre-order by phone at 05 56 00 11 22.",
+      "checks": [
+        { "id": "home", "kind": "html_exists" },
+        { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
+        { "id": "links", "kind": "local_links_ok" },
+        { "id": "name", "kind": "html_contains", "pattern": "Taco Loco" },
+        { "id": "prices", "kind": "html_contains", "pattern": "(?s)\\b9\\b.*\\b8\\b.*\\b4\\b|\\b4\\b.*\\b8\\b.*\\b9\\b" },
+        { "id": "place", "kind": "html_contains", "pattern": "(?i)Quinconces" },
+        { "id": "phone", "kind": "html_contains", "pattern": "(?i)tel:\\+?(33)?0?5\\D*56\\D*00\\D*11\\D*22" }
+      ]
+    },
+    {
+      "id": "t9-photo-workshop",
+      "persona": "beginner",
+      "fixture": null,
+      "request": "Make a page for my photography workshop for beginners: Saturday 12 June 2027, 10:00 to 16:00, at the Maison des Associations in Rennes. It costs 40 euros per person, there are 8 places, and people bring their own camera. They sign up by email at workshop@example.org.",
+      "checks": [
+        { "id": "home", "kind": "html_exists" },
+        { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
+        { "id": "links", "kind": "local_links_ok" },
+        { "id": "date", "kind": "html_contains", "pattern": "(?i)12\\s*(June|juin)|June\\s*12" },
+        { "id": "place", "kind": "html_contains", "pattern": "(?i)Maison des Associations" },
+        { "id": "price", "kind": "html_contains", "pattern": "40" },
+        { "id": "email", "kind": "html_contains", "pattern": "(?i)mailto:workshop@example\\.org" }
+      ]
+    },
+    {
+      "id": "t10-cat-sitter",
+      "persona": "beginner",
+      "fixture": null,
+      "request": "Make a website for my cat-sitting service in Lille. Home visits cost 15 euros for 30 minutes or 25 euros for one hour. I cover Lille and Villeneuve-d'Ascq, every day from 8:00 to 20:00. People contact me on WhatsApp at +33 6 12 34 56 78.",
+      "checks": [
+        { "id": "home", "kind": "html_exists" },
+        { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
+        { "id": "links", "kind": "local_links_ok" },
+        { "id": "prices", "kind": "html_contains", "pattern": "(?s)15.*25|25.*15" },
+        { "id": "area", "kind": "html_contains", "pattern": "(?i)Villeneuve" },
+        { "id": "whatsapp", "kind": "html_contains", "pattern": "(?i)wa\\.me/\\+?33612345678|whatsapp://send\\?phone=\\+?33612345678|api\\.whatsapp\\.com/send\\?phone=\\+?33612345678" }
+      ]
+    },
+    {
+      "id": "t11-dog-walker",
+      "persona": "beginner",
+      "fixture": null,
+      "request": "Make a website for my dog-walking service in Nantes. A one-hour walk costs 12 euros. I walk dogs Monday to Saturday, from 9:00 to 18:00. People book by phone at 06 98 76 54 32.",
+      "checks": [
+        { "id": "home", "kind": "html_exists" },
+        { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
+        { "id": "links", "kind": "local_links_ok" },
+        { "id": "price", "kind": "html_contains", "pattern": "12" },
+        { "id": "city", "kind": "html_contains", "pattern": "Nantes" },
+        { "id": "phone", "kind": "html_contains", "pattern": "(?i)tel:\\+?(33)?0?6\\D*98\\D*76\\D*54\\D*32" }
+      ]
+    },
+    {
+      "id": "t12-game-night",
+      "persona": "beginner",
+      "fixture": null,
+      "request": "Make a page for my weekly board-game evening: every Thursday from 19:00 to 23:00 at the community hall of Saint-Malo. Entry is free and people can bring a game if they have one. Questions by email at games@example.org.",
+      "checks": [
+        { "id": "home", "kind": "html_exists" },
+        { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
+        { "id": "links", "kind": "local_links_ok" },
+        { "id": "day", "kind": "html_contains", "pattern": "(?i)thursday|jeudi" },
+        { "id": "city", "kind": "html_contains", "pattern": "(?i)Saint-Malo|St-Malo" },
+        { "id": "email", "kind": "html_contains", "pattern": "(?i)mailto:games@example\\.org" }
+      ]
     }
   ]
 }

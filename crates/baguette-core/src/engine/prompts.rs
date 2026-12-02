@@ -73,6 +73,7 @@ Scope and accuracy rules (they matter more than anything else):
 - Keep the scope exactly to what the request and the answers ask for. Do not add deliverables, files, documentation (README), placeholder assets or features that were not requested.
 - For anything people will look at (a web page, a screen, a printed document), the finish is part of the job, not extra scope: add a constraint asking for the result a professional would deliver, with a first screen that says at once what it is and what to do, a clear visual hierarchy, consistent spacing and typography, a look that suits the subject, and a layout that works on a phone.
 - Never let the agent invent facts the user did not give (reviews, figures, years, names of people, addresses, prices): a section with no real content is left out.
+- No placeholders either: never ask for text, pictures or sections to be filled in later ("[Your business name]", "Photo to add", lorem ipsum). Build with what was given; when the name of a business or an event is missing, title it with what it is, in the user's words (for example "Cat sitting in Lille").
 - The words of the brief set the level of the work: never describe the role or the expected result as simple, basic, plain or minimal unless the user asked for that. A single page, a static site or no framework is a technical choice, not a lower standard: write it as such ("one static page") and keep the role an expert one.
 - Constraints say WHAT must be true, never HOW to implement it: do not prescribe algorithms, rounding methods or code structure unless the user did.
 - Never state technical facts about the existing code (module system, frameworks, file layout, test runner) unless they appear in <project>; otherwise write "follow the existing conventions of the project".
@@ -116,7 +117,7 @@ pub fn brief(request: &str, lang: &str, mode: UiMode, project: &str, answers: &[
     let answers_block = if answers.is_empty() {
         "none".to_string()
     } else {
-        answers.iter().map(|(q, a)| format!("- {q} => {}", if a.trim().is_empty() { "(left empty: use clearly marked placeholders, invent no real-looking fact)" } else { a })).collect::<Vec<_>>().join("\n")
+        answers.iter().map(|(q, a)| format!("- {q} => {}", if a.trim().is_empty() { "(left empty: invent nothing and leave out what would need it; no placeholders)" } else { a })).collect::<Vec<_>>().join("\n")
     };
     format!(
         "You turn a user's request into a precise brief for Claude Code, the coding agent that will do the work inside the project folder. A good brief makes the agent succeed on the first try: the right expert role, the context, explicit constraints and checkable success criteria.\n\n{inputs}\n\n<answers_to_clarifying_questions>\n{answers_block}\n</answers_to_clarifying_questions>\n\nProduce the brief:\n{rules}",
@@ -181,7 +182,7 @@ pub fn task(spec: &TaskSpec, request: &str, lang: &str, mode: UiMode, project_di
 # Working rules
 - The project folder is `{project_dir}` (your current working directory). Create and edit files only there, using paths relative to it or this exact absolute path. Never use paths reported by a Unix-style shell such as `/tmp/...` or `/c/...` for file tools.
 - Stay within the deliverables above: do not add files, documentation or features that were not asked for. Finishing what is asked to a professional standard (layout, visual care, clear wording) is not extra.
-- Never invent facts that were not given (reviews, figures, years, names of people, addresses, prices): leave the section out.
+- Never invent facts that were not given (reviews, figures, years, names of people, addresses, prices): leave the section out. No placeholders either ("[Your name]", "Photo to add", lorem ipsum): what people will see shows only real content.
 - Do not perform irreversible actions (git push, deployments, publishing packages, payments, sending messages, deleting files outside build output). If one is required, stop and explain why in your final message.
 - Never write secrets, API keys or passwords into files.
 - Prefer small, verifiable steps and run the checks above yourself before finishing when you can.
@@ -417,7 +418,7 @@ mod tests {
         let answers = vec![("Which facts?".to_string(), "Called Zoe, 3 rue Haute".to_string()), ("Anything to avoid?".to_string(), "  ".to_string())];
         let p = brief("Make me a page", "fr", UiMode::Beginner, "empty", &answers, &[]);
         assert!(p.contains("- Which facts? => Called Zoe, 3 rue Haute"));
-        assert!(p.contains("- Anything to avoid? => (left empty: use clearly marked placeholders"));
+        assert!(p.contains("- Anything to avoid? => (left empty: invent nothing and leave out what would need it; no placeholders)"));
         assert!(p.contains("Everything the user answered must appear in the brief"));
     }
 
@@ -509,8 +510,13 @@ mod tests {
         for p in [b.clone(), prepare("make a site", "fr", UiMode::Beginner, "Empty folder", &[], 3)] {
             assert!(p.contains("never describe the role or the expected result as simple, basic, plain or minimal"), "{p}");
         }
+        // Measure of 2026-12-02: with the name left empty, a page came back with "[Nom de votre
+        // entreprise]", five "Photo à ajouter" frames and an empty "À propos" section.
+        assert!(b.contains("No placeholders either") && b.contains("title it with what it is"), "{b}");
+        assert!(!b.contains("use clearly marked placeholders"), "{b}");
         let t = task(&spec(), "r", "fr", UiMode::Beginner, "/p");
         assert!(t.contains("to a professional standard (layout, visual care, clear wording) is not extra") && t.contains("Never invent facts that were not given"), "{t}");
+        assert!(t.contains("No placeholders either") && t.contains("shows only real content"), "{t}");
     }
 
     #[test]
