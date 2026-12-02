@@ -214,17 +214,28 @@ pub async fn capture(browser: &Path, page: &Path, out_dir: &Path) -> Result<Vec<
 
     let pictures: Vec<PathBuf> = DEVICES.iter().map(|(d, _, _)| out_dir.join(format!("{d}.png"))).collect();
     let [(_, dw, dh), (_, mw, mh)] = [DEVICES[0], DEVICES[1]];
-    let measure = async {
+    let measure = || async {
         if !copied {
             return vec![];
         }
         parse_measures(&run_browser(browser, &work, (1800, 900), "--dump-dom".into(), measure_html(&copy)).await.unwrap_or_default())
     };
-    let (desktop, mobile, measures) = tokio::join!(
+    let (mut desktop, mut mobile, mut measures) = tokio::join!(
         photograph(browser, &work, (dw, dh), &pictures[0], frame_html(page, dw, dh)),
         photograph(browser, &work, (mw, mh), &pictures[1], frame_html(page, mw, mh)),
-        measure,
+        measure(),
     );
+    // Three browsers at once can be too much for a slow or busy computer: one photo was missing on
+    // a GitHub Windows machine (2026-12-02). What failed gets one more try, alone.
+    if !desktop {
+        desktop = photograph(browser, &work, (dw, dh), &pictures[0], frame_html(page, dw, dh)).await;
+    }
+    if !mobile {
+        mobile = photograph(browser, &work, (mw, mh), &pictures[1], frame_html(page, mw, mh)).await;
+    }
+    if copied && measures.is_empty() {
+        measures = measure().await;
+    }
     let mut shots: Vec<Shot> = DEVICES
         .iter()
         .zip(&pictures)
@@ -289,6 +300,53 @@ fn base64(data: &[u8]) -> String {
 mod tests {
     use super::*;
 
+    /// One test at a time starts browsers: each capture already starts three of them.
+    static BROWSER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    /// A browser whose first photo fails and whose next ones work (a tiny PNG), like a busy computer.
+    /// None when Node.js is missing.
+    fn browser_failing_once(dir: &Path) -> Option<PathBuf> {
+        std::process::Command::new("node").arg("--version").output().ok().filter(|o| o.status.success())?;
+        std::fs::write(
+            dir.join("browser.mjs"),
+            r#"import { writeFileSync } from "node:fs";
+const shot = process.argv.find((a) => a.startsWith("--screenshot="));
+if (!shot) process.exit(0);
+try { writeFileSync(process.env.FIRST_FAILS, "", { flag: "wx" }); process.exit(1); } catch {}
+writeFileSync(shot.slice("--screenshot=".length), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64"));
+"#,
+        )
+        .ok()?;
+        #[cfg(windows)]
+        let bin = dir.join("browser.cmd");
+        #[cfg(windows)]
+        std::fs::write(&bin, "@node \"%~dp0browser.mjs\" %*\r\n").ok()?;
+        #[cfg(not(windows))]
+        let bin = dir.join("browser.sh");
+        #[cfg(not(windows))]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::write(&bin, "#!/bin/sh\nexec node \"$(dirname \"$0\")/browser.mjs\" \"$@\"\n").ok()?;
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).ok()?;
+        }
+        Some(bin)
+    }
+
+    #[tokio::test]
+    async fn a_photo_that_failed_is_taken_again_alone() {
+        let tools = tempfile::tempdir().unwrap();
+        let Some(browser) = browser_failing_once(tools.path()) else { return };
+        let marker = tools.path().join("first-failed");
+        std::env::set_var("FIRST_FAILS", &marker);
+        let site = tempfile::tempdir().unwrap();
+        std::fs::write(site.path().join("index.html"), "<h1>Hello</h1>").unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let shots = capture(&browser, &site.path().join("index.html"), out.path()).await.unwrap();
+        assert!(marker.exists(), "the first photo failed");
+        assert_eq!(shots.iter().map(|s| s.device.as_str()).collect::<Vec<_>>(), ["desktop", "mobile"], "both photos are there");
+        assert!(shots.iter().all(|s| std::fs::metadata(&s.path).is_ok_and(|m| m.len() > 0)));
+    }
+
     #[test]
     fn base64_matches_reference() {
         assert_eq!(base64(b"Man"), "TWFu");
@@ -328,6 +386,7 @@ mod tests {
     #[tokio::test]
     async fn pages_are_laid_out_at_the_true_device_size() {
         let Some(browser) = find_browser() else { return };
+        let _alone = BROWSER.lock().await;
         let site = tempfile::tempdir().unwrap();
         let page = site.path().join("index.html");
         std::fs::write(&page, "<!doctype html><meta name=viewport content='width=device-width'><body style='margin:0'><script>\
@@ -345,6 +404,7 @@ mod tests {
     #[tokio::test]
     async fn real_screenshots_when_a_browser_exists() {
         let Some(browser) = find_browser() else { return };
+        let _alone = BROWSER.lock().await;
         let site = tempfile::tempdir().unwrap();
         std::fs::write(site.path().join("index.html"), "<!doctype html><html lang=fr><meta name=viewport content='width=device-width'><body style='background:#f5e6d3'><h1>Bonjour</h1></body></html>").unwrap();
         let out = tempfile::tempdir().unwrap();
@@ -369,6 +429,7 @@ mod tests {
     #[tokio::test]
     async fn the_whole_page_is_shown_and_measured() {
         let Some(browser) = find_browser() else { return };
+        let _alone = BROWSER.lock().await;
         let site = tempfile::tempdir().unwrap();
         // A stylesheet next to the page: the copy must still find it. White, except a noisy block
         // which is only reached by scrolling.
@@ -399,6 +460,7 @@ mod tests {
     #[tokio::test]
     async fn what_is_wider_than_the_screen_is_measured() {
         let Some(browser) = find_browser() else { return };
+        let _alone = BROWSER.lock().await;
         let site = tempfile::tempdir().unwrap();
         let page = site.path().join("index.html");
         std::fs::write(&page, "<!doctype html><html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;overflow-x:hidden'><div style='width:500px'>wide</div></body></html>").unwrap();
