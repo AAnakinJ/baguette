@@ -395,7 +395,11 @@ mod tests {
     fn finds_the_folder_a_conversation_moved_to() {
         let tmp = tempfile::tempdir().unwrap();
         let history = tmp.path().join("history");
-        let site = tmp.path().join("my site.v2");
+        // The long spelling of the folder, as Claude Code writes it: Windows test machines give
+        // the temporary folder a short one ("RUNNER~1"), which no folder on the disk is called.
+        let long = std::fs::canonicalize(tmp.path()).unwrap();
+        let long = PathBuf::from(long.to_string_lossy().strip_prefix(r"\\?\").map(String::from).unwrap_or_else(|| long.to_string_lossy().into_owned()));
+        let site = long.join("my site.v2");
         std::fs::create_dir_all(&site).unwrap();
         let folder = encode(&site.to_string_lossy());
         assert!(!folder.contains(' ') && !folder.contains('.'));
