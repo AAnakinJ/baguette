@@ -44,6 +44,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         read_only_tools: false,
         max_turns: 4,
         extra_dirs: vec![],
+        max_budget_usd: None,
     };
     let inv = llm::invocation(&call);
     let started = std::time::Instant::now();

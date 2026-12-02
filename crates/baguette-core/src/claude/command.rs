@@ -127,13 +127,16 @@ impl Invocation {
             a.push("--tools".into());
             a.push(tools.join(","));
         }
+        // One value each: Claude Code 2.1.333 refuses to start on some lists given as several
+        // values ("put the list in one value, such as --allowedTools \"Read,Edit,Write\"").
+        // No rule of Baguette contains a comma (tested).
         if !self.allowed_tools.is_empty() {
             a.push("--allowedTools".into());
-            a.extend(self.allowed_tools.iter().cloned());
+            a.push(self.allowed_tools.join(","));
         }
         if !self.disallowed_tools.is_empty() {
             a.push("--disallowedTools".into());
-            a.extend(self.disallowed_tools.iter().cloned());
+            a.push(self.disallowed_tools.join(","));
         }
         if let Some(s) = &self.system_prompt {
             a.push("--system-prompt".into());
@@ -258,9 +261,9 @@ mod tests {
         assert_eq!(a[pos(&a, "--max-budget-usd") + 1], "1.5000");
         assert_eq!(a[pos(&a, "--max-turns") + 1], "40");
         assert_eq!(a[pos(&a, "--tools") + 1], "");
-        let i = pos(&a, "--allowedTools");
-        assert_eq!(&a[i + 1..i + 3], ["Read", "Bash(npm test *)"]);
+        assert_eq!(a[pos(&a, "--allowedTools") + 1], "Read,Bash(npm test *)", "one value: Claude Code 2.1.333 stops on several");
         assert_eq!(a[pos(&a, "--disallowedTools") + 1], "Bash(git push *)");
+        assert_eq!(a[pos(&a, "--allowedTools") + 2], "--disallowedTools");
         assert_eq!(a[pos(&a, "--json-schema") + 1], r#"{"type":"object"}"#);
         assert!(a.contains(&"--no-session-persistence".to_string()));
     }

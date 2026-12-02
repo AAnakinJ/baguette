@@ -176,6 +176,12 @@ pub struct TaskRecord {
     pub manual: HashMap<String, bool>,
     /// Everything spent for this task (helper calls included), USD at list price.
     pub total_cost_usd: f64,
+    /// Every token of this task, helper calls and reviewer included.
+    #[serde(default)]
+    pub usage: TokenUsage,
+    /// Part of them read from a cache that existed before (new sessions only).
+    #[serde(default)]
+    pub warm_tokens: u64,
     #[serde(default)]
     pub timings: Timings,
     #[serde(default)]
@@ -239,8 +245,22 @@ impl<'a> Pipeline<'a> {
         // A stopped run has no total from the CLI: estimated from what it streamed, at its prices.
         let usd = if cli > 0.0 { cli } else { outcome.streamed_cost_usd * self.store.price_scale(&model) };
         t.total_cost_usd += usd;
+        t.usage.add(&outcome.total_usage());
+        // A resumed session reads its own cache: only a new one can profit from an older one.
+        let resumed = kind == "run" && (t.resume_from.is_some() || !t.attempts.is_empty());
+        if !resumed {
+            t.warm_tokens += outcome.first_cache_read;
+        }
         self.store.add_spend(Some(&t.id), usd, mode_str(self.runner.mode), kind)?;
         Ok(usd)
+    }
+
+    /// A helper call that failed may have cost something all the same.
+    fn charge_failure(&self, t: &mut TaskRecord, f: super::llm::Failure, kind: &str) -> Error {
+        if let Some(o) = &f.spent {
+            let _ = self.charge(t, o, kind);
+        }
+        f.error
     }
 
     /// Model a run will use: the one asked for, else the one Claude Code last picked by itself.
@@ -282,6 +302,8 @@ impl<'a> Pipeline<'a> {
             approved_commands: vec![],
             manual: HashMap::new(),
             total_cost_usd: 0.0,
+            usage: TokenUsage::default(),
+            warm_tokens: 0,
             timings: Timings::default(),
             kind: TaskKind::Task,
             parent_id: None,
@@ -340,12 +362,16 @@ impl<'a> Pipeline<'a> {
     async fn prepare_record(&self, t: &mut TaskRecord, dir: &Path, stats: &ProjectStats, cancel: watch::Receiver<bool>) -> Result<()> {
         let known = self.store.memory(&t.project_id)?;
         let clock = std::time::Instant::now();
-        let (prepared, outcome) = grill::prepare(
+        let prepared = grill::prepare(
             self.runner,
             GrillInput { request: &with_context(&t.request, t.context.as_deref()), lang: &self.settings.language, mode: self.settings.ui_mode, project_summary: &project::context(dir, stats), known: &known, cwd: dir },
             cancel,
         )
-        .await?;
+        .await;
+        let (prepared, outcome) = match prepared {
+            Ok(p) => p,
+            Err(f) => return Err(self.charge_failure(t, f, "grill")),
+        };
         t.timings.prepare_ms = clock.elapsed().as_millis() as u64;
         self.learn_model(BRIEF_MODEL, &outcome);
         t.questions = prepared.grill.questions;
@@ -381,7 +407,7 @@ impl<'a> Pipeline<'a> {
             return Ok(t);
         }
         let dir = self.project_dir(&t)?;
-        for a in &answers {
+        for a in answers.iter().filter(|a| !a.answer.trim().is_empty()) {
             self.store.remember(&t.project_id, &a.key, &a.question, &a.answer)?;
         }
         t.answers = answers;
@@ -389,7 +415,7 @@ impl<'a> Pipeline<'a> {
         let known = self.store.memory(&t.project_id)?;
         let pairs: Vec<(String, String)> = t.answers.iter().map(|a| (a.question.clone(), a.answer.clone())).collect();
         let clock = std::time::Instant::now();
-        let (spec, outcome) = reprompt::build(
+        let built = reprompt::build(
             self.runner,
             BriefInput {
                 request: &with_context(&t.request, t.context.as_deref()),
@@ -402,7 +428,15 @@ impl<'a> Pipeline<'a> {
             },
             cancel,
         )
-        .await?;
+        .await;
+        let (spec, outcome) = match built {
+            Ok(b) => b,
+            Err(f) => {
+                let e = self.charge_failure(&mut t, f, "brief");
+                self.save(&t)?;
+                return Err(e);
+            }
+        };
         t.timings.brief_ms = clock.elapsed().as_millis() as u64;
         self.charge(&mut t, &outcome, "brief")?;
         self.learn_model(BRIEF_MODEL, &outcome);
@@ -413,7 +447,11 @@ impl<'a> Pipeline<'a> {
 
     fn reroute(&self, t: &mut TaskRecord, overrides: &RouteOverrides, stats: &ProjectStats) -> Result<()> {
         let spec = t.spec.as_ref().ok_or_else(|| Error::Invalid("task has no brief yet".into()))?;
-        let route = routing::route(spec, self.settings, overrides);
+        let mut route = routing::route(spec, self.settings, overrides);
+        // A session keeps the tools it started with: changing them would throw its cache away.
+        if let Some(parent) = t.parent_id.as_deref().and_then(|id| self.load(id).ok()).and_then(|p| p.route) {
+            route.lean = parent.lean;
+        }
         let model_id = self.store.resolve_model(&route.model);
         let calibration = self.store.calibration(spec.size.as_str())?;
         let overhead = quote::overhead_from_history(
@@ -479,6 +517,9 @@ impl<'a> Pipeline<'a> {
         inv.max_budget_usd = cap.map(budget::cli_budget);
         inv.resume_session = resume;
         inv.partial_messages = true;
+        if route.lean {
+            inv.tools = Some(routing::LEAN_TOOLS.iter().map(|t| t.to_string()).collect());
+        }
         Ok(inv)
     }
 
@@ -631,21 +672,18 @@ impl<'a> Pipeline<'a> {
             self.verify_record(&mut t, cancel.clone()).await?;
         }
         if self.should_auto_retry(&t)? {
-            // Never dearer than the first attempt. Benchmark 2026-11-26: uncapped corrections of
-            // a phone-layout remark (a false one, see screens.rs) cost 3 to 5x the first attempt.
-            let limit = t.last_attempt().map(|a| a.cost_usd.max(RETRY_FLOOR_USD));
-            return self.retry_with(task_id, limit, cancel, on_event).await;
+            return self.correct_alone(task_id, cancel, on_event).await;
         }
         Ok(t)
     }
 
-    /// One automatic correction, in the same session, when some criteria failed: setting on,
+    /// One automatic correction, in the same session, when some criteria certainly failed: setting on,
     /// Pro, first attempt finished normally, and budget left under the caps.
     fn should_auto_retry(&self, t: &TaskRecord) -> Result<bool> {
         if !self.settings.auto_retry || !self.entitlements.allows(Feature::AutoRetry) || t.attempts.len() != 1 || t.status != TaskStatus::Failed {
             return Ok(false);
         }
-        let has_failures = t.report.as_ref().map_or(false, |r| !r.failures().is_empty());
+        let has_failures = t.report.as_ref().is_some_and(|r| !r.to_correct().is_empty());
         let clean_run = t.last_attempt().map_or(false, |a| a.stopped.is_none() && a.error.is_none());
         let budget_left = self.live_cap(t)?.map_or(true, |c| c > 0.05);
         Ok(has_failures && clean_run && budget_left)
@@ -661,9 +699,31 @@ impl<'a> Pipeline<'a> {
         let session = parent.attempts.iter().rev().find_map(|a| a.session_id.clone()).ok_or_else(|| Error::Invalid("no_session".into()))?;
         let project = self.store.get_project(&parent.project_id)?;
         let context = prompts::follow_up_context(&parent);
-        let mut t = self.start_with(&project, request, Some(&context), cancel).await?;
+        let dir = PathBuf::from(&project.path);
+        // A correction goes straight to the session: no questions, no brief, no AI reviewer.
+        let direct = self.settings.express.then(|| parent.spec.as_ref().and_then(|s| express::follow_up(request, s, &dir))).flatten();
+        let mut t = match direct {
+            Some(spec) => {
+                let mut t = self.new_record(&project, request.trim(), Some(&context));
+                t.parent_id = Some(parent.id.clone());
+                let stats = project::scan(&dir);
+                self.set_brief(&mut t, spec, &dir, &stats)?;
+                // Same model and effort as the session, otherwise its cache is lost.
+                if let Some(r) = &parent.route {
+                    let same = RouteOverrides { model: Some(r.model.clone()), effort: r.effort, max_turns: None };
+                    self.reroute(&mut t, &same, &stats)?;
+                }
+                t.prompt = Some(prompts::correction(&t.request, &self.settings.language, self.settings.ui_mode));
+                t
+            }
+            None => self.start_with(&project, request, Some(&context), cancel).await?,
+        };
         t.parent_id = Some(parent.id.clone());
         t.resume_from = Some(session);
+        // Also when the brief was written before the parent was known (full preparation).
+        if let (Some(route), Some(parent)) = (t.route.as_mut(), parent.route.as_ref()) {
+            route.lean = parent.lean;
+        }
         self.save(&t)?;
         Ok(t)
     }
@@ -751,7 +811,8 @@ impl<'a> Pipeline<'a> {
     /// Photographs the web result of the last attempt (desktop + phone). Best effort: no
     /// browser, no page or a capture error simply means no screenshot.
     async fn capture_screens(&self, t: &TaskRecord, dir: &std::path::Path) -> Vec<crate::screens::Shot> {
-        let express = t.spec.as_ref().is_some_and(|s| s.express);
+        // A correction has no reviewer: the pictures are for the user, and cost nothing.
+        let express = t.parent_id.is_none() && t.spec.as_ref().is_some_and(|s| s.express);
         if !self.settings.screenshots || t.attempts.is_empty() || express {
             return vec![];
         }
@@ -776,6 +837,9 @@ impl<'a> Pipeline<'a> {
             if let Some(a) = t.attempts.last_mut() {
                 a.screenshots = shots.clone();
             }
+            let changed: Vec<String> = t.attempts.iter().flat_map(|a| &a.changes).map(|c| c.path.clone()).collect();
+            let work: f64 = t.attempts.iter().map(|a| a.cost_usd).sum();
+            let budget = (work * verify::REVIEW_SHARE).max(verify::REVIEW_FLOOR_USD);
             let r = verify::verify(
                 self.runner,
                 VerifyInput {
@@ -786,11 +850,15 @@ impl<'a> Pipeline<'a> {
                     manual: &t.manual,
                     command_timeout: Duration::from_secs(600),
                     screenshots: &shots,
+                    changed: &changed,
+                    budget_usd: budget,
                 },
                 cancel,
             )
             .await?;
             t.timings.verify_ms += clock.elapsed().as_millis() as u64;
+            t.usage.add(&r.judge_usage);
+            t.warm_tokens += r.judge_warm;
             if r.judge_cost_usd > 0.0 {
                 t.total_cost_usd += r.judge_cost_usd;
                 self.store.add_spend(Some(&t.id), r.judge_cost_usd, mode_str(self.runner.mode), "verify")?;
@@ -862,6 +930,20 @@ impl<'a> Pipeline<'a> {
         self.retry_with(task_id, None, cancel, on_event).await
     }
 
+    /// What the app does without being asked, right after a run or at night: one correction of
+    /// what is certain, never dearer than the work it corrects. Benchmark 2026-11-26: uncapped
+    /// corrections of a phone-layout remark (a false one, see screens.rs) cost 3 to 5x the first
+    /// attempt.
+    pub(crate) async fn correct_alone(
+        &self,
+        task_id: &str,
+        cancel: watch::Receiver<bool>,
+        on_event: &mut (dyn FnMut(LiveEvent) + Send),
+    ) -> Result<TaskRecord> {
+        let limit = self.load(task_id)?.attempts.iter().map(|a| a.cost_usd).fold(RETRY_FLOOR_USD, f64::max);
+        self.retry_with(task_id, Some(limit), cancel, on_event).await
+    }
+
     /// A retry with its own cost limit (the automatic correction). Stopped at that limit, the
     /// result is still verified: a partial fix may already pass.
     async fn retry_with(
@@ -874,7 +956,8 @@ impl<'a> Pipeline<'a> {
         self.entitlements.require(Feature::AutoRetry)?;
         let mut t = self.load(task_id)?;
         let report = t.report.clone().ok_or_else(|| Error::Invalid("no report yet".into()))?;
-        let failures = report.failures();
+        // Alone, the app only corrects what is certain; when the user asks, everything that failed.
+        let failures = if limit.is_some() { report.to_correct() } else { report.failures() };
         if failures.is_empty() {
             return Err(Error::Invalid("nothing failed".into()));
         }

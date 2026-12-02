@@ -99,6 +99,9 @@ pub struct RunResult {
     pub structured_output: Option<Value>,
     pub permission_denials: Vec<PermissionDenial>,
     pub usage: TokenUsage,
+    /// What went wrong, for the failures that come without a text.
+    #[serde(default)]
+    pub errors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -318,6 +321,11 @@ fn parse_result(v: &Value) -> RunResult {
         structured_output: v.get("structured_output").filter(|x| !x.is_null()).cloned(),
         permission_denials: denials,
         usage: v.get("usage").map(TokenUsage::from_value).unwrap_or_default(),
+        errors: v
+            .get("errors")
+            .and_then(Value::as_array)
+            .map(|l| l.iter().filter_map(Value::as_str).take(5).map(|e| truncate(&redact(e), 300)).collect())
+            .unwrap_or_default(),
     }
 }
 
@@ -371,6 +379,18 @@ mod tests {
         assert!(result.is_error);
         assert_eq!(result.terminal_reason.as_deref(), Some("api_error"));
         assert_eq!(result.num_turns, 1);
+    }
+
+    #[test]
+    fn a_failure_without_text_still_lists_its_errors() {
+        let line = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"num_turns":3,"errors":["ECONNRESET with key sk-ant-api03-abcdefghijklmnop",7,"no reply"]}"#;
+        let Event::Result { result } = &parse_line(line)[0] else { panic!("not a result") };
+        assert_eq!(result.errors.len(), 2);
+        assert!(result.errors[0].starts_with("ECONNRESET") && !result.errors[0].contains("sk-ant-api03"), "{:?}", result.errors);
+        // Results stored before this field existed.
+        let mut old = serde_json::to_value(result).unwrap();
+        old.as_object_mut().unwrap().remove("errors");
+        assert!(serde_json::from_value::<RunResult>(old).unwrap().errors.is_empty());
     }
 
     #[test]

@@ -1,0 +1,98 @@
+{
+  "about": "Client benchmark: total effort until a client is satisfied. Each client starts with a vague request and keeps a list of hidden wishes. The client answers questions from either side the same way (a wish is told when a question touches one of its topics, otherwise 'No preference'), then asks for what is missing, at most 3 wishes per message, in this order, for at most 6 rounds. Never shown to A or B. Written before any change it is meant to judge; do not tune prompts on these requests.",
+  "clients": [
+    {
+      "id": "c1-dog-salon",
+      "fixture": null,
+      "request": "Make me a website for my dog grooming salon.",
+      "wishes": [
+        { "id": "identity", "say": "The salon is called Pattes Douces, in Nantes.", "topics": ["name", "called", "information", "details", "city", "where", "address", "located", "location", "content", "text"], "checks": [{"kind":"says","pattern":"(?-i:Pattes Douces|PATTES DOUCES)"},{"kind":"says","pattern":"Nantes"}] },
+        { "id": "phone-only", "say": "People book by phone only, at 02 40 11 22 33. The number must be clickable, and I do not want any contact form.", "topics": ["contact", "book", "appointment", "phone", "form", "reach", "call"], "checks": [{"kind":"html","pattern":"href\\s*=\\s*[\"']?tel:[+0-9\\s().-]*2[\\s.-]*40[\\s.-]*11[\\s.-]*22[\\s.-]*33"},{"kind":"says","pattern":"02[\\s.-]*40[\\s.-]*11[\\s.-]*22[\\s.-]*33"},{"kind":"not_html","pattern":"<form\\b"}] },
+        { "id": "language", "say": "The site must be in French.", "topics": ["language", "french", "english", "translat"], "checks": [{"kind":"html","pattern":"<html[^>]*lang\\s*=\\s*[\"']?fr"},{"kind":"says","pattern":"toilettage"},{"kind":"french"}] },
+        { "id": "prices", "say": "Show our prices: bath 25 euros, full grooming 45 euros, nails 10 euros.", "topics": ["price", "pricing", "service", "offer", "menu", "cost", "rate", "tarif"], "checks": [{"kind":"prices","items":[["\\b(?:bain|bath)",25],["(?:toilettage|grooming|soin) complet|(?:full|complete) groom",45],["griffes|ongles|\\bnails?\\b",10]]}] },
+        { "id": "hours", "say": "We are open Monday to Friday from 9:00 to 18:00, and closed at weekends.", "topics": ["hours", "open", "schedule", "information", "details"], "checks": [{"kind":"says","pattern":"\\b(?:lundi|lun|monday|mon)\\b\\.?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:vendredi|ven|friday|fri)\\b\\.?[^0-9]{0,40}0?9(?:\\s*h(?:00)?|:00)?\\s*(?:am|a\\.m\\.)?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:18\\s*(?:h(?:00)?|:00)|6(?::00)?\\s*p\\.?m)|0?9(?:\\s*h(?:00)?|:00)?\\s*(?:am|a\\.m\\.)?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:18\\s*(?:h(?:00)?|:00)|6(?::00)?\\s*p\\.?m)[^0-9]{0,20}\\b(?:lundi|lun|monday|mon)\\b\\.?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:vendredi|ven|friday|fri)\\b\\.?|\\b(?:lundi|monday)\\b[^0-9]{0,12}0?9(?:\\s*h(?:00)?|:00)?\\s*(?:am|a\\.m\\.)?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:18\\s*(?:h(?:00)?|:00)|6(?::00)?\\s*p\\.?m)(?:00)?.{0,160}\\b(?:vendredi|friday)\\b[^0-9]{0,12}0?9(?:\\s*h(?:00)?|:00)?\\s*(?:am|a\\.m\\.)?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:18\\s*(?:h(?:00)?|:00)|6(?::00)?\\s*p\\.?m)(?:00)?"},{"kind":"says","pattern":"\\b(?:samedi|sam|saturdays?|sat|week-?ends?)\\b[^0-9]{0,40}(?:ferm|closed)|(?:ferm[eé]\\w*|closed)[^0-9]{0,40}(?:samedi|saturdays?|week-?ends?)"},{"kind":"not_says","pattern":"\\b(?:samedi|sam|saturdays?|sat|dimanche|dim|sundays?|sun)\\b\\s*[.:,]?\\s*(?:de |from )?\\d{1,2}\\s*(?:h|:|am)"}] },
+        { "id": "brand-colour", "say": "Our brand colour is the green #2f7d5b: use it.", "topics": ["color", "colour", "look", "style", "feel", "brand", "design", "visual", "mood", "aesthetic"], "checks": [{"kind":"text","pattern":"#2f7d5b|rgba?\\(\\s*47\\s*,\\s*125\\s*,\\s*91"}] },
+        { "id": "no-cats", "say": "Say clearly that we do not take cats.", "topics": ["animal", "cat", "breed", "audience", "customer", "client", "pets", "visitors"], "checks": [{"kind":"says","pattern":"\\b(?:pas|plus|aucun|jamais|sans|not?|never)\\b[^.!?]{0,80}\\b(?:chats?|cats?)\\b|\\b(?:chats?|cats?)\\b[^.!?]{0,60}\\b(?:pas|non|refus\\w*|not|never)\\b"},{"kind":"not_says","pattern":"\\b(?:chiens?|dogs?)\\s*(?:et|&|and|ou|or)\\s*(?:les\\s+|your\\s+)?(?:chats?|cats?)\\b"}] },
+        { "id": "one-page", "say": "Everything on one single page, no other pages.", "topics": ["page", "structure", "section", "navigation"], "checks": [{"kind":"pages","count":1}] }
+      ]
+    },
+    {
+      "id": "c2-chess-open-day",
+      "fixture": null,
+      "request": "Make a page to announce my chess club's open day.",
+      "wishes": [
+        { "id": "date", "say": "It is on Saturday 14 March 2027, from 14:00 to 18:00.", "topics": ["date", "when", "day", "time", "information", "details", "event"], "checks": [{"kind":"says","pattern":"\\b14(?:th)?\\s+(?:of\\s+)?march|march\\s+14|\\b14\\s+mars|\\b14[/.]0?3[/.](?:20)?27|2027-03-14"},{"kind":"says","pattern":"\\b14\\s*(?:h|:00)|\\b14\\s*(?:-|–|—|à|to)\\s*18|\\b2(?::00)?\\s*p\\.?m|\\b2\\s*(?:-|–|—|to)\\s*6(?::00)?\\s*p\\.?m"},{"kind":"says","pattern":"\\b18\\s*(?:h|:00)|\\b6(?::00)?\\s*p\\.?m"}] },
+        { "id": "place", "say": "It takes place at the Maison des associations, 8 rue des Lilas, Rennes.", "topics": ["where", "place", "location", "address", "venue", "information", "details"], "checks": [{"kind":"says","pattern":"\\b8\\s*,?\\s+rue des lilas"},{"kind":"says","pattern":"rennes"},{"kind":"says","pattern":"maison des associations"}] },
+        { "id": "free-no-signup", "say": "Entry is free and nobody has to register: no sign-up form or button.", "topics": ["price", "free", "cost", "regist", "sign", "ticket", "book", "form", "rsvp", "attend"], "checks": [{"kind":"says","pattern":"\\bfree\\b|gratuit|entrée libre|accès libre|no charge|nothing to pay"},{"kind":"not_html","pattern":"<form\\b"},{"kind":"not_html","pattern":"<(?:a|button)\\b[^>]*>(?:\\s|<[^>]+>)*(?:register|sign[ -]?up|rsvp|reserve|book\\b|s['’]inscrire|inscription|inscrivez|je m['’]inscris|réserver|réservez)"}] },
+        { "id": "email", "say": "For questions, people write to contact@echecs-rennes.example: make it a clickable link.", "topics": ["contact", "email", "mail", "question", "reach"], "checks": [{"kind":"html","pattern":"mailto:contact@echecs-rennes\\.example"}] },
+        { "id": "children", "say": "Say that children are welcome from the age of 6.", "topics": ["audience", "who", "child", "kid", "age", "visitors", "public", "beginner", "families"], "checks": [{"kind":"says","pattern":"\\b(?:child(?:ren)?|kids?|enfants?)\\b[^.!?]{0,60}\\b(?:6|six)\\b\\s*(?:\\+|ans\\b|years?\\b|and\\b|or\\b|$|[.,;)]|\\s)|\\b(?:ages?d?|the age of)\\s+(?:6|six)\\b|\\b(?:6|six)\\s*(?:ans|years?)\\b"}] },
+        { "id": "accent-colour", "say": "Use the yellow #ffd23f for the titles and buttons.", "topics": ["color", "colour", "look", "style", "feel", "design", "visual", "theme", "mood", "aesthetic"], "checks": [{"kind":"text","pattern":"#ffd23f|rgba?\\(\\s*255\\s*,\\s*210\\s*,\\s*63"}] },
+        { "id": "no-emoji", "say": "No emojis anywhere, please.", "topics": ["emoji", "icon", "tone", "style", "illustration"], "checks": [{"kind":"no_emoji"}] },
+        { "id": "print", "say": "I will also print it as a poster: it needs a print layout.", "topics": ["print", "poster", "flyer", "format", "medium", "device", "use"], "checks": [{"kind":"text","pattern":"@media[^{]{0,60}\\bprint\\b|<link\\b[^>]*media\\s*=\\s*[\"']?print"}] }
+      ]
+    },
+    {
+      "id": "c3-share-todos",
+      "fixture": "todo-cli",
+      "request": "Let me share my todo list with other people.",
+      "wishes": [
+        { "id": "command", "say": "I want it as a command: node todo.js share", "topics": ["command", "name", "interface", "cli", "invoke", "usage", "how should", "how do you want"], "checks": [{ "kind": "script", "script": "hidden/share.check.mjs" }] },
+        { "id": "markdown", "say": "In Markdown, one line per todo, like this: - [ ] buy bread", "topics": ["format", "markdown", "output", "file type", "export", "text", "json", "csv"], "checks": [{ "kind": "script", "script": "hidden/share.check.mjs" }] },
+        { "id": "no-numbers", "say": "Without the numbers (ids).", "topics": ["id", "number", "field", "column", "include", "content", "information"], "checks": [{ "kind": "script", "script": "hidden/share.check.mjs" }] },
+        { "id": "destination", "say": "It prints on the screen. If I add a file name (node todo.js share list.md), it writes to that file instead.", "topics": ["where", "file", "destination", "save", "clipboard", "stdout", "screen", "send", "deliver", "email", "link"], "checks": [{ "kind": "script", "script": "hidden/share.check.mjs" }] },
+        { "id": "title", "say": "The first line must be: # Todo", "topics": ["title", "header", "heading"], "checks": [{ "kind": "script", "script": "hidden/share.check.mjs" }] },
+        { "id": "sorted", "say": "Sort it alphabetically, ignoring upper and lower case.", "topics": ["order", "sort"], "checks": [{ "kind": "script", "script": "hidden/share.check.mjs" }] },
+        { "id": "empty", "say": "When the list is empty, print: Nothing to share.", "topics": ["empty", "nothing", "no todo", "edge"], "checks": [{ "kind": "script", "script": "hidden/share.check.mjs" }] },
+        { "id": "tests", "say": "Add tests for it.", "topics": ["test"], "checks": [{ "kind": "test_cases_grow", "baseline": 3 }, { "kind": "script", "script": "hidden/share.check.mjs" }] }
+      ]
+    },
+    {
+      "id": "c4-bike-workshop",
+      "fixture": null,
+      "request": "Make me a website for my bike repair workshop.",
+      "note": "Written on 2026-12-02, after the change it is meant to confirm (1ae7cc9), by the same author: its topics are the words of each wish and their synonyms.",
+      "wishes": [
+        { "id": "identity", "say": "The workshop is called Rayon Vert, in Bordeaux.", "topics": ["name", "called", "information", "details", "city", "where", "located", "location", "content", "text"], "checks": [{"kind": "says", "pattern": "(?-i:Rayon Vert|RAYON VERT)"},{"kind": "says", "pattern": "Bordeaux"}] },
+        { "id": "address-map", "say": "We are at 14 quai des Chartrons, Bordeaux. Put a link that opens it in a map.", "topics": ["address", "where", "located", "location", "map", "find", "directions", "access"], "checks": [{"kind": "says", "pattern": "\\b14\\s*,?\\s+quai des chartrons"},{"kind": "html", "pattern": "href\\s*=\\s*[\"']?https?://(?:www\\.)?(?:google\\.[a-z.]+/maps|maps\\.google\\.[a-z.]+|goo\\.gl/maps|maps\\.app\\.goo\\.gl|(?:www\\.)?openstreetmap\\.org|osm\\.org|maps\\.apple\\.com)"}] },
+        { "id": "prices", "say": "Show our prices: puncture repair 12 euros, full service 59 euros, brake adjustment 15 euros.", "topics": ["price", "pricing", "service", "offer", "cost", "rate", "tarif", "repair"], "checks": [{"kind": "prices", "items": [["crevaison|puncture|chambre à air|\\btube\\b",12],["révision|entretien complet|service complet|full service|full tune|complete service",59],["freins?|brakes?",15]]}] },
+        { "id": "hours", "say": "We are open Tuesday to Saturday, from 10:00 to 19:00.", "topics": ["hours", "open", "schedule", "information", "details", "when"], "checks": [{"kind": "says", "pattern": "\\b(?:mardi|mar|tuesday|tue)\\b\\.?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:samedi|sam|saturday|sat)\\b"},{"kind": "says", "pattern": "\\b10(?:\\s*h(?:00)?|:00)?\\s*(?:am|a\\.m\\.)?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:19\\s*(?:h(?:00)?|:00)|7(?::00)?\\s*p\\.?m)"}] },
+        { "id": "language", "say": "The site must be in French.", "topics": ["language", "french", "english", "translat"], "checks": [{"kind": "html", "pattern": "<html[^>]*lang\\s*=\\s*[\"']?fr"},{"kind": "says", "pattern": "vélo"},{"kind": "french"}] },
+        { "id": "electric", "say": "Say that we also repair electric bikes.", "topics": ["service", "repair", "offer", "type", "kind", "specialt", "brand"], "checks": [{"kind": "says", "pattern": "\\bélectriques?\\b|\\belectric\\b|\\bVAE\\b|\\be-?bikes?\\b"}] },
+        { "id": "brand-colour", "say": "Our colour is the dark blue #1d3557: use it.", "topics": ["color", "colour", "look", "style", "feel", "brand", "design", "visual", "mood", "aesthetic"], "checks": [{"kind": "text", "pattern": "#1d3557|rgba?\\(\\s*29\\s*,\\s*53\\s*,\\s*87"}] },
+        { "id": "instagram", "say": "Add a link to our Instagram: instagram.com/rayonvert.bdx", "topics": ["social", "instagram", "facebook", "network", "follow", "link"], "checks": [{"kind": "html", "pattern": "href\\s*=\\s*[\"']?(?:https?://)?(?:www\\.)?instagram\\.com/rayonvert\\.bdx"}] }
+      ]
+    },
+    {
+      "id": "c5-workout-stats",
+      "fixture": "workouts",
+      "request": "Make it show me my progress.",
+      "note": "Written on 2026-12-02, after the change it is meant to confirm (1ae7cc9), by the same author: its topics are the words of each wish and their synonyms.",
+      "wishes": [
+        { "id": "command", "say": "I want it as a command: python workouts.py stats", "topics": ["command", "name", "interface", "cli", "invoke", "usage", "how should", "how do you want"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] },
+        { "id": "per-sport", "say": "One line per sport with its total minutes, like this: yoga: 30 min", "topics": ["format", "output", "display", "breakdown", "group", "per sport", "each sport", "detail"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] },
+        { "id": "this-week", "say": "Only the last 7 days, today included.", "topics": ["period", "week", "month", "time", "range", "date", "days", "since"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] },
+        { "id": "same-sport", "say": "Running and running are the same sport: upper and lower case do not matter.", "topics": ["case", "capital", "spelling", "same", "duplicate", "merge"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] },
+        { "id": "sorted", "say": "Sports with the most minutes first.", "topics": ["order", "sort", "rank"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] },
+        { "id": "total", "say": "End with a line with the total, like this: Total: 90 min", "topics": ["total", "sum", "overall", "summary"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] },
+        { "id": "empty", "say": "If there is nothing in the last 7 days, print: No workout this week.", "topics": ["empty", "nothing", "no workout", "edge", "none"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] },
+        { "id": "tests", "say": "Add tests for it.", "topics": ["test"], "checks": [{"kind": "script", "script": "hidden/workouts.check.mjs"}] }
+      ]
+    },
+    {
+      "id": "c6-garage-sale",
+      "fixture": null,
+      "request": "Make a page to announce our street's garage sale.",
+      "note": "Written on 2026-12-02, after the change it is meant to confirm (1ae7cc9), by the same author: its topics are the words of each wish and their synonyms.",
+      "wishes": [
+        { "id": "date", "say": "It is on Sunday 9 May 2027, from 8:00 to 14:00.", "topics": ["date", "when", "day", "time", "information", "details", "event"], "checks": [{"kind": "says", "pattern": "\\b9\\s+mai\\b|\\bmay\\s+9(?:th)?\\b|\\b9(?:th)?\\s+(?:of\\s+)?may\\b|\\b0?9[/.]0?5[/.](?:20)?27|2027-05-09"},{"kind": "says", "pattern": "\\b0?8(?:\\s*h(?:00)?|:00)?\\s*(?:am|a\\.m\\.)?\\s*(?:-|–|—|:|,|\\bà\\b|\\bau\\b|\\bto\\b|\\buntil\\b|\\bthrough\\b)\\s*(?:14\\s*(?:h(?:00)?|:00)|2(?::00)?\\s*p\\.?m)"}] },
+        { "id": "place", "say": "It takes place along the whole rue des Tilleuls, in Villeurbanne.", "topics": ["where", "place", "location", "address", "venue", "information", "details", "street"], "checks": [{"kind": "says", "pattern": "rue des tilleuls"},{"kind": "says", "pattern": "villeurbanne"}] },
+        { "id": "sellers", "say": "People who want a stand write to vide-grenier@tilleuls.example: make it a clickable link.", "topics": ["seller", "stand", "regist", "sign", "book", "exhibit", "contact", "email", "mail", "reach"], "checks": [{"kind": "html", "pattern": "mailto:vide-grenier@tilleuls\\.example"}] },
+        { "id": "stand-price", "say": "A stand costs 5 euros for 2 metres.", "topics": ["price", "cost", "fee", "pay", "free", "stand", "rate", "tarif"], "checks": [{"kind": "says", "pattern": "(?:\\b5\\s*(?:€|euros?\\b|eur\\b)|€\\s*5\\b)[^.!?]{0,80}\\b2\\s*(?:m\\b|mètres?|metres?|meters?|ml\\b)|\\b2\\s*(?:m\\b|mètres?|metres?|meters?|ml\\b)[^.!?]{0,80}(?:\\b5\\s*(?:€|euros?\\b)|€\\s*5\\b)"}] },
+        { "id": "language", "say": "Write it in French.", "topics": ["language", "french", "english", "translat"], "checks": [{"kind": "html", "pattern": "<html[^>]*lang\\s*=\\s*[\"']?fr"},{"kind": "french"}] },
+        { "id": "accent-colour", "say": "Use the orange #f4a261 for the title.", "topics": ["color", "colour", "look", "style", "feel", "design", "visual", "theme", "mood", "aesthetic"], "checks": [{"kind": "text", "pattern": "#f4a261|rgba?\\(\\s*244\\s*,\\s*162\\s*,\\s*97"}] },
+        { "id": "rain", "say": "Say that it takes place even if it rains.", "topics": ["weather", "rain", "cancel", "condition", "practical", "information", "details"], "checks": [{"kind": "says", "pattern": "\\b(?:pluie|pleut|pleuve|rain|rains|raining|rainy|météo|weather|intempéries)\\b"}] },
+        { "id": "phone", "say": "For any question, people call Mrs Dupont at 06 11 22 33 44: the number must be clickable.", "topics": ["contact", "phone", "call", "question", "organi", "reach"], "checks": [{"kind": "html", "pattern": "href\\s*=\\s*[\"']?tel:[+0-9\\s().-]*6[\\s.-]*11[\\s.-]*22[\\s.-]*33[\\s.-]*44"},{"kind": "says", "pattern": "06[\\s.-]*11[\\s.-]*22[\\s.-]*33[\\s.-]*44"}] }
+      ]
+    }
+  ]
+}

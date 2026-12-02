@@ -149,6 +149,11 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
           <span>{t("settings.express")}</span>
         </label>
         <small className="muted">{t("settings.expressHelp")}</small>
+        <label className="toggle">
+          <input type="checkbox" checked={draft.lean} onChange={(e) => set("lean", e.target.checked)} />
+          <span>{t("settings.lean")}</span>
+        </label>
+        <small className="muted">{t("settings.leanHelp")}</small>
       </Card>
 
       <Card title={t("settings.irreversible")}>

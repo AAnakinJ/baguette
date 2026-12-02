@@ -56,7 +56,7 @@ impl UsageTracker {
     }
     /// Estimated list-price cost so far (USD).
     pub fn cost_usd(&self, default_model: &str) -> f64 {
-        self.entries().map(|(m, u)| pricing::cost_usd(m.as_deref().unwrap_or(default_model), u)).sum()
+        self.entries().map(|(m, u)| pricing::request_cost_usd(m.as_deref().unwrap_or(default_model), u)).sum()
     }
 }
 
@@ -71,11 +71,15 @@ pub struct RunOutcome {
     pub model: Option<String>,
     pub claude_version: Option<String>,
     pub usage: TokenUsage,
+    /// Tokens the first message read from a cache written before this run.
+    pub first_cache_read: u64,
     /// Estimate from streamed usage (the CLI's own `total_cost_usd` is preferred when present).
     pub streamed_cost_usd: f64,
     pub api_error: Option<String>,
     /// Last subscription rate-limit state seen during the run.
     pub rate_limit: Option<RateLimitInfo>,
+    /// What a helper call opened and searched, in order.
+    pub steps: Vec<String>,
 }
 
 impl RunOutcome {
@@ -85,6 +89,33 @@ impl RunOutcome {
             Some(r) if r.total_cost_usd > 0.0 => r.total_cost_usd,
             _ => self.streamed_cost_usd,
         }
+    }
+    /// Tokens of the whole run: the CLI's total when it finished, else what was streamed.
+    pub fn total_usage(&self) -> TokenUsage {
+        match &self.result {
+            Some(r) if r.usage.total() > 0 => r.usage,
+            _ => self.usage,
+        }
+    }
+    /// This run is a second try: what the first one spent counts too.
+    pub fn add_earlier(&mut self, earlier: &RunOutcome) {
+        let usd = self.cost_usd() + earlier.cost_usd();
+        let mut usage = self.total_usage();
+        usage.add(&earlier.total_usage());
+        match &mut self.result {
+            Some(r) => {
+                r.total_cost_usd = usd;
+                r.usage = usage;
+            }
+            None => self.streamed_cost_usd = usd,
+        }
+        self.usage = usage;
+        // The second try reads what the first one has just written: only the first can profit
+        // from an older cache.
+        if earlier.usage.total() > 0 {
+            self.first_cache_read = earlier.first_cache_read;
+        }
+        self.steps.splice(0..0, earlier.steps.iter().cloned());
     }
     pub fn succeeded(&self) -> bool {
         self.stopped.is_none() && self.api_error.is_none() && matches!(&self.result, Some(r) if !r.is_error)
@@ -199,7 +230,12 @@ pub async fn run(
                     outcome.model = Some(model.clone());
                     outcome.claude_version = version.clone();
                 }
-                Event::Usage { message_id, model, usage } => tracker.record(message_id, model.as_deref(), usage),
+                Event::Usage { message_id, model, usage } => {
+                    if tracker.total().total() == 0 {
+                        outcome.first_cache_read = usage.cache_read_input_tokens;
+                    }
+                    tracker.record(message_id, model.as_deref(), usage);
+                }
                 Event::ApiError { code, .. } => outcome.api_error = Some(code.clone()),
                 Event::RateLimit { info } => outcome.rate_limit = Some(info.clone()),
                 Event::Result { result } => {
@@ -279,6 +315,17 @@ mod tests {
         let cost = t.cost_usd("sonnet");
         // 2000 in * $2/M + 200 out * $10/M = 0.004 + 0.002
         assert!((cost - 0.006).abs() < 1e-9, "{cost}");
+    }
+
+    #[test]
+    fn long_prompt_rates_apply_per_request_not_to_the_total() {
+        let mut t = UsageTracker::default();
+        let u = TokenUsage { input_tokens: 80_000, ..Default::default() };
+        t.record("m1", Some("claude-haiku-5-5"), &u);
+        t.record("m2", Some("claude-haiku-5-5"), &u);
+        assert!((t.cost_usd("haiku") - 0.016).abs() < 1e-9);
+        t.record("m3", Some("claude-haiku-5-5"), &TokenUsage { input_tokens: 200_000, ..Default::default() });
+        assert!((t.cost_usd("haiku") - 0.116).abs() < 1e-9);
     }
 
     #[test]

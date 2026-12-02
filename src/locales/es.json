@@ -165,7 +165,8 @@
     },
     "timings": "Tiempo: preparación {{prepare}} · ejecución {{run}} · verificación {{verify}}",
     "autoRetried": "reintentos automáticos: {{count}}",
-    "stoppedRetryLimit": "La corrección automática se detuvo en su límite (el coste del primer intento). El resultado se verificó igualmente; puedes pedir otra corrección."
+    "stoppedRetryLimit": "La corrección automática se detuvo en su límite (el coste del primer intento). El resultado se verificó igualmente; puedes pedir otra corrección.",
+    "openPlaceholder": "Escribe tu respuesta o déjala vacía"
   },
   "verdict": {
     "success": "Todo funciona",
@@ -252,16 +253,18 @@
     "screenshots": "Fotografiar los resultados web (ordenador y móvil)",
     "screenshotsHelp": "Durante la verificación, la página se abre en un navegador oculto y se fotografía. El revisor usa las imágenes para los criterios visuales. Se quedan en tu ordenador.",
     "autoRetry": "Si un criterio falla, corregirlo automáticamente una vez",
-    "autoRetryHelp": "Claude Code continúa en la misma sesión con las observaciones del revisor. Tus límites siguen aplicándose.",
+    "autoRetryHelp": "Claude Code continúa en la misma sesión, solo para los defectos seguros: una observación sin prueba se revisa primero por segunda vez. La corrección nunca cuesta más que el trabajo y tus límites siguen aplicándose.",
     "express": "Vía exprés para peticiones pequeñas y precisas",
-    "expressHelp": "Cuando una petición nombra código (una función, un archivo, un comando) y el proyecto tiene tests, Baguette se salta la preparación y verifica el resultado solo con los tests del proyecto."
+    "expressHelp": "Cuando una petición nombra código (una función, un archivo, un comando) y el proyecto tiene tests, Baguette se salta la preparación y verifica el resultado solo con los tests del proyecto. Las correcciones («Continuar esta tarea») también van directamente a la misma sesión.",
+    "lean": "Contexto ligero",
+    "leanHelp": "Las tareas pequeñas y medianas cargan solo las herramientas integradas de Claude Code que pueden usar. Se conservan las reglas del proyecto, tus skills, tus conectores y tus permisos."
   },
   "errors": {
     "claude_not_found": "No se encontró Claude Code en este ordenador.",
     "not_signed_in": "Claude Code no tiene sesión iniciada o la sesión caducó. Vuelve a iniciar sesión en Ajustes.",
     "no_api_key": "Aún no hay clave API. Añade una en Ajustes.",
     "subscription_disabled": "El modo suscripción no está disponible temporalmente. Usa una clave API.",
-    "claude_failed": "Claude Code se detuvo con un error.",
+    "claude_failed": "Claude Code se detuvo con un error. Inténtalo de nuevo.",
     "bad_structured_output": "No se pudo leer la respuesta de Claude. Inténtalo de nuevo.",
     "budget": "Se alcanzó el límite.",
     "pro_required": "Es una función Pro.",
@@ -570,6 +573,7 @@
   "express": {
     "badge": "Exprés",
     "hint": "petición precisa: sin preguntas ni briefing que preparar. Claude Code recibe tus palabras tal cual y {{command}} debe pasar.",
-    "full": "Preparación completa"
+    "full": "Preparación completa",
+    "correction": "esta corrección va directamente a la misma sesión, solo con tus palabras: sin preguntas, sin briefing, sin revisor de IA. Tú tienes la última palabra sobre el resultado."
   }
 }

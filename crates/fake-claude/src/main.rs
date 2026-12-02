@@ -6,6 +6,10 @@
 //! - "auth": object printed by `claude auth status`
 //! - "grill", "brief": structured outputs for the matching --json-schema calls
 //! - "judge": list of structured outputs, one per judge call (the last one repeats)
+//! - "second_look": structured output of the call that doubts the reviewer's unproven findings
+//! - "helper_errors": N, the first N --json-schema calls fail without a word (and cost something);
+//!   with "answer_before_error", they fail after their answer was delivered
+//! - "review_limit": subtype with which the calls that may open files end, after a long reading
 //! - "task": { "text", "files": {path: content}, "steps", "usage_per_step", "model",
 //!             "denials": [command...], "cost", "error" }
 //! - "resume_task": same shape as "task", used instead of it by resumed runs (--resume)
@@ -80,6 +84,7 @@ fn main() {
         "prompt_len": prompt.len(),
         "prompt_head": prompt.chars().take(200).collect::<String>(),
         "prompt_tail": prompt_tail,
+        "prompt": prompt,
     });
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(cwd.join(".fake-claude-log.jsonl")) {
         let _ = writeln!(f, "{log_line}");
@@ -98,6 +103,23 @@ fn main() {
     if let Some(schema) = arg_value(&args, "--json-schema") {
         let schema: Value = serde_json::from_str(&schema).unwrap_or_default();
         let props = &schema["properties"];
+        let fail = |subtype: &str, usd: f64, answer: Value| {
+            emit(json!({"type": "result", "subtype": subtype, "is_error": true, "result": "", "structured_output": answer, "total_cost_usd": usd, "num_turns": 3, "session_id": session, "usage": {"input_tokens": 1000, "output_tokens": 0}}));
+            std::process::exit(1);
+        };
+        let errors = scenario.get("helper_errors").and_then(Value::as_u64).unwrap_or(0);
+        let failing = errors > 0 && (bump_counter(&cwd, ".fake-claude-helper-count") as u64) < errors;
+        let early = scenario.get("answer_before_error").and_then(Value::as_bool).unwrap_or(false);
+        if failing && !early {
+            fail("error_during_execution", 0.01, Value::Null);
+        }
+        let can_read = arg_value(&args, "--tools").is_some_and(|t| !t.is_empty());
+        if let Some(subtype) = scenario.get("review_limit").and_then(Value::as_str).filter(|_| can_read) {
+            for i in 0..3 {
+                emit(json!({"type": "assistant", "message": {"id": format!("r{i}"), "model": model, "content": [{"type": "tool_use", "id": format!("tr{i}"), "name": "Read", "input": {"file_path": format!("page-{i}.html")}}], "usage": {"input_tokens": 300, "output_tokens": 0}}}));
+            }
+            fail(subtype, 0.16, Value::Null);
+        }
         let output = if props.get("questions").is_some() {
             let mut out = scenario.get("grill").cloned().unwrap_or_else(|| json!({"ready": true, "questions": []}));
             // Combined grill + brief call: the brief comes back when no question is asked.
@@ -113,6 +135,8 @@ fn main() {
             out
         } else if props.get("success_criteria").is_some() {
             scenario.get("brief").cloned().unwrap_or(Value::Null)
+        } else if props.get("findings").is_some() {
+            scenario.get("second_look").cloned().unwrap_or_else(|| json!({"findings": []}))
         } else if props.get("results").is_some() {
             let n = bump_counter(&cwd, ".fake-claude-judge-count");
             let list = scenario.get("judge").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -120,6 +144,9 @@ fn main() {
         } else {
             Value::Null
         };
+        if failing {
+            fail("success", 0.01, output.clone());
+        }
         emit(json!({"type": "assistant", "message": {"id": "m-structured", "model": model, "content": [{"type": "tool_use", "id": "tu1", "name": "StructuredOutput", "input": output}], "usage": {"input_tokens": 2000, "output_tokens": 500, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}}));
         emit(json!({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "five_hour", "resetsAt": 1795558200, "isUsingOverage": false}}));
         emit(json!({"type": "result", "subtype": "success", "is_error": false, "result": "", "structured_output": output, "total_cost_usd": 0.01, "num_turns": 2, "session_id": session, "terminal_reason": "completed", "usage": {"input_tokens": 2000, "output_tokens": 500}}));

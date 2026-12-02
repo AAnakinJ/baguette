@@ -165,7 +165,8 @@
     },
     "timings": "Temps : préparation {{prepare}} · exécution {{run}} · vérification {{verify}}",
     "autoRetried": "nouvelles tentatives automatiques : {{count}}",
-    "stoppedRetryLimit": "La correction automatique s'est arrêtée à sa limite (le coût du premier passage). Le résultat a quand même été vérifié ; tu peux demander une autre correction."
+    "stoppedRetryLimit": "La correction automatique s'est arrêtée à sa limite (le coût du premier passage). Le résultat a quand même été vérifié ; tu peux demander une autre correction.",
+    "openPlaceholder": "Écris ta réponse, ou laisse vide"
   },
   "verdict": {
     "success": "Tout fonctionne",
@@ -252,16 +253,18 @@
     "screenshots": "Photographier les résultats web (ordinateur et téléphone)",
     "screenshotsHelp": "Pendant la vérification, la page est ouverte dans un navigateur invisible et photographiée. Le relecteur s'en sert pour les critères visuels. Les images restent sur ton ordinateur.",
     "autoRetry": "Si un critère échoue, corriger automatiquement une fois",
-    "autoRetryHelp": "Claude Code reprend dans la même session avec les remarques du relecteur. Tes plafonds s'appliquent toujours.",
+    "autoRetryHelp": "Claude Code reprend dans la même session, seulement pour les défauts certains : une remarque sans preuve est d'abord vérifiée une deuxième fois. La correction ne coûte jamais plus que le travail, et tes plafonds s'appliquent toujours.",
     "express": "Chemin express pour les petites demandes précises",
-    "expressHelp": "Quand une demande nomme du code (une fonction, un fichier, une commande) et que le projet a des tests, Baguette saute la préparation et vérifie le résultat avec les tests du projet seulement."
+    "expressHelp": "Quand une demande nomme du code (une fonction, un fichier, une commande) et que le projet a des tests, Baguette saute la préparation et vérifie le résultat avec les tests du projet seulement. Les rectifications (« Continuer cette tâche ») partent aussi directement dans la même session.",
+    "lean": "Contexte léger",
+    "leanHelp": "Les petites et moyennes tâches ne chargent que les outils intégrés de Claude Code qui peuvent leur servir. Les règles du projet, tes compétences, tes connecteurs et tes autorisations sont conservés."
   },
   "errors": {
     "claude_not_found": "Claude Code est introuvable sur cet ordinateur.",
     "not_signed_in": "Claude Code n'est pas connecté, ou la session a expiré. Reconnecte-toi dans les Réglages.",
     "no_api_key": "Pas encore de clé API. Ajoute-en une dans les Réglages.",
     "subscription_disabled": "Le mode abonnement est temporairement indisponible. Utilise une clé API.",
-    "claude_failed": "Claude Code s'est arrêté sur une erreur.",
+    "claude_failed": "Claude Code s'est arrêté sur une erreur. Réessaie.",
     "bad_structured_output": "La réponse de Claude n'a pas pu être lue. Réessaie.",
     "budget": "Le plafond est atteint.",
     "pro_required": "C'est une fonction Pro.",
@@ -570,6 +573,7 @@
   "express": {
     "badge": "Express",
     "hint": "demande précise : pas de questions ni de cahier des charges à préparer. Claude Code reçoit tes mots tels quels, et {{command}} doit réussir.",
-    "full": "Préparation complète"
+    "full": "Préparation complète",
+    "correction": "cette rectification part directement dans la même session, avec tes mots seulement : pas de questions, pas de cahier des charges, pas de relecteur IA. C'est toi qui juges le résultat."
   }
 }

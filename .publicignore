@@ -3,6 +3,8 @@
 
 # Internal project reports, plans and the admin checklist.
 docs/phase-*
+# Monthly watch reports, written in French for the owner.
+docs/veille/
 
 # Stripe test-mode identifiers (they belong to a personal Stripe account).
 server/stripe-prices.test.json
@@ -12,3 +14,4 @@ server/stripe-prices.test.json
 
 # The public repository is in English only; the French README stays private.
 README.fr.md
+bench/calibration/

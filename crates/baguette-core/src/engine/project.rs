@@ -152,6 +152,34 @@ pub fn context(root: &Path, stats: &ProjectStats) -> String {
     }
 }
 
+/// Names of the project's files (relative, sorted): at most `max`, and how many more there are.
+/// Hidden files and the folders of tools are left out.
+pub fn file_names(root: &Path, max: usize) -> (Vec<String>, usize) {
+    let mut names = Vec::new();
+    let mut dirs = vec![root.to_path_buf()];
+    let mut seen = 0u64;
+    while let Some(dir) = dirs.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            seen += 1;
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Ok(ft) = e.file_type() else { continue };
+            if seen > MAX_ENTRIES || ft.is_symlink() || name.starts_with('.') {
+                continue;
+            }
+            if ft.is_dir() && !SKIP_DIRS.contains(&name.as_str()) {
+                dirs.push(e.path());
+            } else if ft.is_file() {
+                names.push(e.path().strip_prefix(root).unwrap_or(&e.path()).to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    names.sort();
+    let more = names.len().saturating_sub(max);
+    names.truncate(max);
+    (names, more)
+}
+
 pub fn scan(root: &Path) -> ProjectStats {
     let mut st = ProjectStats { is_git: root.join(".git").exists(), has_claude_md: root.join("CLAUDE.md").exists(), ..Default::default() };
     if let Ok(rd) = std::fs::read_dir(root) {
@@ -206,6 +234,17 @@ mod tests {
         assert!(st.stack.contains(&"react".to_string()));
         assert!(st.stack.contains(&"node".to_string()));
         assert!(st.summary().contains("react"));
+    }
+
+    #[test]
+    fn file_names_leave_out_what_nobody_wrote() {
+        let d = tempfile::tempdir().unwrap();
+        for p in ["src/a.js", "node_modules/lib/index.js", ".git/HEAD", ".env", "index.html"] {
+            std::fs::create_dir_all(d.path().join(p).parent().unwrap()).unwrap();
+            std::fs::write(d.path().join(p), "x").unwrap();
+        }
+        assert_eq!(file_names(d.path(), 9), (vec!["index.html".to_string(), "src/a.js".to_string()], 0));
+        assert_eq!(file_names(d.path(), 1), (vec!["index.html".to_string()], 1));
     }
 
     #[test]

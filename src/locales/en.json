@@ -165,7 +165,8 @@
     },
     "timings": "Time: preparation {{prepare}} · run {{run}} · checks {{verify}}",
     "autoRetried": "automatic retries: {{count}}",
-    "stoppedRetryLimit": "The automatic correction stopped at its limit (the cost of the first attempt). The result was still checked; you can ask for another correction."
+    "stoppedRetryLimit": "The automatic correction stopped at its limit (the cost of the first attempt). The result was still checked; you can ask for another correction.",
+    "openPlaceholder": "Type your answer, or leave empty"
   },
   "verdict": {
     "success": "Everything works",
@@ -252,16 +253,18 @@
     "screenshots": "Photograph web results (computer and phone)",
     "screenshotsHelp": "During the check, the page is opened in a hidden browser and photographed. The reviewer uses the pictures for visual criteria. They stay on your computer.",
     "autoRetry": "If a criterion fails, fix it automatically once",
-    "autoRetryHelp": "Claude Code continues in the same session with the reviewer's findings. Your caps still apply.",
+    "autoRetryHelp": "Claude Code continues in the same session, only for defects that are certain: a remark without proof is checked a second time first. The correction never costs more than the work, and your caps still apply.",
     "express": "Express path for small precise requests",
-    "expressHelp": "When a request names code (a function, a file, a command) and the project has tests, Baguette skips the preparation and checks the result with the project's tests only."
+    "expressHelp": "When a request names code (a function, a file, a command) and the project has tests, Baguette skips the preparation and checks the result with the project's tests only. Corrections (“Continue this task”) also go straight to the same session.",
+    "lean": "Lean context",
+    "leanHelp": "Small and medium tasks load only the built-in Claude Code tools they can use. Your project rules, skills, connectors and permissions are kept."
   },
   "errors": {
     "claude_not_found": "Claude Code was not found on this computer.",
     "not_signed_in": "Claude Code is not signed in, or the session expired. Sign in again in Settings.",
     "no_api_key": "No API key yet. Add one in Settings.",
     "subscription_disabled": "The subscription mode is temporarily unavailable. Use an API key.",
-    "claude_failed": "Claude Code stopped with an error.",
+    "claude_failed": "Claude Code stopped with an error. Please try again.",
     "bad_structured_output": "Claude's answer could not be read. Please try again.",
     "budget": "The cap is reached.",
     "pro_required": "This is a Pro feature.",
@@ -570,6 +573,7 @@
   "express": {
     "badge": "Express",
     "hint": "precise request: no questions and no brief to prepare. Claude Code gets your words as written, and {{command}} must pass.",
-    "full": "Full preparation"
+    "full": "Full preparation",
+    "correction": "this correction goes straight to the same session, with your words only: no questions, no brief, no AI reviewer. You have the last word on the result."
   }
 }

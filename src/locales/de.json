@@ -165,7 +165,8 @@
     },
     "timings": "Zeit: Vorbereitung {{prepare}} · Ausführung {{run}} · Prüfung {{verify}}",
     "autoRetried": "automatische Wiederholungen: {{count}}",
-    "stoppedRetryLimit": "Die automatische Korrektur hat an ihrer Grenze angehalten (die Kosten des ersten Durchgangs). Das Ergebnis wurde trotzdem geprüft; du kannst eine weitere Korrektur anfordern."
+    "stoppedRetryLimit": "Die automatische Korrektur hat an ihrer Grenze angehalten (die Kosten des ersten Durchgangs). Das Ergebnis wurde trotzdem geprüft; du kannst eine weitere Korrektur anfordern.",
+    "openPlaceholder": "Antwort eingeben oder leer lassen"
   },
   "verdict": {
     "success": "Alles funktioniert",
@@ -252,16 +253,18 @@
     "screenshots": "Web-Ergebnisse fotografieren (Computer und Handy)",
     "screenshotsHelp": "Bei der Prüfung wird die Seite in einem unsichtbaren Browser geöffnet und fotografiert. Der Prüfer nutzt die Bilder für visuelle Kriterien. Sie bleiben auf deinem Computer.",
     "autoRetry": "Wenn ein Kriterium scheitert, einmal automatisch korrigieren",
-    "autoRetryHelp": "Claude Code macht in derselben Sitzung mit den Hinweisen des Prüfers weiter. Deine Obergrenzen gelten weiterhin.",
+    "autoRetryHelp": "Claude Code macht in derselben Sitzung weiter, nur bei sicheren Mängeln: Ein Hinweis ohne Beleg wird zuerst ein zweites Mal geprüft. Die Korrektur kostet nie mehr als die Arbeit selbst, und deine Obergrenzen gelten weiterhin.",
     "express": "Express-Weg für kleine, präzise Anfragen",
-    "expressHelp": "Wenn eine Anfrage Code nennt (eine Funktion, eine Datei, einen Befehl) und das Projekt Tests hat, überspringt Baguette die Vorbereitung und prüft das Ergebnis nur mit den Tests des Projekts."
+    "expressHelp": "Wenn eine Anfrage Code nennt (eine Funktion, eine Datei, einen Befehl) und das Projekt Tests hat, überspringt Baguette die Vorbereitung und prüft das Ergebnis nur mit den Tests des Projekts. Korrekturen („Diese Aufgabe fortsetzen“) gehen ebenfalls direkt in dieselbe Sitzung.",
+    "lean": "Schlanker Kontext",
+    "leanHelp": "Kleine und mittlere Aufgaben laden nur die eingebauten Claude-Code-Werkzeuge, die sie brauchen können. Projektregeln, Skills, Konnektoren und Berechtigungen bleiben erhalten."
   },
   "errors": {
     "claude_not_found": "Claude Code wurde auf diesem Computer nicht gefunden.",
     "not_signed_in": "Claude Code ist nicht angemeldet oder die Sitzung ist abgelaufen. Melde dich in den Einstellungen erneut an.",
     "no_api_key": "Noch kein API-Schlüssel. Füge einen in den Einstellungen hinzu.",
     "subscription_disabled": "Der Abo-Modus ist vorübergehend nicht verfügbar. Nutze einen API-Schlüssel.",
-    "claude_failed": "Claude Code wurde mit einem Fehler beendet.",
+    "claude_failed": "Claude Code wurde mit einem Fehler beendet. Bitte versuche es erneut.",
     "bad_structured_output": "Claudes Antwort konnte nicht gelesen werden. Bitte versuche es erneut.",
     "budget": "Das Limit ist erreicht.",
     "pro_required": "Das ist eine Pro-Funktion.",
@@ -570,6 +573,7 @@
   "express": {
     "badge": "Express",
     "hint": "präzise Anfrage: keine Fragen, kein Briefing vorzubereiten. Claude Code erhält deine Worte unverändert, und {{command}} muss bestehen.",
-    "full": "Vollständige Vorbereitung"
+    "full": "Vollständige Vorbereitung",
+    "correction": "diese Korrektur geht direkt in dieselbe Sitzung, nur mit deinen Worten: keine Fragen, kein Briefing, kein KI-Prüfer. Über das Ergebnis entscheidest du."
   }
 }
