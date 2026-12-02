@@ -58,6 +58,9 @@ fn args_of(v: &Value) -> Vec<String> {
     v["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect()
 }
 
+/// One test at a time starts browsers: each photo of a page already starts three of them.
+static BROWSER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// The deny rules of one call: a single comma-separated value (Claude Code 2.1.333).
 fn denied(args: &[String]) -> Vec<String> {
     let i = args.iter().position(|a| a == "--disallowedTools").expect("deny rules are passed");
@@ -240,6 +243,7 @@ async fn web_results_are_photographed_for_the_reviewer() {
     if baguette_core::screens::find_browser().is_none() {
         return; // no Edge/Chrome on this machine
     }
+    let _alone = BROWSER.lock().await;
     let e = env(json!({
         "grill": {"ready": true, "questions": []},
         "brief": brief(json!([{"id": "c1", "description": "Readable on a phone", "check": {"kind": "judge"}}]), "small"),
@@ -350,6 +354,37 @@ async fn night_pilot_waits_for_the_quota_then_continues() {
     // Free plan: no night pilot.
     let free = Pipeline { entitlements: Entitlements::new(Plan::Community), ..p };
     assert!(matches!(night::enqueue(&free, &a.id), Err(Error::ProRequired(_))));
+}
+
+#[tokio::test]
+async fn night_pilot_goes_on_at_once_when_the_reset_is_already_past() {
+    // The test above hung one time in eight (2026-12-02): its reset, one second later, was already
+    // past when the pilot read it, and the pilot then waited 30 minutes instead of going on.
+    use baguette_core::engine::night::{self, ItemOutcome, NightOptions};
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}, "cost": 0.05},
+        "limit_runs": 1,
+        "limit_reset_in": 0
+    }));
+    let settings = Settings { screenshots: false, ..e.settings.clone() };
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Trial) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let a = p.start(&project, "Create the home page", rx.clone()).await.unwrap();
+    night::enqueue(&p, &a.id).unwrap();
+    let opts = NightOptions { resume_margin_secs: 0, ..Default::default() };
+    // The fake announces a reset at the current second: never later than now when the pilot reads it.
+    // Two minutes are enough for the slowest computer, far below the 30 minutes of the defect.
+    let r = tokio::time::timeout(std::time::Duration::from_secs(120), night::run(&p, &opts, rx.clone(), &mut |_| {}, &mut |_| {}))
+        .await
+        .expect("the night goes on at once")
+        .unwrap();
+    assert_eq!(r.items.iter().map(|i| i.outcome).collect::<Vec<_>>(), vec![ItemOutcome::Done], "{r:?}");
+    assert_eq!(r.pauses.len(), 1);
+    assert!(r.pauses[0].until <= baguette_core::store::now_ts(), "no wait: {:?}", r.pauses[0]);
 }
 
 #[tokio::test]
@@ -1300,6 +1335,7 @@ async fn a_correction_of_a_page_is_photographed_for_the_user() {
     if baguette_core::screens::find_browser().is_none() {
         return;
     }
+    let _alone = BROWSER.lock().await;
     let mut e = env(json!({
         "grill": {"ready": true, "questions": []},
         "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),

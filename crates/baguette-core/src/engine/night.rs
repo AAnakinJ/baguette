@@ -155,8 +155,9 @@ fn epoch_after_pipe(text: &str) -> Option<i64> {
 }
 
 /// When a failed attempt was stopped by a usage limit (or an outage), returns until when to
-/// wait and why. Successful attempts never pause, whatever their text says.
-pub fn quota_wait(a: &Attempt, now: i64, mode: ConnectionMode) -> Option<(i64, String)> {
+/// wait and why. Successful attempts never pause, whatever their text says. `paused_before`: this
+/// task already waited once tonight.
+pub fn quota_wait(a: &Attempt, now: i64, mode: ConnectionMode, paused_before: bool) -> Option<(i64, String)> {
     let err = a.error.as_deref()?;
     let rejected = a.rate_limit.as_ref().filter(|r| r.is_rejected());
     // Limit notices are short synthetic messages; a long summary is the agent's own words.
@@ -178,7 +179,16 @@ pub fn quota_wait(a: &Attempt, now: i64, mode: ConnectionMode) -> Option<(i64, S
         ConnectionMode::ApiKey => now + 2 * 60,
     };
     let reason = a.rate_limit.as_ref().and_then(|r| r.limit_type.clone()).unwrap_or_else(|| "quota".into());
-    Some((announced.filter(|t| *t > now).unwrap_or(fallback), reason))
+    let until = match announced {
+        Some(t) if t > now => t,
+        // The announced reset is already past (the run ended a while ago, or the computer was
+        // slow): the quota is back, so the night goes on at once. It used to wait 30 minutes
+        // (seen in a test, 2026-12-02). If the same task is stopped again, the time announced
+        // cannot be trusted any more: the usual wait.
+        Some(_) if !paused_before => now,
+        _ => fallback,
+    };
+    Some((until, reason))
 }
 
 /// Sleeps until `until` (unix seconds) unless cancelled. Returns false when cancelled.
@@ -265,7 +275,7 @@ pub async fn run(
         // Usage limit reached: wait for the reset, then continue in the same session.
         loop {
             let cur = np.load(id)?;
-            let Some((until, reason)) = cur.last_attempt().and_then(|a| quota_wait(a, now_ts(), p.runner.mode)) else { break };
+            let Some((until, reason)) = cur.last_attempt().and_then(|a| quota_wait(a, now_ts(), p.runner.mode, item.pauses > 0)) else { break };
             if item.pauses >= MAX_PAUSES_PER_TASK {
                 item.note = Some("quota".into());
                 break;
@@ -337,31 +347,39 @@ mod tests {
     fn waits_for_the_announced_reset() {
         let rl = RateLimitInfo { status: "rejected".into(), limit_type: Some("five_hour".into()), resets_at: Some(2_000), ..Default::default() };
         let a = attempt(Some("rate_limit"), "You've hit your limit", Some(rl));
-        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription), Some((2_000, "five_hour".into())));
+        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription, false), Some((2_000, "five_hour".into())));
+    }
+
+    #[test]
+    fn a_reset_already_past_goes_on_at_once_the_first_time() {
+        let rl = RateLimitInfo { status: "rejected".into(), limit_type: Some("five_hour".into()), resets_at: Some(999), ..Default::default() };
+        let a = attempt(Some("rate_limit"), "You've hit your limit", Some(rl));
+        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription, false), Some((1_000, "five_hour".into())));
+        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription, true).unwrap().0, 1_000 + 1_800, "stopped again: the usual wait");
     }
 
     #[test]
     fn understands_the_old_message_format() {
         let a = attempt(Some("error_during_execution"), "Claude AI usage limit reached|1795558200", None);
-        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription).unwrap().0, 1_795_558_200);
+        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription, false).unwrap().0, 1_795_558_200);
     }
 
     #[test]
     fn falls_back_when_no_time_is_given() {
         let a = attempt(Some("rate_limit"), "", None);
-        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription).unwrap().0, 1_000 + 1_800);
-        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::ApiKey).unwrap().0, 1_000 + 120);
+        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::Subscription, false).unwrap().0, 1_000 + 1_800);
+        assert_eq!(quota_wait(&a, 1_000, ConnectionMode::ApiKey, false).unwrap().0, 1_000 + 120);
         let o = attempt(Some("overloaded_error"), "", None);
-        assert_eq!(quota_wait(&o, 1_000, ConnectionMode::ApiKey), Some((1_300, "overloaded".into())));
+        assert_eq!(quota_wait(&o, 1_000, ConnectionMode::ApiKey, false), Some((1_300, "overloaded".into())));
     }
 
     #[test]
     fn successful_or_unrelated_failures_never_pause() {
         // The agent built a rate limiter: its summary mentions limits, but the run succeeded.
-        assert_eq!(quota_wait(&attempt(None, "Added a rate limit reached message", None), 1_000, ConnectionMode::Subscription), None);
-        assert_eq!(quota_wait(&attempt(Some("exit code Some(1)"), "Tests failed", None), 1_000, ConnectionMode::Subscription), None);
+        assert_eq!(quota_wait(&attempt(None, "Added a rate limit reached message", None), 1_000, ConnectionMode::Subscription, false), None);
+        assert_eq!(quota_wait(&attempt(Some("exit code Some(1)"), "Tests failed", None), 1_000, ConnectionMode::Subscription, false), None);
         let allowed = RateLimitInfo { status: "allowed".into(), resets_at: Some(5_000), ..Default::default() };
-        assert_eq!(quota_wait(&attempt(Some("max_turns"), "", Some(allowed)), 1_000, ConnectionMode::Subscription), None);
+        assert_eq!(quota_wait(&attempt(Some("max_turns"), "", Some(allowed)), 1_000, ConnectionMode::Subscription, false), None);
     }
 
     #[test]
