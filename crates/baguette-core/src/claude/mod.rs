@@ -9,6 +9,7 @@
 
 pub mod auth;
 pub mod command;
+pub mod history;
 pub mod locate;
 pub mod runner;
 pub mod stream;

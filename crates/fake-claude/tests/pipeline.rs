@@ -28,7 +28,10 @@ fn env(scenario: Value) -> Env {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join(".fake-claude.json"), scenario.to_string()).unwrap();
     let settings = Settings { language: "fr".into(), ..Settings::default() };
-    Env { dir, store: Store::open_in_memory().unwrap(), settings }
+    let store = Store::open_in_memory().unwrap();
+    // The app records the installed version when it starts; the fake says it is 2.1.220.
+    store.set_value("claude.version", "2.1.220").unwrap();
+    Env { dir, store, settings }
 }
 
 fn brief(criteria: Value, size: &str) -> Value {
@@ -139,6 +142,48 @@ async fn full_pipeline_success_and_memory() {
     assert_eq!(e.store.memory(&project.id).unwrap()[0].answer, "Classic");
     let t2 = p.start(&project, "Add a contact page", rx.clone()).await.unwrap();
     assert!(t2.questions.is_empty());
+}
+
+#[tokio::test]
+async fn the_first_quote_prices_the_model_claude_code_runs_by_default() {
+    let scenario = json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "ok", "check": {"kind": "judge"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}}
+    });
+    let (_tx, rx) = watch::channel(false);
+    let first_quote = |version: Option<&'static str>, mode: ConnectionMode| {
+        let scenario = scenario.clone();
+        let rx = rx.clone();
+        async move {
+            let e = env(scenario);
+            match version {
+                Some(v) => e.store.set_value("claude.version", v).unwrap(),
+                None => e.store.set_value("claude.version", "").unwrap(),
+            }
+            let runner = Runner::new(fake_bin(), mode, (mode == ConnectionMode::ApiKey).then(|| Secret::new("sk-ant-api03-test-0123456789abcdefghij"))).unwrap();
+            let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+            let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Make the page", rx).await.unwrap();
+            t.quote.unwrap().model
+        }
+    };
+    // Claude Code 2.1.280 and later run Opus on a subscription when no model is named.
+    assert_eq!(first_quote(Some("2.1.334"), ConnectionMode::Subscription).await, "claude-opus-5-5");
+    assert_eq!(first_quote(None, ConnectionMode::Subscription).await, "claude-opus-5-5", "unknown version: the latest");
+    assert_eq!(first_quote(Some("2.1.220"), ConnectionMode::Subscription).await, "claude-sonnet-5-5");
+    assert_eq!(first_quote(Some("2.1.334"), ConnectionMode::ApiKey).await, "claude-sonnet-5-5");
+
+    // After one run, the model Claude Code really used is what counts.
+    let e = env(scenario.clone());
+    e.store.set_value("claude.version", "2.1.334").unwrap();
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let t = p.start(&project, "Make the page", rx.clone()).await.unwrap();
+    p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    let learned = e.store.learned_model("default").expect("learned from the run");
+    let t2 = p.start(&project, "Make it blue", rx).await.unwrap();
+    assert_eq!(t2.quote.unwrap().model, learned);
 }
 
 #[tokio::test]

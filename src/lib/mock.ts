@@ -238,6 +238,16 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       };
       return r(cmd === "open_project" ? view : [project]);
     }
+    case "claude_code_projects": {
+      const now = Date.now() / 1000;
+      return r([
+        { path: "C:/Users/demo/Documents/shop", name: "shop", conversations: 4, last_used: now - 2 * 86400, title: "Online shop for my candles", named: true },
+        { path: "C:/Users/demo/Desktop/snake", name: "snake", conversations: 1, last_used: now - 9 * 86400, title: "Snake game in Python", named: true },
+        { path: "C:/Users/demo/AppData/run-1", name: "run-1", conversations: 1, last_used: now - 12 * 86400, title: "Reply with the single word OK.", named: false },
+      ]);
+    }
+    case "hide_project":
+      return r([]);
     case "forget_memory":
       return r([]);
     case "task_start": {

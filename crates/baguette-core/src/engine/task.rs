@@ -265,7 +265,18 @@ impl<'a> Pipeline<'a> {
 
     /// Model a run will use: the one asked for, else the one Claude Code last picked by itself.
     fn run_model(&self, asked: Option<&str>) -> String {
-        self.store.resolve_model(asked.unwrap_or(routing::DEFAULT_MODEL))
+        self.price_model(asked.unwrap_or(routing::DEFAULT_MODEL))
+    }
+
+    /// Model id behind an alias, for prices. Before Claude Code has run once, its default is a
+    /// guess from the connection and the installed version (the very first quote used to assume
+    /// Sonnet, too low since Claude Code 2.1.280 runs Opus on a subscription).
+    pub fn price_model(&self, alias: &str) -> String {
+        if alias == routing::DEFAULT_MODEL && self.store.learned_model(alias).is_none() {
+            let subscription = self.runner.mode == ConnectionMode::Subscription;
+            return crate::pricing::default_model_guess(subscription, self.store.claude_version()).to_string();
+        }
+        self.store.resolve_model(alias)
     }
 
     fn quota_model(&self) -> Option<quote::QuotaModel> {
@@ -452,7 +463,7 @@ impl<'a> Pipeline<'a> {
         if let Some(parent) = t.parent_id.as_deref().and_then(|id| self.load(id).ok()).and_then(|p| p.route) {
             route.lean = parent.lean;
         }
-        let model_id = self.store.resolve_model(&route.model);
+        let model_id = self.price_model(&route.model);
         let calibration = self.store.calibration(spec.size.as_str())?;
         let overhead = quote::overhead_from_history(
             &self.store.recent_kind_costs("grill", 10)?,
@@ -632,7 +643,7 @@ impl<'a> Pipeline<'a> {
         if outcome.stopped.is_none() && t.attempts.len() == 1 && cost > 0.0 {
             if let (Some(spec), Some(route)) = (&t.spec, &t.route) {
                 let stats = project::scan(&dir);
-                let est = quote::base_estimate_usd(spec.size, route.effort.unwrap_or(Effort::Medium), &self.store.resolve_model(&route.model), stats.size_factor());
+                let est = quote::base_estimate_usd(spec.size, route.effort.unwrap_or(Effort::Medium), &self.price_model(&route.model), stats.size_factor());
                 if est > 0.0 {
                     self.store.add_calibration(spec.size.as_str(), cost / est)?;
                 }

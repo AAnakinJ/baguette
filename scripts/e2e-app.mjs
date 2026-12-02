@@ -4,7 +4,7 @@
 // identifier (src-tauri/tauri.e2e.conf.json), whose data folder is separate from the real one.
 //   1. $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9229"; npm run tauri dev -- --config src-tauri/tauri.e2e.conf.json
 //   2. node scripts/e2e-app.mjs [screenshot.png]
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -80,6 +80,11 @@ const project = await invoke("open_project", { path: dir });
 check("open_project", project.ok?.project?.name?.startsWith("baguette-e2e-"), project.err ? JSON.stringify(project.err) : `stats=${JSON.stringify(project.ok?.stats ?? {}).slice(0, 80)}`);
 const pid = project.ok?.project?.id;
 
+// Folders from Claude Code's own history: a list, without the folders Baguette already has.
+const past = await invoke("claude_code_projects");
+const pastOk = Array.isArray(past.ok) && past.ok.every((p) => p.path && p.name && p.conversations > 0) && !past.ok.some((p) => p.path.toLowerCase() === dir.toLowerCase());
+check("claude_code_projects", pastOk, past.err ? JSON.stringify(past.err) : `${past.ok?.length} folders, ${past.ok?.filter((p) => p.named).length} named`);
+
 const doctor = await invoke("doctor_run");
 check("doctor_run", Array.isArray(doctor.ok) && doctor.ok.some((i) => i.id === "claude"), doctor.ok?.map((i) => `${i.id}:${i.state}`).join(" "));
 
@@ -118,6 +123,11 @@ const ex = await invoke("task_start", { projectId: proj2.ok?.project?.id, reques
 check("express path in the real app, without any model call", ex.ok?.spec?.express === true && ex.ok?.status === "planned" && ex.ok?.total_cost_usd === 0, ex.err ? JSON.stringify(ex.err) : `status=${ex.ok?.status} saved=${!!sub.ok}`);
 const full = await invoke("task_prepare_full", { taskId: "no-such-task" });
 check("task_prepare_full refuses an unknown task", full.err?.code === "not_found", JSON.stringify(full.err ?? full.ok).slice(0, 90));
+
+// The test projects leave the list once checked: gone from it, nothing deleted.
+const hid = await invoke("hide_project", { projectId: pid });
+if (proj2.ok) await invoke("hide_project", { projectId: proj2.ok.project.id });
+check("hide_project", Array.isArray(hid.ok) && !hid.ok.some((p) => p.id === pid) && existsSync(join(dir, "index.html")), hid.err ? JSON.stringify(hid.err) : "");
 
 // Reload so the interface shows the saved settings, then a screenshot of the real window.
 await js("location.reload()");

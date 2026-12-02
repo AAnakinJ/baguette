@@ -47,9 +47,11 @@ CREATE INDEX IF NOT EXISTS ledger_by_day ON ledger (day);
 CREATE INDEX IF NOT EXISTS ledger_by_month ON ledger (month);
 CREATE TABLE IF NOT EXISTS calibration (id INTEGER PRIMARY KEY AUTOINCREMENT, size TEXT NOT NULL, ratio REAL NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS model_aliases (alias TEXT PRIMARY KEY, model TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS hidden_projects (project_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 "#;
 
-fn normalize_path(p: &Path) -> String {
+/// How a folder is compared and stored: forward slashes, no trailing slash, lower case on Windows.
+pub fn normalize_path(p: &Path) -> String {
     let s = p.to_string_lossy().replace('\\', "/");
     let s = s.trim_end_matches('/').to_string();
     if cfg!(windows) {
@@ -132,6 +134,8 @@ impl Store {
     pub fn upsert_project(&self, path: &Path) -> Result<Project> {
         let norm = normalize_path(path);
         if let Some(p) = self.project_by_path(&norm)? {
+            // Opened again: back in the list.
+            self.with(|c| c.execute("DELETE FROM hidden_projects WHERE project_id = ?1", params![p.id]))?;
             return Ok(p);
         }
         let name = path
@@ -170,10 +174,20 @@ impl Store {
 
     pub fn list_projects(&self) -> Result<Vec<Project>> {
         self.with(|c| {
-            let mut st = c.prepare("SELECT id, path, name, created_at FROM projects ORDER BY created_at DESC")?;
+            let mut st = c.prepare(
+                "SELECT id, path, name, created_at FROM projects WHERE id NOT IN (SELECT project_id FROM hidden_projects) ORDER BY created_at DESC",
+            )?;
             let rows = st.query_map([], |r| Ok(Project { id: r.get(0)?, path: r.get(1)?, name: r.get(2)?, created_at: r.get(3)? }))?;
             rows.collect()
         })
+    }
+
+    /// Takes a project out of the list. Nothing is deleted: not its folder, not its tasks, not
+    /// what was spent. Opening the folder again brings it back.
+    pub fn hide_project(&self, id: &str) -> Result<()> {
+        self.get_project(id)?;
+        self.with(|c| c.execute("INSERT OR REPLACE INTO hidden_projects (project_id, at) VALUES (?1, ?2)", params![id, now_ts()]))?;
+        Ok(())
     }
 
     // ---------- grill memory ----------
@@ -333,15 +347,21 @@ impl Store {
         self.get_value(&format!("price_scale:{model}")).ok().flatten().and_then(|v| v.parse::<f64>().ok()).filter(|r| (0.2..=5.0).contains(r)).unwrap_or(1.0)
     }
 
+    /// The model Claude Code really ran for an alias, once seen.
+    pub fn learned_model(&self, alias: &str) -> Option<String> {
+        self.with(|c| c.query_row("SELECT model FROM model_aliases WHERE alias = ?1", params![alias], |r| r.get(0)).optional()).ok().flatten()
+    }
+
     /// Model id behind an alias for pricing: learned value, else the documented default.
     pub fn resolve_model(&self, alias_or_id: &str) -> String {
-        let learned: Option<String> = self
-            .with(|c| c.query_row("SELECT model FROM model_aliases WHERE alias = ?1", params![alias_or_id], |r| r.get(0)).optional())
-            .ok()
-            .flatten();
-        learned
+        self.learned_model(alias_or_id)
             .or_else(|| crate::pricing::default_alias_target(alias_or_id).map(str::to_string))
             .unwrap_or_else(|| alias_or_id.to_string())
+    }
+
+    /// The installed Claude Code version, as last read by the app.
+    pub fn claude_version(&self) -> Option<(u32, u32, u32)> {
+        self.get_value("claude.version").ok().flatten().as_deref().and_then(crate::claude::auth::parse_semver)
     }
 }
 
@@ -367,6 +387,22 @@ mod tests {
         assert_eq!(a.id, b.id);
         assert_eq!(a.name, "My App");
         assert_eq!(st.list_projects().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_hidden_project_keeps_everything_and_comes_back_when_opened() {
+        let st = Store::open_in_memory().unwrap();
+        let a = st.upsert_project(Path::new("/tmp/site")).unwrap();
+        let b = st.upsert_project(Path::new("/tmp/game")).unwrap();
+        st.remember(&a.id, "style", "Which style?", "Minimal").unwrap();
+        st.hide_project(&a.id).unwrap();
+        assert_eq!(st.list_projects().unwrap().iter().map(|p| p.id.clone()).collect::<Vec<_>>(), vec![b.id.clone()]);
+        assert_eq!(st.get_project(&a.id).unwrap().id, a.id, "still known (night tasks, history)");
+        assert!(matches!(st.hide_project("no-such-project"), Err(Error::NotFound(_))));
+        let again = st.upsert_project(Path::new("/tmp/site")).unwrap();
+        assert_eq!(again.id, a.id, "same project, same memory");
+        assert_eq!(st.memory(&a.id).unwrap().len(), 1);
+        assert_eq!(st.list_projects().unwrap().len(), 2);
     }
 
     #[test]
