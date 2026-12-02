@@ -1,6 +1,6 @@
 //! GRILL: the few questions that change the result, never asked twice per project.
 
-use super::llm::{structured, StructuredCall};
+use super::llm::{structured, Failure, StructuredCall, ANSWER_TURNS};
 use super::prompts;
 use crate::claude::{Effort, RunOutcome, Runner};
 use crate::settings::UiMode;
@@ -28,6 +28,9 @@ pub struct Question {
     /// Index of the recommended option (always moved to 0).
     #[serde(default)]
     pub recommended: usize,
+    /// The user types the answer (facts only they know) instead of choosing an option.
+    #[serde(default)]
+    pub open: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,15 +57,15 @@ pub fn schema() -> Value {
                 "maxItems": 6,
                 "items": {
                     "type": "object",
-                    "required": ["key", "question", "why", "options", "recommended"],
+                    "required": ["key", "question", "why", "open", "options", "recommended"],
                     "properties": {
+                        "open": {"type": "boolean"},
                         "key": {"type": "string"},
                         "question": {"type": "string"},
                         "why": {"type": "string"},
                         "recommended": {"type": "integer", "minimum": 0},
                         "options": {
                             "type": "array",
-                            "minItems": 2,
                             "maxItems": 4,
                             "items": {
                                 "type": "object",
@@ -116,7 +119,10 @@ pub fn sanitize(mut raw: GrillOutput, known: &[MemoryItem], max: usize) -> Grill
     for mut q in raw.questions.drain(..) {
         q.key = normalize_key(&q.key);
         q.options.retain(|o| !o.label.trim().is_empty());
-        if q.key.is_empty() || q.question.trim().is_empty() || q.options.len() < 2 {
+        if q.open {
+            q.options.clear();
+        }
+        if q.key.is_empty() || q.question.trim().is_empty() || (!q.open && q.options.len() < 2) {
             continue;
         }
         if known_keys.contains(&q.key) || known.iter().any(|m| similar(&m.question, &q.question)) {
@@ -196,7 +202,7 @@ pub fn parse_prepared(value: Value, known: &[MemoryItem], max: usize) -> Result<
     Ok(Prepared { grill, spec })
 }
 
-pub async fn prepare(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver<bool>) -> Result<(Prepared, RunOutcome)> {
+pub async fn prepare(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver<bool>) -> std::result::Result<(Prepared, RunOutcome), Failure> {
     let max = max_questions(i.mode);
     let call = StructuredCall {
         prompt: prompts::prepare(i.request, i.lang, i.mode, i.project_summary, i.known, max),
@@ -206,11 +212,15 @@ pub async fn prepare(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver
         effort: Effort::Low,
         cwd: i.cwd,
         read_only_tools: false,
-        max_turns: 4,
+        max_turns: ANSWER_TURNS,
         extra_dirs: vec![],
+        max_budget_usd: None,
     };
     let (value, outcome) = structured(runner, call, cancel).await?;
-    Ok((parse_prepared(value, i.known, max)?, outcome))
+    match parse_prepared(value, i.known, max) {
+        Ok(p) => Ok((p, outcome)),
+        Err(error) => Err(Failure { error, spent: Some(Box::new(outcome)), at_limit: false }),
+    }
 }
 
 pub async fn ask(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver<bool>) -> Result<(GrillOutput, RunOutcome)> {
@@ -222,8 +232,9 @@ pub async fn ask(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver<boo
         effort: Effort::Low,
         cwd: i.cwd,
         read_only_tools: false,
-        max_turns: 4,
+        max_turns: ANSWER_TURNS,
         extra_dirs: vec![],
+        max_budget_usd: None,
     };
     let (value, outcome) = structured(runner, call, cancel).await?;
     let raw: GrillOutput = serde_json::from_value(value).map_err(|e| crate::Error::BadStructuredOutput(e.to_string()))?;
@@ -233,6 +244,18 @@ pub async fn ask(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver<boo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn open_questions_need_no_option_and_choices_still_do() {
+        let mut open = q("facts", "What name, address and prices must it show?", 0);
+        open.open = true;
+        let mut empty = q("look", "Which look?", 0);
+        empty.options.clear();
+        let out = sanitize(GrillOutput { ready: false, questions: vec![open, empty] }, &[], 3);
+        assert_eq!(out.questions.len(), 1, "a choice without options is dropped, an open question is kept");
+        assert!(out.questions[0].open && out.questions[0].options.is_empty(), "the user types: no option is shown");
+        assert_eq!(schema()["properties"]["questions"]["items"]["properties"]["open"]["type"], "boolean");
+    }
 
     fn q(key: &str, question: &str, rec: usize) -> Question {
         Question {
@@ -245,6 +268,7 @@ mod tests {
                 QuestionOption { label: "C".into(), description: "c".into() },
             ],
             recommended: rec,
+            open: false,
         }
     }
 

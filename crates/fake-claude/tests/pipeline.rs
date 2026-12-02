@@ -2,6 +2,7 @@
 
 use baguette_core::claude::{ConnectionMode, Runner, StopReason};
 use baguette_core::engine::grill::Answer;
+use baguette_core::engine::routing::RouteOverrides;
 use baguette_core::engine::task::{LiveEvent, Pipeline, TaskRecord, TaskStatus};
 use baguette_core::engine::verify::{ItemStatus, Verdict};
 use baguette_core::entitlements::{Entitlements, Plan};
@@ -57,10 +58,17 @@ fn args_of(v: &Value) -> Vec<String> {
     v["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect()
 }
 
+/// The deny rules of one call: a single comma-separated value (Claude Code 2.1.333).
+fn denied(args: &[String]) -> Vec<String> {
+    let i = args.iter().position(|a| a == "--disallowedTools").expect("deny rules are passed");
+    assert!(!args.get(i + 2).is_some_and(|a| !a.starts_with("--")), "one value only: {args:?}");
+    args[i + 1].split(',').map(str::to_string).collect()
+}
+
 async fn plan_task(p: &Pipeline<'_>, e: &Env, rx: &watch::Receiver<bool>) -> TaskRecord {
     let project = e.store.upsert_project(e.dir.path()).unwrap();
     let t = p.start(&project, "Create a website for my bakery", rx.clone()).await.unwrap();
-    let answers = t.questions.iter().map(|q| Answer { key: q.key.clone(), question: q.question.clone(), answer: q.options[0].label.clone() }).collect();
+    let answers = t.questions.iter().map(|q| Answer { key: q.key.clone(), question: q.question.clone(), answer: q.options.first().map(|o| o.label.clone()).unwrap_or_default() }).collect();
     p.plan(&t.id, answers, rx.clone()).await.unwrap()
 }
 
@@ -118,7 +126,7 @@ async fn full_pipeline_success_and_memory() {
     assert!(calls.iter().all(|c| c["has_api_key"] == json!(false) && c["has_auth_token"] == json!(false)));
     // Irreversible actions are denied to the main run.
     let main_args = args_of(&calls[2]);
-    assert!(main_args.iter().any(|a| a == "Bash(git push *)"));
+    assert!(denied(&main_args).iter().any(|a| a == "Bash(git push *)"));
     assert!(!main_args.iter().any(|a| a == "bypassPermissions"));
     assert!(!main_args.iter().any(|a| a == "--model" || a == "--effort"), "defaults are not overridden: {main_args:?}");
     // Helper calls run lean (no user plugins, short system prompt).
@@ -260,6 +268,24 @@ async fn web_results_are_photographed_for_the_reviewer() {
     let dir = &args[args.iter().position(|a| a == "--add-dir").unwrap() + 1];
     assert!(std::path::Path::new(dir).starts_with(&screens), "{dir}");
     assert_eq!(t.report.unwrap().verdict, Verdict::Success);
+    assert!(judge["prompt_tail"].as_str().unwrap().contains("mobile.png (all of it). Measured in the browser: nothing is wider"), "{judge}");
+
+    // A long page: the reviewer, and the second look, get every screen of it.
+    let mut scenario: Value = serde_json::from_str(&std::fs::read_to_string(e.dir.path().join(".fake-claude.json")).unwrap()).unwrap();
+    scenario["task"]["files"]["index.html"] = json!("<!doctype html><head><meta name=viewport content='width=device-width'></head><h1>Bakery</h1><div style='height:1500px'></div><p>Open from 9 to 6</p>");
+    scenario["judge"] = json!([{"results": [{"id": "c1", "passed": false, "evidence": "cut"}]}]);
+    scenario["second_look"] = json!({"findings": [{"id": "c1", "real": false, "evidence": "mobile-page.png: it fits"}]});
+    std::fs::write(e.dir.path().join(".fake-claude.json"), scenario.to_string()).unwrap();
+    let (_tx, rx) = watch::channel(false);
+    let t = p.start(&project, "Make the site longer", rx.clone()).await.unwrap();
+    let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+    assert_eq!((t.status, t.attempts.len()), (TaskStatus::Done, 1));
+    let calls = log(e.dir.path());
+    for call in &calls[calls.len() - 2..] {
+        assert!(call["prompt_tail"].as_str().unwrap().contains("mobile-page.png (all of it, 2 screens"), "{call}");
+        assert!(args_of(call).iter().any(|a| a == "--add-dir"));
+    }
+    assert!(t.last_attempt().unwrap().screenshots.iter().all(|s| s.sheet.as_ref().is_some_and(|p| std::path::Path::new(p).is_file())));
 
     // Free plan or setting off: no capture.
     let off = Settings { screenshots: false, ..e.settings.clone() };
@@ -324,6 +350,41 @@ async fn night_pilot_waits_for_the_quota_then_continues() {
     // Free plan: no night pilot.
     let free = Pipeline { entitlements: Entitlements::new(Plan::Community), ..p };
     assert!(matches!(night::enqueue(&free, &a.id), Err(Error::ProRequired(_))));
+}
+
+#[tokio::test]
+async fn at_night_only_what_is_certain_is_corrected_and_never_dearer_than_the_work() {
+    use baguette_core::engine::night::{self, NightOptions};
+    let heavy = json!({"input_tokens": 1000, "output_tokens": 2000});
+    let night_with = |quote: &'static str| {
+        let heavy = heavy.clone();
+        async move {
+            let e = env(json!({
+                "grill": {"ready": true, "questions": []},
+                "brief": brief(json!([
+                    {"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}},
+                    {"id": "c2", "description": "The form works", "check": {"kind": "judge"}}
+                ]), "small"),
+                "task": {"files": {"index.html": "<form></form>"}, "steps": 10, "usage_per_step": heavy, "cost": 0.22},
+                "resume_task": {"text": "still trying", "steps": 60, "usage_per_step": heavy},
+                "judge": [{"results": [{"id": "c2", "passed": false, "evidence": "the button sends nothing", "file": "index.html", "quote": quote}]}]
+            }));
+            // The correction right after the run is off: only the night pilot may correct.
+            let settings = Settings { screenshots: false, auto_retry: false, ..e.settings.clone() };
+            let (_tx, rx) = watch::channel(false);
+            let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+            let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Trial) };
+            let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Create the home page", rx.clone()).await.unwrap();
+            night::enqueue(&p, &t.id).unwrap();
+            let r = night::run(&p, &NightOptions { retry_failed: true, ..Default::default() }, rx, &mut |_| {}, &mut |_| {}).await.unwrap();
+            (p.load(&t.id).unwrap(), r)
+        }
+    };
+    let (t, r) = night_with("a quote that is nowhere").await;
+    assert!((t.attempts.len(), r.items[0].retried) == (1, false), "a doubt is left for the morning: {r:?}");
+    let (t, r) = night_with("<form></form>").await;
+    assert!((t.attempts.len(), r.items[0].retried) == (2, true), "{r:?}");
+    assert_eq!(t.attempts[1].stopped, Some(StopReason::RetryLimit), "cut at the cost of the work: {:?}", t.attempts[1].cost_usd);
 }
 
 #[tokio::test]
@@ -488,9 +549,10 @@ async fn failed_criteria_are_fixed_automatically_once() {
         ]), "small"),
         "task": {"files": {"index.html": "<form></form>"}, "text": "fait"},
         "judge": [
-            {"results": [{"id": "c2", "passed": false, "evidence": "the button sends nothing"}]},
-            {"results": [{"id": "c2", "passed": false, "evidence": "still broken"}]}
-        ]
+            {"results": [{"id": "c2", "passed": false, "evidence": "the button sends nothing", "file": "index.html", "quote": "<form></form>"}]},
+            {"results": [{"id": "c2", "passed": false, "evidence": "still broken", "file": "index.html", "quote": "<form></form>"}]}
+        ],
+        "second_look": {"findings": [{"id": "c2", "real": false, "evidence": "must not be asked: the quote is in the file"}]}
     }));
     let (_tx, rx) = watch::channel(false);
     let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
@@ -512,6 +574,353 @@ async fn failed_criteria_are_fixed_automatically_once() {
     let t2 = p2.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Encore", rx.clone()).await.unwrap();
     let t2 = p2.execute(&t2.id, rx, &mut |_| {}).await.unwrap();
     assert_eq!(t2.attempts.len(), 1);
+}
+
+/// The salon of 2026-12-01: the hours were in the page, below the picture. $0.45 were spent on
+/// "correcting" them.
+#[tokio::test]
+async fn a_finding_without_proof_is_doubted_before_anything_is_spent_on_it() {
+    let scenario = |second_look: Value| {
+        json!({
+            "grill": {"ready": true, "questions": []},
+            "brief": brief(json!([
+                {"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}},
+                {"id": "c2", "description": "Opening hours are shown", "check": {"kind": "judge"}},
+                {"id": "c3", "description": "The style is classic", "check": {"kind": "judge"}}
+            ]), "small"),
+            "task": {"files": {"index.html": "<h1>Salon</h1><p>Mon-Fri 9am - 6pm</p>"}, "text": "done"},
+            "judge": [{"results": [
+                {"id": "c2", "passed": false, "evidence": "the screenshot is cut before the hours", "file": "index.html", "quote": "Monday to Friday"},
+                {"id": "c3", "passed": true, "evidence": "serif font"}
+            ]}],
+            "second_look": second_look
+        })
+    };
+    let run = |second_look: Value| async move {
+        let e = env(scenario(second_look));
+        let (_tx, rx) = watch::channel(false);
+        let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = plan_task(&p, &e, &rx).await;
+        let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        let spent = e.store.spent().unwrap().today_usd;
+        (t, spent, e)
+    };
+    let item = |t: &TaskRecord, id: &str| t.report.as_ref().unwrap().items.iter().find(|i| i.id == id).unwrap().clone();
+
+    // Proved wrong: nothing is corrected, and the report says where it was. The stray answers
+    // about criteria nobody doubted are ignored.
+    let (t, spent, e) = run(json!({"findings": [
+        {"id": "c2", "real": false, "evidence": "index.html shows Mon-Fri 9am - 6pm"},
+        {"id": "c1", "real": true, "evidence": "nonsense"},
+        {"id": "c3", "real": true, "evidence": "nonsense"}
+    ]})).await;
+    assert_eq!(t.attempts.len(), 1, "no correction");
+    assert_eq!((t.status, item(&t, "c2").status), (TaskStatus::Done, ItemStatus::Passed));
+    assert!(item(&t, "c2").evidence.contains("Mon-Fri"));
+    assert!(item(&t, "c1").status == ItemStatus::Passed && item(&t, "c3").evidence == "serif font");
+    let calls = log(e.dir.path());
+    assert_eq!(calls.len(), 4, "prepare, run, reviewer, second look: {}", calls.len());
+    let look = calls.last().unwrap();
+    assert!(look["prompt_head"].as_str().unwrap().starts_with("A reviewer says"), "{look}");
+    assert!(args_of(look).iter().any(|a| a.contains("\"findings\"")) && !args_of(look).iter().any(|a| a == "--resume"));
+    assert!((t.total_cost_usd - spent).abs() < 1e-9, "the second look is counted: {} and {spent}", t.total_cost_usd);
+    assert!((t.report.as_ref().unwrap().judge_cost_usd - 0.02).abs() < 1e-9, "reviewer + second look");
+
+    // Seen by both: corrected.
+    let (t, _, e) = run(json!({"findings": [{"id": "c2", "real": true, "evidence": "no hours in any file"}]})).await;
+    assert_eq!(t.attempts.len(), 2);
+    let retry = log(e.dir.path()).into_iter().find(|c| args_of(c).iter().any(|a| a == "--resume")).unwrap();
+    assert!(retry["prompt_head"].as_str().unwrap().contains("no hours in any file"), "{retry}");
+
+    // No second opinion: it stays failed for the user to see, and nothing is corrected on a doubt.
+    let (t, _, e) = run(json!({"findings": []})).await;
+    assert_eq!((t.attempts.len(), t.status, item(&t, "c2").status), (1, TaskStatus::Failed, ItemStatus::Failed));
+    assert!(!item(&t, "c2").proven);
+    // The user may still ask for the correction.
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = p.retry(&t.id, rx, &mut |_| {}).await.unwrap();
+    assert_eq!(t.attempts.len(), 2);
+}
+
+#[tokio::test]
+async fn only_certain_failures_are_in_the_automatic_correction() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([
+            {"id": "c1", "description": "The style sheet exists", "check": {"kind": "file_exists", "path": "style.css"}},
+            {"id": "c2", "description": "It feels warm", "check": {"kind": "judge"}}
+        ]), "small"),
+        "task": {"files": {"index.html": "<h1>Salon</h1>"}, "text": "done"},
+        "judge": [{"results": [{"id": "c2", "passed": false, "evidence": "it feels cold"}]}],
+        "second_look": {"findings": []}
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = plan_task(&p, &e, &rx).await;
+    let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+    assert_eq!(t.attempts.len(), 2);
+    let retry = log(e.dir.path()).into_iter().find(|c| args_of(c).iter().any(|a| a == "--resume")).unwrap();
+    let prompt = format!("{}{}", retry["prompt_head"].as_str().unwrap(), retry["prompt_tail"].as_str().unwrap());
+    assert!(prompt.contains("style.css not found") && !prompt.contains("cold"), "{prompt}");
+}
+
+#[tokio::test]
+async fn a_reviewer_that_could_not_work_costs_no_correction() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "It feels warm", "check": {"kind": "judge"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>Salon</h1>"}, "text": "done"},
+        "judge": [{"results": []}]
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = plan_task(&p, &e, &rx).await;
+    let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+    assert_eq!(t.report.as_ref().unwrap().items[0].status, ItemStatus::Error);
+    assert_eq!(t.attempts.len(), 1, "the work is not to blame");
+}
+
+/// The salon of 2026-12-01: /tel:0240112233/ did not find the link tel:+33240112233. The app
+/// believed its own search and paid $0.28 for a "correction" of a page that was right.
+#[tokio::test]
+async fn a_search_that_found_nothing_is_judged_before_anything_is_spent_on_it() {
+    let run = |criteria: Value, judge: Value, second_look: Value| async move {
+        let e = env(json!({
+            "grill": {"ready": true, "questions": []},
+            "brief": brief(criteria, "small"),
+            "task": {"files": {"index.html": "<h1>Salon</h1><a href='tel:+33240112233'>02 40 11 22 33</a>"}, "text": "done"},
+            "judge": [{"results": judge}],
+            "second_look": second_look
+        }));
+        let (_tx, rx) = watch::channel(false);
+        let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = plan_task(&p, &e, &rx).await;
+        let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        (t, e)
+    };
+    let search = |pattern: &str| json!([{"id": "c1", "description": "The phone number can be touched", "check": {"kind": "file_contains", "path": "index.html", "pattern": pattern}}]);
+    let reviewers = |e: &Env| log(e.dir.path()).into_iter().filter(|c| args_of(c).iter().any(|a| a.contains("\"results\""))).collect::<Vec<_>>();
+    let item = |t: &TaskRecord| t.report.as_ref().unwrap().items[0].clone();
+
+    // Found: free evidence, no reviewer at all.
+    let (t, e) = run(search("tel:"), json!([]), json!({"findings": []})).await;
+    assert_eq!((t.status, item(&t).status, reviewers(&e).len()), (TaskStatus::Done, ItemStatus::Passed, 0));
+
+    // Not found, and the reviewer sees that the page is right: nothing is corrected.
+    let (t, e) = run(search("tel:0240112233"), json!([{"id": "c1", "passed": true, "evidence": "the link calls +33 2 40 11 22 33"}]), json!({"findings": []})).await;
+    assert_eq!((t.status, t.attempts.len(), item(&t).status), (TaskStatus::Done, 1, ItemStatus::Passed));
+    assert!(item(&t).evidence.contains("+33 2 40"), "{:?}", item(&t));
+    let asked = reviewers(&e);
+    assert_eq!(asked.len(), 1);
+    let prompt = asked[0]["prompt"].as_str().unwrap();
+    assert!(prompt.contains("- c1: The phone number can be touched\n  (An automatic search failed: index.html does not match /tel:0240112233/."), "{prompt}");
+
+    // The reviewer names the faulty line: corrected, with its words and not the pattern.
+    let (t, e) = run(search("tel:0240112234"), json!([{"id": "c1", "passed": false, "evidence": "the link calls another number", "file": "index.html", "quote": "tel:+33240112233"}]), json!({"findings": []})).await;
+    assert_eq!(t.attempts.len(), 2);
+    let retry = log(e.dir.path()).into_iter().find(|c| args_of(c).iter().any(|a| a == "--resume")).unwrap();
+    let prompt = retry["prompt"].as_str().unwrap();
+    assert!(prompt.contains("the link calls another number") && !prompt.contains("does not match"), "{prompt}");
+
+    // The reviewer has no proof: doubted like anything else.
+    let unsure = json!([{"id": "c1", "passed": false, "evidence": "I see no link"}]);
+    let (t, _) = run(search("tel:0240112233"), unsure.clone(), json!({"findings": [{"id": "c1", "real": false, "evidence": "it is at the end of the line"}]})).await;
+    assert_eq!((t.status, t.attempts.len(), item(&t).status), (TaskStatus::Done, 1, ItemStatus::Passed));
+    let (t, _) = run(search("tel:0240112233"), unsure, json!({"findings": [{"id": "c1", "real": true, "evidence": "there is none"}]})).await;
+    assert_eq!(t.attempts.len(), 2);
+
+    // No answer about it: shown to the user as the search left it, and nothing is corrected.
+    let (t, e) = run(search("tel:0240112233"), json!([]), json!({"findings": [{"id": "c1", "real": true, "evidence": "nobody asked"}]})).await;
+    assert_eq!((t.status, t.attempts.len(), item(&t).status, item(&t).proven), (TaskStatus::Failed, 1, ItemStatus::Failed, false));
+    assert!(item(&t).evidence.contains("does not match"));
+    assert!(!log(e.dir.path()).iter().any(|c| args_of(c).iter().any(|a| a.contains("\"findings\""))), "nothing was found, nothing is looked at again");
+
+    // A file that is missing is certain.
+    let (t, _) = run(json!([{"id": "c1", "description": "The style sheet exists", "check": {"kind": "file_exists", "path": "style.css"}}]), json!([]), json!({"findings": []})).await;
+    assert_eq!(t.attempts.len(), 2);
+}
+
+/// The to-do list of 2026-12-01: the first call came back as an error without a word, and the
+/// whole task stopped there.
+#[tokio::test]
+async fn a_helper_call_that_fails_is_tried_once_more() {
+    let scenario = |errors: u64, early: bool| {
+        json!({
+            "grill": {"ready": true, "questions": []},
+            "brief": brief(json!([{"id": "c1", "description": "It feels warm", "check": {"kind": "judge"}}]), "small"),
+            "task": {"files": {"index.html": "<h1>Salon</h1>"}, "text": "done", "cost": 0.05},
+            "judge": [{"results": [{"id": "c1", "passed": true, "evidence": "warm colours"}]}],
+            "helper_errors": errors, "answer_before_error": early
+        })
+    };
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+
+    // Once: the user sees nothing of it, and the money of the failed call is counted.
+    let e = env(scenario(1, false));
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Create a website for my bakery", rx.clone()).await.unwrap();
+    assert_eq!(t.status, TaskStatus::Planned);
+    assert!((t.total_cost_usd - 0.02).abs() < 1e-9, "{}", t.total_cost_usd);
+    assert_eq!(t.usage.input_tokens, 3000, "its tokens too");
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    assert_eq!((t.status, log(e.dir.path()).len()), (TaskStatus::Done, 4));
+
+    // Twice: it stops there, says what is known, and what was spent is in the accounts.
+    let e = env(scenario(9, false));
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let err = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Create a website for my bakery", rx.clone()).await.unwrap_err();
+    assert_eq!(err.code(), "claude_failed");
+    assert!(err.to_string().contains("error_during_execution, 3 turns, exit code Some(1)"), "{err}");
+    assert_eq!(log(e.dir.path()).len(), 2, "never more than two tries");
+    assert!((e.store.spent().unwrap().today_usd - 0.02).abs() < 1e-9);
+
+    // The answer arrived before the error: it is taken, and nothing is asked again.
+    let e = env(scenario(1, true));
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Create a website for my bakery", rx.clone()).await.unwrap();
+    assert_eq!((t.status, log(e.dir.path()).len()), (TaskStatus::Planned, 1));
+
+    // The brief written after the questions: the money is on the task, which can be planned again.
+    let mut s = scenario(0, false);
+    s["grill"] = one_question();
+    let e = env(s.clone());
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Create a website for my bakery", rx.clone()).await.unwrap();
+    s["helper_errors"] = json!(2);
+    std::fs::write(e.dir.path().join(".fake-claude.json"), s.to_string()).unwrap();
+    assert!(p.plan(&t.id, vec![], rx.clone()).await.is_err());
+    assert!((p.load(&t.id).unwrap().total_cost_usd - 0.03).abs() < 1e-9, "{}", p.load(&t.id).unwrap().total_cost_usd);
+    let t = p.plan(&t.id, vec![], rx.clone()).await.unwrap();
+    assert_eq!(t.status, TaskStatus::Planned);
+    assert!((t.total_cost_usd - e.store.spent().unwrap().today_usd).abs() < 1e-9);
+
+    // Signed out: a second try would change nothing.
+    let mut s = scenario(0, false);
+    s["auth_error"] = json!(true);
+    let e = env(s);
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let err = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Create a website for my bakery", rx).await.unwrap_err();
+    assert_eq!((err.code(), log(e.dir.path()).len()), ("not_signed_in", 1));
+}
+
+/// The chess club of 2026-12-01: 26 turns and $0.458 to review a page of 4 KB that had cost
+/// $0.167.
+#[tokio::test]
+async fn a_review_has_the_files_in_hand_and_a_price_limit() {
+    let run = |limit: Option<&'static str>, judge: Value, cost: f64| async move {
+        let mut s = json!({
+            "grill": {"ready": true, "questions": []},
+            "brief": brief(json!([
+                {"id": "c1", "description": "It feels warm", "check": {"kind": "judge"}},
+                {"id": "c2", "description": "The phone number can be touched", "check": {"kind": "file_contains", "path": "index.html", "pattern": "tel:024011"}}
+            ]), "small"),
+            "task": {"files": {"index.html": "<h1>Chess club</h1>"}, "text": "done", "cost": cost},
+            "judge": [{"results": judge}],
+            "second_look": {"findings": [{"id": "c1", "real": true, "evidence": "cold"}, {"id": "c2", "real": true, "evidence": "no number"}]}
+        });
+        if let Some(l) = limit {
+            s["review_limit"] = json!(l);
+        }
+        let e = env(s);
+        let (_tx, rx) = watch::channel(false);
+        let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+        let settings = Settings { screenshots: false, ..e.settings.clone() };
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = plan_task(&p, &e, &rx).await;
+        let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        assert!((t.total_cost_usd - e.store.spent().unwrap().today_usd).abs() < 1e-9, "what is shown is what is counted");
+        (t, e)
+    };
+    let calls_for = |e: &Env, schema: &str| {
+        let s = format!("\"{schema}\"");
+        log(e.dir.path()).into_iter().filter(|c| args_of(c).iter().any(|a| a.contains(&s))).collect::<Vec<_>>()
+    };
+    let value = |c: &Value, flag: &str| args_of(c).iter().position(|a| a == flag).map(|i| args_of(c)[i + 1].clone());
+    let yes = json!([{"id": "c1", "passed": true, "evidence": "warm colours"}, {"id": "c2", "passed": true, "evidence": "it is a link"}]);
+    let no = json!([{"id": "c1", "passed": false, "evidence": "it feels cold"}, {"id": "c2", "passed": true, "evidence": "it is a link"}]);
+
+    // The usual review: the page is in the message, nothing hidden is, and the price is limited.
+    let (t, e) = run(None, yes.clone(), 0.167).await;
+    assert_eq!(t.status, TaskStatus::Done);
+    let review = &calls_for(&e, "results")[0];
+    let prompt = review["prompt"].as_str().unwrap();
+    assert!(prompt.contains("--- index.html ---\n<h1>Chess club</h1>\n</files>\nThe project has no other source file.\n\nThe files above are complete"), "{prompt}");
+    assert!(!prompt.contains("fake-claude"), "{prompt}");
+    assert_eq!((value(review, "--max-budget-usd").unwrap(), value(review, "--max-turns").unwrap()), ("0.1500".to_string(), "12".to_string()));
+    // A large work deserves a longer review.
+    let (_, e) = run(None, yes.clone(), 2.0).await;
+    assert_eq!(value(&calls_for(&e, "results")[0], "--max-budget-usd").unwrap(), "0.4000");
+
+    // The second look has what is left, and the same files.
+    let (t, e) = run(None, no.clone(), 0.167).await;
+    let look = &calls_for(&e, "findings")[0];
+    assert!(look["prompt"].as_str().unwrap().contains("--- index.html ---\n<h1>Chess club</h1>"), "{look}");
+    assert_eq!((value(look, "--max-budget-usd").unwrap(), value(look, "--max-turns").unwrap()), ("0.1400".to_string(), "8".to_string()));
+    assert_eq!(t.attempts.len(), 2, "seen by both: corrected");
+
+    // It reads for too long: cut, then asked for its answer from what it has in hand.
+    for subtype in ["error_max_budget_usd", "error_max_turns"] {
+        let (t, e) = run(Some(subtype), yes.clone(), 0.167).await;
+        let r = t.report.clone().unwrap();
+        assert_eq!((t.status, r.verdict), (TaskStatus::Done, Verdict::Success), "{r:?}");
+        let calls = calls_for(&e, "results");
+        assert_eq!(calls.len(), 2, "{subtype}: cut once, not tried again the same way");
+        assert_eq!((value(&calls[1], "--tools").unwrap().as_str(), value(&calls[1], "--max-budget-usd")), ("", None));
+        assert!(calls[1]["prompt"].as_str().unwrap().contains("You cannot open anything any more"), "{}", calls[1]);
+        assert!((r.judge_cost_usd - 0.17).abs() < 1e-9, "the long reading is counted: {}", r.judge_cost_usd);
+        assert_eq!(r.judge_steps, ["Read page-0.html", "Read page-1.html", "Read page-2.html"], "and one can see what it was");
+    }
+    // A review that Claude Code itself failed is tried again with the money that is left.
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "It feels warm", "check": {"kind": "judge"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>Chess club</h1>"}, "text": "done", "cost": 0.167},
+        "judge": [{"results": [{"id": "c1", "passed": true, "evidence": "warm colours"}]}],
+        "review_limit": "error_during_execution"
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = plan_task(&p, &e, &rx).await;
+    let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+    let calls = calls_for(&e, "results");
+    assert_eq!(calls.iter().map(|c| value(c, "--max-budget-usd").unwrap()).collect::<Vec<_>>(), ["0.1500", "0.0375"], "0.16 spent of 0.15: a quarter is kept for the answer");
+    let r = t.report.unwrap();
+    assert_eq!((r.items[0].status, r.judge_steps.len()), (ItemStatus::Error, 6));
+    assert!((r.judge_cost_usd - 0.32).abs() < 1e-9, "{}", r.judge_cost_usd);
+
+    // Over the limit, a doubt is left to the user: no second look, no correction.
+    let (t, e) = run(Some("error_max_budget_usd"), no, 0.167).await;
+    assert_eq!((t.status, t.attempts.len(), calls_for(&e, "findings").len()), (TaskStatus::Failed, 1, 0));
+    assert!(!t.report.unwrap().items[0].proven);
+}
+
+/// Nothing to show in the message (a picture, a huge file): the review that is cut has no answer.
+#[tokio::test]
+async fn a_review_cut_with_nothing_in_hand_is_not_a_failure_of_the_work() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "It feels warm", "check": {"kind": "judge"}}]), "small"),
+        "task": {"files": {"big.txt": "x".repeat(30_000)}, "text": "done", "cost": 0.05},
+        "review_limit": "error_max_turns"
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = plan_task(&p, &e, &rx).await;
+    let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+    let r = t.report.unwrap();
+    assert_eq!((r.items[0].status, t.attempts.len()), (ItemStatus::Error, 1));
+    assert!(r.items[0].evidence.contains("error_max_turns") && (r.judge_cost_usd - 0.16).abs() < 1e-9, "{r:?}");
+    let review = log(e.dir.path()).into_iter().last().unwrap();
+    assert!(review["prompt"].as_str().unwrap().contains("Open only what the criteria depend on"), "{review}");
 }
 
 #[tokio::test]
@@ -707,7 +1116,8 @@ async fn the_automatic_correction_never_costs_more_than_the_first_attempt() {
         "judge": [
             {"results": [{"id": "c2", "passed": false, "evidence": "mobile.png: the title overflows"}]},
             {"results": [{"id": "c2", "passed": true, "evidence": "mobile.png: the title fits"}]}
-        ]
+        ],
+        "second_look": {"findings": [{"id": "c2", "real": true, "evidence": "mobile.png: the last word of the title is cut"}]}
     }));
     let (_tx, rx) = watch::channel(false);
     let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
@@ -723,4 +1133,186 @@ async fn the_automatic_correction_never_costs_more_than_the_first_attempt() {
     // Stopped at its limit, the work is still verified: here the remark is already fixed.
     assert_eq!(t.status, TaskStatus::Done, "{:?}", t.report);
     assert!(t.report.as_ref().unwrap().items.iter().all(|i| i.status == ItemStatus::Passed));
+}
+
+fn tools_of(call: &Value) -> Option<String> {
+    let a = args_of(call);
+    a.iter().position(|x| x == "--tools").map(|i| a[i + 1].clone())
+}
+
+fn main_runs(dir: &std::path::Path) -> Vec<Value> {
+    log(dir).into_iter().filter(|c| !args_of(c).iter().any(|a| a == "--json-schema")).collect()
+}
+
+#[tokio::test]
+async fn small_tasks_load_a_lean_context_and_large_ones_everything() {
+    let scenario = |size: &str| json!({"grill": {"ready": true, "questions": []}, "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "a.txt"}}]), size), "task": {"files": {"a.txt": "x"}}});
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    for (size, lean_setting, expected) in [("small", true, true), ("medium", true, true), ("large", true, false), ("small", false, false)] {
+        let e = env(scenario(size));
+        let (_tx, rx) = watch::channel(false);
+        let settings = Settings { lean: lean_setting, ..e.settings.clone() };
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Add a file", rx.clone()).await.unwrap();
+        p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        let tools = tools_of(&main_runs(e.dir.path())[0]);
+        assert_eq!(tools.is_some(), expected, "{size}, setting {lean_setting}: {tools:?}");
+        if let Some(t) = tools {
+            let list: Vec<&str> = t.split(',').collect();
+            for kept in ["Read", "Edit", "Write", "Bash", "Skill", "ToolSearch"] {
+                assert!(list.contains(&kept), "{kept} is needed: skills and connectors must stay usable ({t})");
+            }
+            assert!(!list.contains(&"Artifact") && !list.contains(&"CronCreate"));
+        }
+        // Lean or not, the irreversible actions stay denied.
+        assert!(denied(&args_of(&main_runs(e.dir.path())[0])).iter().any(|a| a == "Bash(git push *)"));
+    }
+}
+
+#[tokio::test]
+async fn a_correction_goes_straight_to_the_session() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([
+            {"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}},
+            {"id": "c2", "description": "It shows the hours", "check": {"kind": "file_contains", "path": "index.html", "pattern": "9 am"}},
+            {"id": "c3", "description": "It looks good", "check": {"kind": "judge"}}
+        ]), "small"),
+        "task": {"files": {"index.html": "<p>9 am</p>"}, "text": "Page created.", "cost": 0.2},
+        "resume_task": {"files": {"index.html": "<p>10 am</p>"}, "text": "Changed.", "cost": 0.05},
+        "judge": [{"results": [{"id": "c3", "passed": true, "evidence": "ok"}]}]
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = plan_task(&p, &e, &rx).await;
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    // Preparation (2,000 + 500), run (1,000 + 200) and reviewer (2,000 + 500): all counted.
+    assert_eq!(t.usage.total(), 6200, "{:?}", t.usage);
+    let before = log(e.dir.path()).len();
+
+    let n = p.follow_up(&t.id, "We open at 10 am, not 9.", rx.clone()).await.unwrap();
+    assert_eq!(log(e.dir.path()).len(), before, "nothing is spent to prepare a correction");
+    assert_eq!((n.status, n.total_cost_usd), (TaskStatus::Planned, 0.0));
+    assert!(n.quote.is_some(), "still a price before");
+    let prompt = n.prompt.as_ref().unwrap();
+    assert!(prompt.starts_with("We open at 10 am, not 9.") && prompt.contains("Change only what is asked above"));
+    assert!(!prompt.contains("edge cases"), "no test to write for every correction");
+    let n = p.execute(&n.id, rx.clone(), &mut |_| {}).await.unwrap();
+    let calls = log(e.dir.path());
+    assert_eq!(calls.len(), before + 1, "one call: the correction itself, no reviewer");
+    let args = args_of(calls.last().unwrap());
+    let parent_session = t.attempts[0].session_id.clone().unwrap();
+    assert_eq!(args[args.iter().position(|a| a == "--resume").unwrap() + 1], parent_session);
+    let runs = main_runs(e.dir.path());
+    assert_eq!(tools_of(&runs[0]), tools_of(runs.last().unwrap()), "same tools, so the cache of the session is kept");
+    let model = |c: &Value| { let a = args_of(c); a.iter().position(|x| x == "--model").map(|i| a[i + 1].clone()) };
+    assert_eq!(model(&runs[0]), model(runs.last().unwrap()), "same model, for the same reason");
+    // The old hours are not "corrected back": only checks a correction cannot contradict remain.
+    let report = n.report.as_ref().unwrap();
+    assert_eq!(report.items.iter().map(|i| i.kind.as_str()).collect::<Vec<_>>(), ["file_exists", "manual"]);
+    assert_eq!((n.status, n.attempts.len()), (TaskStatus::Done, 1));
+    assert!((n.total_cost_usd - 0.05).abs() < 1e-6);
+    assert!(n.usage.total() > 0 && n.usage.total() < t.usage.total(), "every token of the task is counted");
+
+    // A correction of a correction keeps going in the same session.
+    let m = p.follow_up(&n.id, "And make it blue.", rx.clone()).await.unwrap();
+    assert!(m.spec.as_ref().unwrap().express && m.resume_from.is_some());
+    // The full preparation is one click away, and the setting turns this off.
+    let full = p.prepare_fully(&m.id, rx.clone()).await.unwrap();
+    assert!(!full.spec.as_ref().unwrap().express);
+    let off = Settings { express: false, ..e.settings.clone() };
+    let p2 = Pipeline { settings: &off, ..p };
+    let n2 = p2.follow_up(&t.id, "Add a map.", rx).await.unwrap();
+    assert!(!n2.spec.as_ref().unwrap().express, "full preparation");
+    assert_eq!(n2.route.as_ref().unwrap().lean, t.route.as_ref().unwrap().lean, "even then, the session keeps its tools");
+}
+
+#[tokio::test]
+async fn a_correction_of_a_large_task_keeps_the_tools_of_its_session() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "a.txt"}}]), "large"),
+        "task": {"files": {"a.txt": "x"}}
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let t = p.start(&project, "Build it all", rx.clone()).await.unwrap();
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    // The other way round: a small task (lean) continued by a large one.
+    let e2 = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "a.txt"}}]), "small"),
+        "task": {"files": {"a.txt": "x"}}
+    }));
+    let p2 = Pipeline { store: &e2.store, runner: &runner, settings: &e2.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let s = p2.start(&e2.store.upsert_project(e2.dir.path()).unwrap(), "Small", rx.clone()).await.unwrap();
+    let s = p2.execute(&s.id, rx.clone(), &mut |_| {}).await.unwrap();
+    std::fs::write(
+        e2.dir.path().join(".fake-claude.json"),
+        json!({"grill": {"ready": true, "questions": []}, "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "a.txt"}}]), "large"), "task": {}}).to_string(),
+    )
+    .unwrap();
+    let big = p2.follow_up(&s.id, &"A long request. ".repeat(100), rx.clone()).await.unwrap();
+    assert!(s.route.as_ref().unwrap().lean && big.route.as_ref().unwrap().lean, "the session keeps the tools it started with");
+
+    // A small correction would be lean by itself, but its session started with every tool.
+    for text in ["Make it blue.".to_string(), "A long request. ".repeat(100)] {
+        let n = p.follow_up(&t.id, &text, rx.clone()).await.unwrap();
+        assert!(!n.route.as_ref().unwrap().lean);
+        let n = p.override_route(&n.id, RouteOverrides { max_turns: Some(30), ..Default::default() }).unwrap();
+        assert!(!n.route.as_ref().unwrap().lean, "also after an Expert change");
+        p.execute(&n.id, rx.clone(), &mut |_| {}).await.unwrap();
+        let runs = main_runs(e.dir.path());
+        assert_eq!((tools_of(&runs[0]), tools_of(runs.last().unwrap())), (None, None), "same tools: the session's cache is kept");
+    }
+}
+
+#[tokio::test]
+async fn open_questions_are_typed_and_empty_answers_are_not_remembered() {
+    let e = env(json!({
+        "grill": {"ready": false, "clarity": "vague", "questions": [
+            {"key": "facts", "question": "Which facts must it show?", "why": "w", "open": true, "options": [], "recommended": 0},
+            {"key": "must", "question": "Anything it must not have?", "why": "w", "open": true, "options": [], "recommended": 0}
+        ]},
+        "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "judge"}}]), "small")
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let t = p.start(&project, "Make me a page", rx.clone()).await.unwrap();
+    assert_eq!(t.questions.len(), 2);
+    let answers = vec![
+        Answer { key: "facts".into(), question: t.questions[0].question.clone(), answer: "The shop is called Zoe, 3 rue Haute.".into() },
+        Answer { key: "must".into(), question: t.questions[1].question.clone(), answer: "  ".into() },
+    ];
+    p.plan(&t.id, answers, rx).await.unwrap();
+    let memory = e.store.memory(&project.id).unwrap();
+    assert_eq!(memory.iter().map(|m| m.key.as_str()).collect::<Vec<_>>(), ["facts"], "an empty answer is not a preference");
+    // What the brief call receives is tested in prompts.rs.
+}
+
+#[tokio::test]
+async fn a_correction_of_a_page_is_photographed_for_the_user() {
+    if baguette_core::screens::find_browser().is_none() {
+        return;
+    }
+    let mut e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>Bakery</h1>"}}
+    }));
+    let data = tempfile::tempdir().unwrap();
+    e.store = Store::open(&data.path().join("baguette.db")).unwrap();
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "A page", rx.clone()).await.unwrap();
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    let n = p.follow_up(&t.id, "Make it blue.", rx.clone()).await.unwrap();
+    let n = p.execute(&n.id, rx, &mut |_| {}).await.unwrap();
+    assert_eq!(n.attempts[0].screenshots.len(), 2, "no reviewer looks: the user must be able to");
 }

@@ -1,6 +1,6 @@
 //! REPROMPT: turns request + answers into a structured brief, then a deterministic prompt.
 
-use super::llm::{structured, StructuredCall};
+use super::llm::{structured, Failure, StructuredCall, ANSWER_TURNS};
 use super::prompts;
 use super::spec::{Check, Criterion, Risk, TaskSpec};
 use crate::claude::{Effort, RunOutcome, Runner};
@@ -165,7 +165,7 @@ pub struct BriefInput<'a> {
     pub cwd: &'a Path,
 }
 
-pub async fn build(runner: &Runner, i: BriefInput<'_>, cancel: watch::Receiver<bool>) -> Result<(TaskSpec, RunOutcome)> {
+pub async fn build(runner: &Runner, i: BriefInput<'_>, cancel: watch::Receiver<bool>) -> std::result::Result<(TaskSpec, RunOutcome), Failure> {
     let call = StructuredCall {
         prompt: prompts::brief(i.request, i.lang, i.mode, i.project_summary, i.answers, i.known),
         schema: schema(),
@@ -173,11 +173,15 @@ pub async fn build(runner: &Runner, i: BriefInput<'_>, cancel: watch::Receiver<b
         effort: Effort::Low,
         cwd: i.cwd,
         read_only_tools: false,
-        max_turns: 4,
+        max_turns: ANSWER_TURNS,
         extra_dirs: vec![],
+        max_budget_usd: None,
     };
     let (value, outcome) = structured(runner, call, cancel).await?;
-    Ok((from_value(value)?, outcome))
+    match from_value(value) {
+        Ok(spec) => Ok((spec, outcome)),
+        Err(error) => Err(Failure { error, spent: Some(Box::new(outcome)), at_limit: false }),
+    }
 }
 
 #[cfg(test)]

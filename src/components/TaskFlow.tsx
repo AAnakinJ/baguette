@@ -78,6 +78,8 @@ export function TaskFlow({
   function collectAnswers(tk: TaskRecord): Answer[] {
     return tk.questions.map((q) => {
       const c = choice[q.key] ?? 0;
+      // Open question: what was typed, possibly nothing (the app then uses marked placeholders).
+      if (q.open) return { key: q.key, question: q.question, answer: (other[q.key] ?? "").trim() };
       const answer = c === -1 ? (other[q.key] ?? "").trim() : q.options[c]?.label ?? q.options[0].label;
       return { key: q.key, question: q.question, answer: answer || q.options[0].label };
     });
@@ -208,6 +210,16 @@ export function TaskFlow({
               <fieldset key={q.key} className="question">
                 <legend>{q.question}</legend>
                 {q.why && <p className="muted small">{q.why}</p>}
+                {q.open && (
+                  <textarea
+                    className="compose"
+                    rows={3}
+                    aria-label={q.question}
+                    value={other[q.key] ?? ""}
+                    placeholder={t("task.openPlaceholder")}
+                    onChange={(e) => setOther({ ...other, [q.key]: e.target.value })}
+                  />
+                )}
                 {q.options.map((o, i) => (
                   <label key={i} className={`option ${choice[q.key] === i ? "on" : ""}`}>
                     <input type="radio" name={q.key} checked={choice[q.key] === i} onChange={() => setChoice({ ...choice, [q.key]: i })} />
@@ -218,7 +230,7 @@ export function TaskFlow({
                     </span>
                   </label>
                 ))}
-                <label className={`option ${choice[q.key] === -1 ? "on" : ""}`}>
+                {!q.open && <label className={`option ${choice[q.key] === -1 ? "on" : ""}`}>
                   <input type="radio" name={q.key} checked={choice[q.key] === -1} onChange={() => setChoice({ ...choice, [q.key]: -1 })} />
                   <span className="grow">
                     <strong>{t("task.other")}</strong>
@@ -226,7 +238,7 @@ export function TaskFlow({
                       <input className="other" value={other[q.key] ?? ""} placeholder={t("task.otherPlaceholder")} onChange={(e) => setOther({ ...other, [q.key]: e.target.value })} autoFocus />
                     )}
                   </span>
-                </label>
+                </label>}
               </fieldset>
             ))}
           </div>
@@ -305,7 +317,7 @@ export function TaskFlow({
 }
 
 /** Express path: no questions, no brief call, checked by the project's tests only. */
-function ExpressNote({ spec, busy, onFullPrep }: { spec: TaskSpec; busy: Busy; onFullPrep: () => void }) {
+function ExpressNote({ spec, correction, busy, onFullPrep }: { spec: TaskSpec; correction: boolean; busy: Busy; onFullPrep: () => void }) {
   const { t } = useTranslation();
   const check = spec.success_criteria[0]?.check;
   const command = check && check.kind === "command" ? check.command : "";
@@ -314,9 +326,16 @@ function ExpressNote({ spec, busy, onFullPrep }: { spec: TaskSpec; busy: Busy; o
   return (
     <div className="express-note row between wrap">
       <p className="small">
-        <strong>⚡ {t("express.badge")}</strong> · {before}
-        <code>{command}</code>
-        {after}
+        <strong>⚡ {t("express.badge")}</strong> ·{" "}
+        {correction ? (
+          t("express.correction")
+        ) : (
+          <>
+            {before}
+            <code>{command}</code>
+            {after}
+          </>
+        )}
       </p>
       {busy === "preparing" ? (
         <Spinner label={t("task.preparing")} />
@@ -505,7 +524,7 @@ function QuoteStage({
             {sub && !q.quota!.measured && <p>{t("task.estimateUnmeasured")}</p>}
           </div>
         </div>
-        {spec.express && <ExpressNote spec={spec} busy={busy} onFullPrep={onFullPrep} />}
+        {spec.express && <ExpressNote spec={spec} correction={!!task.parent_id} busy={busy} onFullPrep={onFullPrep} />}
         {cap && !(cap.status === "ok" && cap.effective_cap_usd === null) && (
           <p className={`cap cap-${cap.status}`}>
             {cap.status === "ok" ? t("task.capOk", { cap: capAmount }) : cap.status === "warn" ? t("task.capWarn", { cap: capAmount }) : t("task.capBlocked", { cap: capAmount })}

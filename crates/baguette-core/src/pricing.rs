@@ -21,10 +21,18 @@ const fn p(input: f64, output: f64, cache_read: f64) -> ModelPrice {
     ModelPrice { input, output, cache_write: input * 1.25, cache_read }
 }
 
+/// Haiku 5.5 only: a request whose prompt (cache reads and writes included) is above this size pays
+/// five times the listed rates. Source: platform.claude.com pricing page, read on 2026-12-01.
+const HAIKU_5_5_LONG_PROMPT: u64 = 100_000;
+const HAIKU_5_5_LONG_FACTOR: f64 = 5.0;
+
 /// First match wins, so more specific ids come first.
 const TABLE: &[(&str, ModelPrice)] = &[
     ("fable-5-2", p(8.0, 40.0, 0.20)),
     ("mythos-5-2", p(8.0, 40.0, 0.20)),
+    // 5.1: same list price as 5, cheaper cache reads (pricing page, 2026-12-01).
+    ("fable-5-1", p(10.0, 50.0, 0.25)),
+    ("mythos-5-1", p(10.0, 50.0, 0.25)),
     ("fable-5", p(10.0, 50.0, 1.00)),
     ("mythos-5", p(10.0, 50.0, 1.00)),
     ("opus-5-5", p(4.0, 20.0, 0.20)),
@@ -71,6 +79,15 @@ pub fn cost_usd(model: &str, u: &TokenUsage) -> f64 {
         / 1_000_000.0
 }
 
+/// Cost of ONE request. Unlike `cost_usd`, which also prices totals over many requests, it knows the
+/// size of the prompt, so it can apply the long-prompt rates.
+pub fn request_cost_usd(model: &str, u: &TokenUsage) -> f64 {
+    let id = default_alias_target(model).unwrap_or(model).to_ascii_lowercase();
+    let prompt = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
+    let long = id.contains("haiku-5-5") && prompt > HAIKU_5_5_LONG_PROMPT;
+    cost_usd(model, u) * if long { HAIKU_5_5_LONG_FACTOR } else { 1.0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,7 +99,19 @@ mod tests {
         assert_eq!(price_for("claude-sonnet-5-5").cache_read, 0.10);
         assert_eq!(price_for("claude-haiku-4-5-20251001").input, 1.0);
         assert_eq!(price_for("claude-fable-5-2").output, 40.0);
+        assert_eq!(price_for("claude-fable-5-1").cache_read, 0.25);
+        assert_eq!(price_for("claude-fable-5").cache_read, 1.00);
         assert_eq!(price_for("sonnet"), price_for("claude-sonnet-5-5"));
+    }
+
+    #[test]
+    fn haiku_5_5_long_prompts_cost_five_times_more() {
+        let at = TokenUsage { input_tokens: 60_000, cache_read_input_tokens: 40_000, ..Default::default() };
+        let over = TokenUsage { cache_creation_input_tokens: 1, ..at };
+        assert!((request_cost_usd("haiku", &at) - 0.0064).abs() < 1e-9);
+        assert!((request_cost_usd("haiku", &over) - 5.0 * cost_usd("haiku", &over)).abs() < 1e-12);
+        assert_eq!(request_cost_usd("claude-sonnet-5-5", &over), cost_usd("claude-sonnet-5-5", &over));
+        assert_eq!(request_cost_usd("claude-haiku-4-5-20251001", &over), cost_usd("claude-haiku-4-5-20251001", &over));
     }
 
     #[test]

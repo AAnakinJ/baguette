@@ -39,6 +39,8 @@ export interface Settings {
   auto_retry: boolean;
   /** Express path for small precise requests in projects with tests. */
   express: boolean;
+  /** Small and medium tasks load only the built-in tools they can use. */
+  lean: boolean;
   onboarded: boolean;
 }
 
@@ -185,6 +187,10 @@ export interface Shot {
   path: string;
   width: number;
   height: number;
+  /** Every screen of the page side by side (what the reviewer looks at). */
+  sheet?: string;
+  /** Measured in the browser. */
+  measure?: { screens: number; overflow_px: number };
 }
 
 // ---------- Phase 3 ----------
@@ -313,6 +319,8 @@ export interface Question {
   why: string;
   options: QuestionOption[];
   recommended: number;
+  /** The user types the answer instead of choosing. */
+  open?: boolean;
 }
 
 export interface Answer {
@@ -431,6 +439,8 @@ export interface ReportItem {
   detail: string;
   status: ItemStatus;
   evidence: string;
+  /** A failure seen by the reviewer that is certain: it may be corrected automatically. */
+  proven?: boolean;
 }
 
 export interface Report {

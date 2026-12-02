@@ -94,6 +94,37 @@ pub fn plan(request: &str, dir: &Path) -> Option<TaskSpec> {
     })
 }
 
+/// The brief of a correction ("Continue this task"): the session already knows the project and
+/// what was done, so the user's words are enough. Only checks a correction cannot contradict are
+/// kept from the parent: its commands and its files, not the texts it looked for (the correction
+/// may be about them). The user has the last word on the rest.
+pub fn follow_up(request: &str, parent: &TaskSpec, dir: &Path) -> Option<TaskSpec> {
+    if request.trim().is_empty() || request.chars().count() > MAX_REQUEST_CHARS {
+        return None;
+    }
+    let mut criteria: Vec<Criterion> = parent.success_criteria.iter().filter(|c| matches!(c.check, Check::Command { .. } | Check::FileExists { .. })).cloned().collect();
+    if let Some(command) = test_command(dir) {
+        if !criteria.iter().any(|c| matches!(c.check, Check::Command { .. })) {
+            criteria.push(Criterion { id: "tests".into(), description: format!("`{command}`"), check: Check::Command { command } });
+        }
+    }
+    criteria.push(Criterion { id: "you".into(), description: title(request), check: Check::Manual });
+    Some(TaskSpec {
+        title: title(request),
+        role: String::new(),
+        context: String::new(),
+        objective: request.trim().to_string(),
+        constraints: vec![],
+        deliverables: vec![],
+        success_criteria: criteria,
+        output_format: String::new(),
+        size: TaskSize::Small,
+        risks: vec![],
+        direct: true,
+        express: true,
+    })
+}
+
 /// First line of the request, cut at a word boundary.
 fn title(request: &str) -> String {
     let line = request.trim().lines().next().unwrap_or("").trim();
@@ -152,6 +183,26 @@ mod tests {
         assert!(crate::engine::verify::is_safe_command("npm test"));
         assert!(plan("Make me a website", d.path()).is_none());
         assert!(plan("Add done(todos, id)", project(&[("index.html", "")]).path()).is_none(), "no tests, no express");
+    }
+
+    #[test]
+    fn a_correction_keeps_only_the_checks_it_cannot_contradict() {
+        let d = project(&[("index.html", "<h1>")]);
+        let mut parent = plan("Add done(todos, id)", project(&[("package.json", r#"{"scripts":{"test":"node --test"}}"#)]).path()).unwrap();
+        parent.success_criteria = vec![
+            Criterion { id: "c1".into(), description: "page".into(), check: Check::FileExists { path: "index.html".into() } },
+            Criterion { id: "c2".into(), description: "hours".into(), check: Check::FileContains { path: "index.html".into(), pattern: "9 am".into() } },
+            Criterion { id: "c3".into(), description: "look".into(), check: Check::Judge },
+        ];
+        let s = follow_up("We open at 10 am, not 9.", &parent, d.path()).unwrap();
+        let kinds: Vec<&str> = s.success_criteria.iter().map(|c| c.check.kind()).collect();
+        assert_eq!(kinds, ["file_exists", "manual"], "the old hours and the reviewer are not checked again");
+        assert!(s.express && s.direct);
+        let d = project(&[("package.json", r#"{"scripts":{"test":"node --test"}}"#)]);
+        let s = follow_up("Sort it", &parent, d.path()).unwrap();
+        assert!(s.success_criteria.iter().any(|c| c.check == Check::Command { command: "npm test".into() }), "the project's tests still decide");
+        assert!(follow_up("  ", &parent, d.path()).is_none());
+        assert!(follow_up(&"long ".repeat(300), &parent, d.path()).is_none(), "a long request gets the full preparation");
     }
 
     #[test]

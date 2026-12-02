@@ -7,11 +7,24 @@ export function errorText(e: unknown, t: TFunction): string {
   return t("errors.unknown");
 }
 
+/** What Claude Code said (or did not say) of its failure: worth copying into a report. */
+export function errorDetail(e: unknown): string {
+  return isApiError(e) && (e.code === "claude_failed" || e.code === "bad_structured_output") ? e.message.trim() : "";
+}
+
 export function ErrorBanner({ error, t, onClose }: { error: unknown; t: TFunction; onClose?: () => void }) {
   if (!error) return null;
   return (
     <div className="banner banner-bad" role="alert">
-      <span>{errorText(error, t)}</span>
+      <div className="grow">
+        <span>{errorText(error, t)}</span>
+        {errorDetail(error) && (
+          <details>
+            <summary className="small muted">…</summary>
+            <pre className="evidence">{errorDetail(error)}</pre>
+          </details>
+        )}
+      </div>
       {onClose && (
         <button className="btn-ghost btn-small" onClick={onClose} aria-label="close">
           ×

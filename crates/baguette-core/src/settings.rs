@@ -88,6 +88,8 @@ pub struct Settings {
     /// Express path: small precise requests in projects with tests skip the preparation call
     /// and are checked by the project's tests only.
     pub express: bool,
+    /// Lean context: small and medium tasks load only the built-in tools they can use.
+    pub lean: bool,
     pub onboarded: bool,
 }
 
@@ -107,6 +109,7 @@ impl Default for Settings {
             screenshots: true,
             auto_retry: true,
             express: true,
+            lean: true,
             onboarded: false,
         }
     }

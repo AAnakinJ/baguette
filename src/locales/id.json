@@ -165,7 +165,8 @@
     },
     "timings": "Waktu: persiapan {{prepare}} · eksekusi {{run}} · pemeriksaan {{verify}}",
     "autoRetried": "percobaan ulang otomatis: {{count}}",
-    "stoppedRetryLimit": "Perbaikan otomatis berhenti di batasnya (biaya percobaan pertama). Hasilnya tetap diperiksa; kamu bisa meminta perbaikan lagi."
+    "stoppedRetryLimit": "Perbaikan otomatis berhenti di batasnya (biaya percobaan pertama). Hasilnya tetap diperiksa; kamu bisa meminta perbaikan lagi.",
+    "openPlaceholder": "Tulis jawabanmu, atau biarkan kosong"
   },
   "verdict": {
     "success": "Semua berfungsi",
@@ -252,16 +253,18 @@
     "screenshots": "Foto hasil web (komputer dan ponsel)",
     "screenshotsHelp": "Saat pemeriksaan, halaman dibuka di browser tersembunyi lalu difoto. Peninjau memakai gambar itu untuk kriteria visual. Gambar tetap di komputer Anda.",
     "autoRetry": "Jika kriteria gagal, perbaiki otomatis sekali",
-    "autoRetryHelp": "Claude Code melanjutkan di sesi yang sama dengan catatan peninjau. Batas Anda tetap berlaku.",
+    "autoRetryHelp": "Claude Code melanjutkan di sesi yang sama, hanya untuk cacat yang pasti: catatan tanpa bukti diperiksa sekali lagi terlebih dahulu. Perbaikan tidak pernah lebih mahal dari pekerjaannya, dan batas Anda tetap berlaku.",
     "express": "Jalur ekspres untuk permintaan kecil yang jelas",
-    "expressHelp": "Jika permintaan menyebut kode (fungsi, file, atau perintah) dan proyek punya tes, Baguette melewati persiapan dan memeriksa hasil hanya dengan tes proyek."
+    "expressHelp": "Jika permintaan menyebut kode (fungsi, file, atau perintah) dan proyek punya tes, Baguette melewati persiapan dan memeriksa hasil hanya dengan tes proyek. Koreksi (“Lanjutkan tugas ini”) juga langsung masuk ke sesi yang sama.",
+    "lean": "Konteks ringan",
+    "leanHelp": "Tugas kecil dan sedang hanya memuat alat bawaan Claude Code yang mungkin dipakai. Aturan proyek, skill, konektor, dan izinmu tetap ada."
   },
   "errors": {
     "claude_not_found": "Claude Code tidak ditemukan di komputer ini.",
     "not_signed_in": "Claude Code belum masuk, atau sesi telah berakhir. Masuk lagi di Pengaturan.",
     "no_api_key": "Belum ada kunci API. Tambahkan di Pengaturan.",
     "subscription_disabled": "Mode langganan sementara tidak tersedia. Gunakan kunci API.",
-    "claude_failed": "Claude Code berhenti karena kesalahan.",
+    "claude_failed": "Claude Code berhenti karena kesalahan. Silakan coba lagi.",
     "bad_structured_output": "Jawaban Claude tidak dapat dibaca. Silakan coba lagi.",
     "budget": "Batas sudah tercapai.",
     "pro_required": "Ini fitur Pro.",
@@ -570,6 +573,7 @@
   "express": {
     "badge": "Ekspres",
     "hint": "permintaan yang jelas: tanpa pertanyaan dan tanpa brief yang perlu disiapkan. Claude Code menerima kata-katamu apa adanya, dan {{command}} harus lulus.",
-    "full": "Persiapan lengkap"
+    "full": "Persiapan lengkap",
+    "correction": "koreksi ini langsung masuk ke sesi yang sama, hanya dengan kata-katamu: tanpa pertanyaan, tanpa brief, tanpa peninjau AI. Kamu yang memutuskan hasilnya."
   }
 }

@@ -121,9 +121,13 @@ check("task_prepare_full refuses an unknown task", full.err?.code === "not_found
 
 // Reload so the interface shows the saved settings, then a screenshot of the real window.
 await js("location.reload()");
-await new Promise((r) => setTimeout(r, 3000));
-const text = await js("document.body.innerText.slice(0, 400)");
-check("interface renders in English", /New task|Projects|Early access/.test(text ?? ""), (text ?? "").replace(/\s+/g, " ").slice(0, 120));
+// The first screen waits for Claude Code to answer: up to some seconds on a busy computer.
+let text = "";
+for (let i = 0; i < 40 && !/New task|Projects|Early access/.test(text); i++) {
+  await new Promise((r) => setTimeout(r, 500));
+  text = (await js("document.body ? document.body.innerText.slice(0, 400) : ''")) ?? "";
+}
+check("interface renders in English", /New task|Projects|Early access/.test(text), (text ?? "").replace(/\s+/g, " ").slice(0, 120));
 if (shotPath) {
   const shot = await cdp("Page.captureScreenshot", { format: "png" });
   if (shot.result?.data) writeFileSync(shotPath, Buffer.from(shot.result.data, "base64"));

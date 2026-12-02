@@ -20,6 +20,7 @@ const settings: Settings = {
   screenshots: true,
   auto_retry: true,
   express: true,
+  lean: true,
   onboarded: false,
 };
 
@@ -129,6 +130,14 @@ function baseTask(request: string): TaskRecord {
     created_at: Date.now() / 1000,
     finished_at: null,
     questions: [
+      {
+        key: "facts",
+        question: "What must the site show? (name, address, opening hours, phone, prices...)",
+        why: "Only you know these, and they are what people usually correct afterwards.",
+        recommended: 0,
+        open: true,
+        options: [],
+      },
       {
         key: "visual_style",
         question: "Which style fits your bakery?",
@@ -248,7 +257,11 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
     }
     case "task_follow_up": {
       const parent = tasks.get(String(args.taskId))!;
-      const t = { ...baseTask(String(args.request ?? "")), questions: [], parent_id: parent.id };
+      const t: TaskRecord = { ...baseTask(String(args.request ?? "")), questions: [], parent_id: parent.id };
+      if (settings.express) {
+        Object.assign(t, expressPlan(t));
+        t.spec!.success_criteria = [{ id: "c1", description: "The home page exists", check: { kind: "file_exists", path: "index.html" } }, { id: "you", description: t.request, check: { kind: "manual" } }];
+      }
       tasks.set(t.id, t);
       return r(t);
     }

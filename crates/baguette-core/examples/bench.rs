@@ -241,7 +241,7 @@ async fn run_a(runner: &Runner, task: &Value, dir: &Path) -> Outcome {
 /// one automatic fix by the app, then one manual retry if the app did not retry by itself.
 async fn full(p: &Pipeline<'_>, t: TaskRecord, rx: &watch::Receiver<bool>) -> baguette_core::Result<TaskRecord> {
     let t = if t.status == TaskStatus::Draft {
-        let answers: Vec<Answer> = t.questions.iter().map(|q| Answer { key: q.key.clone(), question: q.question.clone(), answer: q.options[0].label.clone() }).collect();
+        let answers: Vec<Answer> = t.questions.iter().map(|q| Answer { key: q.key.clone(), question: q.question.clone(), answer: q.options.first().map(|o| o.label.clone()).unwrap_or_default() }).collect();
         p.plan(&t.id, answers, rx.clone()).await?
     } else {
         t

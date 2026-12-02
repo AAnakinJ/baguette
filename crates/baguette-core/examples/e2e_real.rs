@@ -33,8 +33,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .questions
         .iter()
         .map(|q| {
-            println!("  ? {}  -> {}", q.question, q.options[0].label);
-            Answer { key: q.key.clone(), question: q.question.clone(), answer: q.options[0].label.clone() }
+            println!("  ? {}  -> {}", q.question, q.options.first().map(|o| o.label.as_str()).unwrap_or("(open)"));
+            Answer { key: q.key.clone(), question: q.question.clone(), answer: q.options.first().map(|o| o.label.clone()).unwrap_or_default() }
         })
         .collect();
 

@@ -287,13 +287,14 @@ pub async fn run(
             last_err = np.resume_interrupted(id, cancel.clone(), on_task).await.err();
         }
 
-        // Some criteria failed: one more try in the same session (Pro).
+        // Some criteria certainly failed: one more try in the same session (Pro). Nobody is there
+        // to judge a doubt, nor to stop a correction that costs more than the work.
         let cur = np.load(id)?;
-        let has_failures = cur.report.as_ref().map_or(false, |r| !r.failures().is_empty());
+        let has_failures = cur.report.as_ref().is_some_and(|r| !r.to_correct().is_empty());
         // Not twice: the run may already have retried by itself (setting auto_retry).
         if opts.retry_failed && !report.cancelled && cur.status == TaskStatus::Failed && has_failures && cur.attempts.len() < 2 && !time_up(now_ts()) {
             item.retried = true;
-            last_err = np.retry(id, cancel.clone(), on_task).await.err();
+            last_err = np.correct_alone(id, cancel.clone(), on_task).await.err();
         }
 
         let t = np.load(id)?;

@@ -20,7 +20,18 @@ pub struct Route {
     pub allowed_tools: Vec<String>,
     pub disallowed_tools: Vec<String>,
     pub plan_first: bool,
+    /// Only `LEAN_TOOLS` are loaded. Kept for the whole session: changing the tools in the middle
+    /// of one throws its cache away.
+    #[serde(default)]
+    pub lean: bool,
 }
+
+/// Built-in tools of a lean task. The instructions of the other built-in tools (publishing pages,
+/// scheduling, worktrees, notifications, subagents...) are read again at every call. Measured on
+/// 2026-12-01 (Claude Code 2.1.220, folder outside any repository, 3 tasks): 25,780 tokens at the
+/// start instead of 30,940 for Claude Code alone. Nothing of the user's is taken away: project
+/// rules, skills (Skill), connectors (ToolSearch, loaded on demand), permissions and deny rules.
+pub const LEAN_TOOLS: &[&str] = &["Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "Bash", "PowerShell", "WebFetch", "WebSearch", "Skill", "ToolSearch"];
 
 /// Expert overrides from the UI.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -142,6 +153,8 @@ pub fn route(spec: &TaskSpec, settings: &Settings, overrides: &RouteOverrides) -
         allowed_tools: allowed,
         disallowed_tools: irreversible_deny_rules(&settings.irreversible),
         plan_first: !spec.direct && matches!(size, TaskSize::Large | TaskSize::Huge),
+        // Large tasks keep everything: subagents and task lists can help them.
+        lean: settings.lean && !matches!(size, TaskSize::Large | TaskSize::Huge),
     }
 }
 
@@ -164,6 +177,20 @@ mod tests {
             risks: vec![],
             direct: false,
             express: false,
+        }
+    }
+
+    #[test]
+    fn no_rule_contains_a_comma() {
+        // The lists go to Claude Code as one comma-separated value (2.1.333 stops on several values).
+        let mut s = Settings::default();
+        for autonomy in [Autonomy::Careful, Autonomy::Balanced, Autonomy::Autopilot] {
+            s.autonomy = autonomy;
+            let r = route(&spec(TaskSize::Medium), &s, &RouteOverrides::default());
+            assert!(!r.allowed_tools.is_empty() && !r.disallowed_tools.is_empty());
+            for rule in r.allowed_tools.iter().chain(&r.disallowed_tools) {
+                assert!(!rule.contains(','), "{rule}");
+            }
         }
     }
 

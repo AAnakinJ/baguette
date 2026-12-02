@@ -26,11 +26,19 @@ fn grill_rules(lang: &str, mode: UiMode, max_questions: usize) -> String {
         UiMode::Expert => "The user is a developer: be precise and technical, offer concrete technical options.",
     };
     format!(
-        r#"- Default to "ready": true with an empty "questions" list. Ask only when a wrong guess would likely make the result unusable or clearly not what the user wants. At most {max_questions} questions.
+        r#"- A precise request (it says concretely what to build or change): "ready": true with an empty "questions" list, unless a wrong guess would make the result unusable.
+- A vague request must not cost the user a series of corrections afterwards. Ask only what the user alone knows or decides and would ask to change if you guessed wrong, at most {max_questions} questions, grouped so that one answer settles several points:
+  1. The facts the result must show or use (names, places, dates, prices, contact details, data, formats...): ONE open question ("open": true, "options": []) that lists the facts this kind of result usually needs.
+  2. How it should look or behave, how it will be used, and anything it must have or must not have: ONE open question.
+  3. Only if it changes the result a lot, a choice between directions ("open": false, with options).
+- For a change to a program (a new command, option, function, report, export...), the facts and the behaviour are what the user will type and see, not how the code works:
+  1. ONE open question asking for a concrete example: what exactly they will run, and exactly what they expect to get back (layout, format, order, which items, wording), written as they would like to see it.
+  2. ONE open question asking where the result goes (screen, file, both...) and what must happen in the unusual cases this feature will meet, naming them (for example nothing to show, an unknown or wrong input).
+- Never offer an option that postpones the answer (such as "I will provide it later"): the user answers here, in one go, and may leave an open question empty.
 - Never ask about anything the request already states, anything listed in <already_known> (even rephrased), or anything visible in <project>.
-- Never ask about optional extras the user did not mention (documentation, photos, extra pages or features, edge-case policies such as undo), nor about implementation details a senior engineer would decide well alone.
+- Never ask about implementation details a senior engineer would decide well alone.
 - {style}
-- Each question has 2 to 4 options. Put the option you recommend FIRST and set "recommended" to 0. Each option has a short "label" (at most 6 words) and a one-sentence "description" of its consequence.
+- A question with options has 2 to 4 of them. Put the option you recommend FIRST and set "recommended" to 0. Each option has a short "label" (at most 6 words) and a one-sentence "description" of its consequence.
 - "key" is a stable snake_case English identifier of the topic (for example target_audience, visual_style, data_storage, languages, deadline), so the answer can be remembered for future tasks.
 - "why" explains in one short sentence why the answer matters.
 - Write "question", "why", "label" and "description" in {lang_name}."#,
@@ -49,7 +57,7 @@ fn brief_rules(lang: &str, mode: UiMode) -> String {
 - success_criteria: 3 to 8 criteria checked after the work. Prefer automatic checks:
   - kind "command": one safe command that exits 0 on success (for example "npm test", "npm run build", "cargo test", "pytest"), only if the project has, or the task will create, what it needs. One command only, no "&&" or pipes.
   - kind "file_exists" with a relative "path".
-  - kind "file_contains" with a relative "path" and a regular expression "pattern".
+  - kind "file_contains" with a relative "path" and a regular expression "pattern": only for a short text that can be written in one single way (the name of a function, a reference to a file, one exact word). Whatever may be written, ordered or laid out differently (numbers, amounts, dates, contact details, sentences, several things at once) is "judge".
   - kind "judge": a reviewer will read the files and decide (for qualitative criteria). For web pages the reviewer also sees desktop and phone screenshots, so visual criteria ("looks good on a phone", "the title is centred") are "judge", not "manual".
   - Behaviour that the project's tests can show (a function's result, a command's output, a bug fixed) belongs in the tests run by a "command" criterion, not in "judge": it is faster, free and exact. Keep "judge" for what no command can decide (look, wording, structure, completeness).
   - kind "manual": only the user can tell (rare: personal taste, things that need their accounts or devices).
@@ -61,7 +69,10 @@ fn brief_rules(lang: &str, mode: UiMode) -> String {
 - risks: irreversible actions the task might require, among: delete_files, git_push, deploy, publish_package, payment, external_messages, database_migration. Empty list if none.
 
 Scope and accuracy rules (they matter more than anything else):
+- Everything the user answered must appear in the brief, word for word when it is a fact (name, number, address, price, colour code) and as a constraint when it is a wish or a refusal.
 - Keep the scope exactly to what the request and the answers ask for. Do not add deliverables, files, documentation (README), placeholder assets or features that were not requested.
+- For anything people will look at (a web page, a screen, a printed document), the finish is part of the job, not extra scope: add a constraint asking for the result a professional would deliver, with a first screen that says at once what it is and what to do, a clear visual hierarchy, consistent spacing and typography, a look that suits the subject, and a layout that works on a phone.
+- Never let the agent invent facts the user did not give (reviews, figures, years, names of people, addresses, prices): a section with no real content is left out.
 - Constraints say WHAT must be true, never HOW to implement it: do not prescribe algorithms, rounding methods or code structure unless the user did.
 - Never state technical facts about the existing code (module system, frameworks, file layout, test runner) unless they appear in <project>; otherwise write "follow the existing conventions of the project".
 - Success criteria check only what was asked.
@@ -104,7 +115,7 @@ pub fn brief(request: &str, lang: &str, mode: UiMode, project: &str, answers: &[
     let answers_block = if answers.is_empty() {
         "none".to_string()
     } else {
-        answers.iter().map(|(q, a)| format!("- {q} => {a}")).collect::<Vec<_>>().join("\n")
+        answers.iter().map(|(q, a)| format!("- {q} => {}", if a.trim().is_empty() { "(left empty: use clearly marked placeholders, invent no real-looking fact)" } else { a })).collect::<Vec<_>>().join("\n")
     };
     format!(
         "You turn a user's request into a precise brief for Claude Code, the coding agent that will do the work inside the project folder. A good brief makes the agent succeed on the first try: the right expert role, the context, explicit constraints and checkable success criteria.\n\n{inputs}\n\n<answers_to_clarifying_questions>\n{answers_block}\n</answers_to_clarifying_questions>\n\nProduce the brief:\n{rules}",
@@ -168,10 +179,12 @@ pub fn task(spec: &TaskSpec, request: &str, lang: &str, mode: UiMode, project_di
 
 # Working rules
 - The project folder is `{project_dir}` (your current working directory). Create and edit files only there, using paths relative to it or this exact absolute path. Never use paths reported by a Unix-style shell such as `/tmp/...` or `/c/...` for file tools.
-- Stay within the deliverables above: do not add files, documentation or features that were not asked for.
+- Stay within the deliverables above: do not add files, documentation or features that were not asked for. Finishing what is asked to a professional standard (layout, visual care, clear wording) is not extra.
+- Never invent facts that were not given (reviews, figures, years, names of people, addresses, prices): leave the section out.
 - Do not perform irreversible actions (git push, deployments, publishing packages, payments, sending messages, deleting files outside build output). If one is required, stop and explain why in your final message.
 - Never write secrets, API keys or passwords into files.
 - Prefer small, verifiable steps and run the checks above yourself before finishing when you can.
+- {NO_BROWSER}
 - Name things with the user's own words and the project's existing names: if they ask for a done() function, the matching field is `done`, not a synonym.
 - When you fix a bug: first add a test that reproduces it with concrete inputs and the exact expected output, check that it fails, then fix the code until it passes. Compare exact values, not approximations, whenever the user expects exact results (money, counts, dates).{plan_rule}
 
@@ -203,6 +216,7 @@ Notes from the app that started you:
 - Do only what is asked above: no extra files, documentation or features.
 - Do not perform irreversible actions (git push, deployments, publishing packages, payments, sending messages, mass deletions). If one is required, stop and say why.
 - Never write secrets into files.
+- {NO_BROWSER}
 - When you fix a bug, first reproduce it with a test using concrete inputs and the exact expected output, then fix it. Compare exact values whenever the user expects exact results.
 - Cover the request with tests: first list the edge cases it mentions or implies (special characters, empty input, unknown ids, rounding...), add a test for each one, then make every check below pass.
 - These points are checked automatically after you finish:
@@ -212,13 +226,37 @@ Notes from the app that started you:
     )
 }
 
-pub fn judge(spec: &TaskSpec, criteria: &[&Criterion], lang: &str) -> String {
-    let list = criteria.iter().map(|c| format!("- {}: {}", c.id, c.description)).collect::<Vec<_>>().join("\n");
+/// How the reviewers work. A review that has the files in hand takes one or two turns; left to
+/// itself one read a 4 KB page for 26 turns (2026-12-01).
+fn reading_rules(hand: &str) -> String {
+    let start = if hand.is_empty() { "Open only what the criteria depend on" } else { "The files above are complete: do not open them again. Open another file, or the pictures, only if a criterion depends on it" };
+    format!("{start}: each one once, several in the same step, and nothing outside this project folder except the pictures. Answer as soon as every point is decided.")
+}
+
+/// Added when the reviewer read for too long and is asked for its answer at once.
+pub fn answer_now(widths: &str) -> String {
+    format!("\n\nYou cannot open anything any more: answer from the files above.{widths} Leave out of \"results\" the criteria that these files cannot decide.")
+}
+
+/// `criteria`: each one with the automatic check that failed, if any.
+pub fn judge(spec: &TaskSpec, criteria: &[(&Criterion, Option<String>)], hand: &str, lang: &str) -> String {
+    let list = criteria
+        .iter()
+        .map(|(c, check)| match check {
+            Some(check) => format!(
+                "- {}: {}\n  (An automatic search failed: {check}. It was written before the work and may be wrong about the form: only judge whether the criterion itself is met.)",
+                c.id, c.description
+            ),
+            None => format!("- {}: {}", c.id, c.description),
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     format!(
         r#"You are a strict reviewer. The work for the task below is finished in this project folder.
 For each criterion, inspect the files (read-only) and decide whether it is met. Do not modify anything.
-Be skeptical: mark "passed" only when you found concrete evidence.
-Judge what the code actually produces, not what it intends: think through edge cases such as floating-point arithmetic (in most languages 60.27 + 12.05 is not exactly 72.32), rounding, empty inputs, special characters and encodings. If an exact result could be off, mark the criterion as failed and say why.
+Be skeptical both ways: "passed" needs concrete evidence, and so does "failed".
+Judge what the code actually produces, not what it intends: think through edge cases such as floating-point arithmetic (in most languages 60.27 + 12.05 is not exactly 72.32), rounding, empty inputs, special characters and encodings. If an exact result is off for some input, mark the criterion as failed and give that input.
+A picture never proves that something is missing: search the files before saying so. For the width of a page, trust what the browser measured rather than your impression of the picture.
 
 <task>
 {title}: {objective}
@@ -226,9 +264,37 @@ Judge what the code actually produces, not what it intends: think through edge c
 
 <criteria>
 {list}
-</criteria>
+</criteria>{hand}
 
-For every criterion return its "id", "passed" (true or false) and "evidence": one or two sentences in {lang_name} that cite the files you looked at."#,
+{rules}
+For every criterion return its "id", "passed" (true or false) and "evidence": one or two sentences in {lang_name} that cite the files you looked at.
+For a failed criterion, when the defect is in a text of a file, also return "file" (its relative path) and "quote" (the faulty characters, copied exactly from the file; one line is enough)."#,
+        rules = reading_rules(hand),
+        title = spec.title,
+        objective = spec.objective,
+        lang_name = language_name(lang),
+    )
+}
+
+/// A finding without proof is read again by someone whose job is to prove it wrong.
+pub fn second_look(spec: &TaskSpec, findings: &[(String, String, String)], hand: &str, lang: &str) -> String {
+    let list = findings.iter().map(|(id, d, e)| format!("- {id}: {d}\n  Finding: {e}")).collect::<Vec<_>>().join("\n");
+    format!(
+        r#"A reviewer says that the work in this project folder does not meet the criteria below. Reviewers are often wrong: something said to be missing is elsewhere in the files, a picture did not show the whole page, or a text is worded differently or in another language.
+For each finding, try to prove it WRONG: search all the files (read-only), then the pictures if there are any. For the width of a page, what the browser measured is the truth.
+Say "real": true only if, after searching, you saw the defect yourself in a file or in a picture. If it is only possible, or a matter of taste, it is not real.
+
+<task>
+{title}: {objective}
+</task>
+
+<findings>
+{list}
+</findings>{hand}
+
+{rules}
+For every finding return its "id", "real" (true or false) and "evidence": one or two sentences in {lang_name} saying where you looked and what is there."#,
+        rules = reading_rules(hand),
         title = spec.title,
         objective = spec.objective,
         lang_name = language_name(lang),
@@ -241,9 +307,31 @@ pub fn retry(failures: &[(String, String)], lang: &str) -> String {
         r#"Some success criteria are not met yet:
 {list}
 
-Fix these problems without breaking what already works, then run the checks again yourself.
+First look at each point in the files: if it is already met, change nothing for it and say so in one sentence.
+Otherwise fix it without breaking what already works, then run the project's own checks again.
+{NO_BROWSER}
 Write the final summary in {lang_name}."#,
         lang_name = language_name(lang)
+    )
+}
+
+/// Measured in the records: agents spent up to five times the price of the work on installing a
+/// browser to look at a page that the app photographs anyway.
+const NO_BROWSER: &str = "Unless the request asks for it, do not install browsers or testing tools, do not take screenshots and do not open windows: the app photographs the result on a computer and a phone, and has it checked.";
+
+/// A correction sent in the same session: the rules of the first message still hold there.
+pub fn correction(request: &str, lang: &str, mode: UiMode) -> String {
+    let reader = match mode {
+        UiMode::Beginner => " for a non-developer",
+        UiMode::Expert => "",
+    };
+    format!(
+        r#"{request}
+
+---
+Change only what is asked above, with the same rules as before (same folder, nothing irreversible, no secret). Keep everything else as it is, and go straight to the change: you already know this project.
+Finish with one or two sentences in {lang_name}{reader}."#,
+        lang_name = language_name(lang),
     )
 }
 
@@ -324,6 +412,69 @@ mod tests {
     }
 
     #[test]
+    fn the_brief_gets_every_answer_and_says_which_were_left_empty() {
+        let answers = vec![("Which facts?".to_string(), "Called Zoe, 3 rue Haute".to_string()), ("Anything to avoid?".to_string(), "  ".to_string())];
+        let p = brief("Make me a page", "fr", UiMode::Beginner, "empty", &answers, &[]);
+        assert!(p.contains("- Which facts? => Called Zoe, 3 rue Haute"));
+        assert!(p.contains("- Anything to avoid? => (left empty: use clearly marked placeholders"));
+        assert!(p.contains("Everything the user answered must appear in the brief"));
+    }
+
+    #[test]
+    fn a_correction_is_the_users_words_and_little_else() {
+        let p = correction("Make the title blue", "fr", UiMode::Beginner);
+        assert!(p.starts_with("Make the title blue\n"));
+        assert!(p.contains("Change only what is asked above") && p.contains("French"));
+        assert!(p.len() < 500, "{} characters", p.len());
+    }
+
+    #[test]
+    fn nobody_installs_a_browser_to_look_at_the_page() {
+        let mut s = spec();
+        assert!(task(&s, "r", "fr", UiMode::Beginner, "/p").contains("do not install browsers"));
+        s.direct = true;
+        assert!(task(&s, "r", "fr", UiMode::Beginner, "/p").contains("do not install browsers"));
+        let r = retry(&[("The form works".into(), "the button sends nothing".into())], "fr");
+        assert!(r.starts_with("Some success criteria are not met yet:\n- The form works\n  Finding: the button sends nothing"));
+        assert!(r.contains("do not install browsers") && r.contains("if it is already met, change nothing") && r.contains("French"), "{r}");
+    }
+
+    #[test]
+    fn a_reviewer_has_to_prove_what_it_says() {
+        let s = spec();
+        let j = judge(&s, &[(&s.success_criteria[0], None)], "", "fr");
+        assert!(j.contains("- c1: La page existe\n</criteria>\n\nOpen only what the criteria depend on"), "{j}");
+        assert!(j.contains("so does \"failed\"") && j.contains("A picture never proves that something is missing") && j.contains("\"quote\""), "{j}");
+        let p = second_look(&s, &[("c1".into(), "Hours are shown".into(), "the picture is cut".into())], "", "fr");
+        assert!(p.contains("</findings>\n\nOpen only what the criteria depend on"), "{p}");
+        assert!(p.contains("- c1: Hours are shown\n  Finding: the picture is cut") && p.contains("prove it WRONG") && p.contains("French"), "{p}");
+    }
+
+    /// The salon of 2026-12-01: /tel:0240112233/ refused a link to +33240112233, and the app paid
+    /// for a "correction" of a page that was right.
+    #[test]
+    fn a_search_that_failed_is_judged_not_believed() {
+        let s = spec();
+        let j = judge(&s, &[(&s.success_criteria[0], Some("index.html does not match /x/".into())), (&s.success_criteria[1], None)], "", "fr");
+        assert!(j.contains("- c1: La page existe\n  (An automatic search failed: index.html does not match /x/. It was written before the work and may be wrong about the form"), "{j}");
+        assert!(j.contains("\n- c2: Les tests passent\n</criteria>"), "{j}");
+        let b = brief("Make me a page", "fr", UiMode::Beginner, "empty", &[], &[]);
+        assert!(b.contains("can be written in one single way") && b.contains("several things at once) is \"judge\""), "{b}");
+    }
+
+    #[test]
+    fn a_reviewer_with_the_files_in_hand_does_not_look_for_them() {
+        let s = spec();
+        let hand = "\n\n<files>\n--- index.html ---\n<h1>Zoe</h1>\n</files>";
+        for p in [judge(&s, &[(&s.success_criteria[0], None)], hand, "fr"), second_look(&s, &[("c1".into(), "d".into(), "e".into())], hand, "fr")] {
+            assert!(p.contains("<h1>Zoe</h1>\n</files>\n\nThe files above are complete: do not open them again."), "{p}");
+            assert!(p.contains("nothing outside this project folder except the pictures"), "{p}");
+        }
+        let now = answer_now(" Measured in the browser: mobile, nothing is wider than the screen.");
+        assert!(now.contains("cannot open anything") && now.contains("nothing is wider") && now.contains("Leave out"), "{now}");
+    }
+
+    #[test]
     fn direct_mode_keeps_the_users_words() {
         let mut s = spec();
         s.direct = true;
@@ -335,12 +486,35 @@ mod tests {
     }
 
     #[test]
+    fn a_change_to_a_program_is_asked_as_what_the_user_types_and_sees() {
+        // Client benchmark 2026-12-01/02: for a feature of a program, the questions were about the code's
+        // purpose, never about the exact output, where it goes or the unusual cases.
+        for p in [grill("add a report", "fr", UiMode::Beginner, "todo.js", &[], 3), prepare("add a report", "fr", UiMode::Beginner, "todo.js", &[], 3)] {
+            assert!(p.contains("For a change to a program") && p.contains("what the user will type and see"), "{p}");
+            assert!(p.contains("a concrete example") && p.contains("where the result goes") && p.contains("unusual cases"), "{p}");
+        }
+    }
+
+    #[test]
+    fn pages_are_finished_with_care_and_without_invented_facts() {
+        // Client benchmark 2026-12-02: the pages delivered were two to four times smaller than those of
+        // Claude Code alone. The finish is part of the job; inventing reviews or figures is not.
+        let b = brief("make a site", "fr", UiMode::Beginner, "Empty folder", &[], &[]);
+        assert!(b.contains("the finish is part of the job, not extra scope") && b.contains("works on a phone"), "{b}");
+        assert!(b.contains("Never let the agent invent facts the user did not give"), "{b}");
+        assert!(prepare("make a site", "fr", UiMode::Beginner, "Empty folder", &[], 3).contains("Never let the agent invent facts"));
+        let t = task(&spec(), "r", "fr", UiMode::Beginner, "/p");
+        assert!(t.contains("to a professional standard (layout, visual care, clear wording) is not extra") && t.contains("Never invent facts that were not given"), "{t}");
+    }
+
+    #[test]
     fn grill_prompt_lists_known_answers() {
         let known = vec![MemoryItem { key: "visual_style".into(), question: "Style?".into(), answer: "Minimal".into() }];
         let p = grill("make a site", "ja", UiMode::Expert, "Empty folder", &known, 5);
         assert!(p.contains("visual_style | Style? => Minimal"));
         assert!(p.contains("Japanese"));
-        assert!(p.contains("At most 5 questions"));
-        assert!(p.contains("Default to \"ready\": true"));
+        assert!(p.contains("at most 5 questions"));
+        assert!(p.contains("ONE open question") && p.contains("Never offer an option that postpones the answer"));
+        assert!(p.contains("A precise request") && p.contains("\"ready\": true"));
     }
 }
