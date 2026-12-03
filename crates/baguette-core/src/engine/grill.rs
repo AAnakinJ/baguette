@@ -160,6 +160,8 @@ pub struct GrillInput<'a> {
     pub project_summary: &'a str,
     pub known: &'a [MemoryItem],
     pub cwd: &'a Path,
+    /// Model of the combined questions + brief call (see `super::helper_model`).
+    pub helper_model: &'a str,
 }
 
 /// Result of the combined grill + brief call.
@@ -207,8 +209,7 @@ pub async fn prepare(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver
     let call = StructuredCall {
         prompt: prompts::prepare(i.request, i.lang, i.mode, i.project_summary, i.known, max),
         schema: prepare_schema(),
-        // Haiku was tried on 2026-11-25: no cheaper (long reasoning) and weaker briefs.
-        model: super::BRIEF_MODEL,
+        model: i.helper_model,
         effort: Effort::Low,
         cwd: i.cwd,
         read_only_tools: false,

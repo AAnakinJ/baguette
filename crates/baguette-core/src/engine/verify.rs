@@ -360,6 +360,8 @@ pub struct VerifyInput<'a> {
     pub changed: &'a [String],
     /// What the reviewer may spend (USD, as Claude Code counts).
     pub budget_usd: f64,
+    /// The reviewer's model (see `super::helper_model`).
+    pub helper_model: &'a str,
 }
 
 /// Of 44 reviews recorded from 2026-11-24 to 2026-12-01, 39 cost $0.012 to $0.126 and the 5
@@ -567,7 +569,7 @@ fn look_again<'a>(i: &VerifyInput<'a>, doubtful: &[(String, String, String)], ha
     StructuredCall {
         prompt: prompts::second_look(i.spec, doubtful, hand, i.lang) + &pictures(i.screenshots),
         schema: second_look_schema(),
-        model: super::JUDGE_MODEL,
+        model: i.helper_model,
         effort: Effort::Low,
         cwd: i.cwd,
         read_only_tools: true,
@@ -592,7 +594,7 @@ async fn review(
     let call = |end: String, tools: bool| StructuredCall {
         prompt: prompts::judge(i.spec, asked, hand, i.lang) + &end,
         schema: judge_schema(),
-        model: super::JUDGE_MODEL,
+        model: i.helper_model,
         effort: Effort::Low,
         cwd: i.cwd,
         read_only_tools: tools,
