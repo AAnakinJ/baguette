@@ -164,14 +164,15 @@ async fn the_first_quote_prices_the_model_claude_code_runs_by_default() {
             let runner = Runner::new(fake_bin(), mode, (mode == ConnectionMode::ApiKey).then(|| Secret::new("sk-ant-api03-test-0123456789abcdefghij"))).unwrap();
             let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
             let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Make the page", rx).await.unwrap();
-            t.quote.unwrap().model
+            (t.quote.unwrap().model, e.store.get_value("claude.version").unwrap().unwrap_or_default())
         }
     };
     // Claude Code 2.1.280 and later run Opus on a subscription when no model is named.
-    assert_eq!(first_quote(Some("2.1.334"), ConnectionMode::Subscription).await, "claude-opus-5-5");
-    assert_eq!(first_quote(None, ConnectionMode::Subscription).await, "claude-opus-5-5", "unknown version: the latest");
-    assert_eq!(first_quote(Some("2.1.220"), ConnectionMode::Subscription).await, "claude-sonnet-5-5");
-    assert_eq!(first_quote(Some("2.1.334"), ConnectionMode::ApiKey).await, "claude-sonnet-5-5");
+    assert_eq!(first_quote(Some("2.1.334"), ConnectionMode::Subscription).await.0, "claude-opus-5-5");
+    assert_eq!(first_quote(Some("2.1.220"), ConnectionMode::Subscription).await.0, "claude-sonnet-5-5");
+    assert_eq!(first_quote(Some("2.1.334"), ConnectionMode::ApiKey).await.0, "claude-sonnet-5-5");
+    // Not recorded yet (a tool, not the app): the pipeline asks Claude Code, here the fake's 2.1.220.
+    assert_eq!(first_quote(None, ConnectionMode::Subscription).await, ("claude-sonnet-5-5".to_string(), "2.1.220".to_string()));
 
     // After one run, the model Claude Code really used is what counts.
     let e = env(scenario.clone());
@@ -184,6 +185,33 @@ async fn the_first_quote_prices_the_model_claude_code_runs_by_default() {
     let learned = e.store.learned_model("default").expect("learned from the run");
     let t2 = p.start(&project, "Make it blue", rx).await.unwrap();
     assert_eq!(t2.quote.unwrap().model, learned);
+}
+
+#[tokio::test]
+async fn helpers_use_haiku_with_a_claude_code_that_has_haiku_5_5() {
+    let scenario = json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "ok", "check": {"kind": "judge"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}},
+        "judge": [{"results": [{"id": "c1", "passed": true, "evidence": "index.html shows ok"}]}]
+    });
+    for (version, helper) in [("2.1.335", "haiku"), ("2.1.293", "haiku"), ("2.1.220", "sonnet")] {
+        let e = env(scenario.clone());
+        e.store.set_value("claude.version", version).unwrap();
+        let (_tx, rx) = watch::channel(false);
+        let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Make the page", rx.clone()).await.unwrap();
+        p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        let model = |c: &Value| {
+            let a = args_of(c);
+            a.iter().position(|x| x == "--model").map(|i| a[i + 1].clone()).unwrap_or_default()
+        };
+        let helpers: Vec<String> = log(e.dir.path()).iter().filter(|c| args_of(c).iter().any(|a| a == "--json-schema")).map(model).collect();
+        assert!(helpers.len() >= 2, "brief and review: {helpers:?}");
+        assert!(helpers.iter().all(|m| m == helper), "Claude Code {version}: {helpers:?}");
+        assert!(main_runs(e.dir.path()).iter().all(|c| model(c) != "haiku"), "the work itself keeps its own model");
+    }
 }
 
 #[tokio::test]

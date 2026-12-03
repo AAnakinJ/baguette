@@ -163,13 +163,15 @@ pub struct BriefInput<'a> {
     pub answers: &'a [(String, String)],
     pub known: &'a [MemoryItem],
     pub cwd: &'a Path,
+    /// See `super::helper_model`.
+    pub helper_model: &'a str,
 }
 
 pub async fn build(runner: &Runner, i: BriefInput<'_>, cancel: watch::Receiver<bool>) -> std::result::Result<(TaskSpec, RunOutcome), Failure> {
     let call = StructuredCall {
         prompt: prompts::brief(i.request, i.lang, i.mode, i.project_summary, i.answers, i.known),
         schema: schema(),
-        model: super::BRIEF_MODEL,
+        model: i.helper_model,
         effort: Effort::Low,
         cwd: i.cwd,
         read_only_tools: false,

@@ -8,7 +8,7 @@ use super::reprompt::{self, BriefInput};
 use super::routing::{self, Route, RouteOverrides};
 use super::spec::TaskSpec;
 use super::verify::{self, Report, VerifyInput};
-use super::{prompts, BRIEF_MODEL};
+use super::prompts;
 use crate::budget::{self, CapCheck, Spent};
 use crate::claude::{Control, ConnectionMode, Effort, Event, Invocation, PermissionDenial, RunOutcome, Runner, StopReason, TokenUsage, UsageTracker};
 use crate::entitlements::{Entitlements, Feature};
@@ -263,6 +263,21 @@ impl<'a> Pipeline<'a> {
         f.error
     }
 
+    /// The model of the brief and of the review, from the installed Claude Code version (read once
+    /// when the app has not recorded it yet).
+    async fn helper(&self) -> &'static str {
+        let mut version = self.store.claude_version();
+        if version.is_none() {
+            if let Ok(v) = crate::claude::auth::version(&self.runner.binary).await {
+                if let Some(parsed) = crate::claude::auth::parse_semver(&v) {
+                    let _ = self.store.set_value("claude.version", v.trim());
+                    version = Some(parsed);
+                }
+            }
+        }
+        super::helper_model(version)
+    }
+
     /// Model a run will use: the one asked for, else the one Claude Code last picked by itself.
     fn run_model(&self, asked: Option<&str>) -> String {
         self.price_model(asked.unwrap_or(routing::DEFAULT_MODEL))
@@ -372,10 +387,19 @@ impl<'a> Pipeline<'a> {
     /// One call: questions if needed, otherwise the brief directly.
     async fn prepare_record(&self, t: &mut TaskRecord, dir: &Path, stats: &ProjectStats, cancel: watch::Receiver<bool>) -> Result<()> {
         let known = self.store.memory(&t.project_id)?;
+        let helper = self.helper().await;
         let clock = std::time::Instant::now();
         let prepared = grill::prepare(
             self.runner,
-            GrillInput { request: &with_context(&t.request, t.context.as_deref()), lang: &self.settings.language, mode: self.settings.ui_mode, project_summary: &project::context(dir, stats), known: &known, cwd: dir },
+            GrillInput {
+                request: &with_context(&t.request, t.context.as_deref()),
+                lang: &self.settings.language,
+                mode: self.settings.ui_mode,
+                project_summary: &project::context(dir, stats),
+                known: &known,
+                cwd: dir,
+                helper_model: helper,
+            },
             cancel,
         )
         .await;
@@ -384,7 +408,7 @@ impl<'a> Pipeline<'a> {
             Err(f) => return Err(self.charge_failure(t, f, "grill")),
         };
         t.timings.prepare_ms = clock.elapsed().as_millis() as u64;
-        self.learn_model(BRIEF_MODEL, &outcome);
+        self.learn_model(helper, &outcome);
         t.questions = prepared.grill.questions;
         match prepared.spec {
             Some(spec) => {
@@ -425,6 +449,7 @@ impl<'a> Pipeline<'a> {
         let stats = project::scan(&dir);
         let known = self.store.memory(&t.project_id)?;
         let pairs: Vec<(String, String)> = t.answers.iter().map(|a| (a.question.clone(), a.answer.clone())).collect();
+        let helper = self.helper().await;
         let clock = std::time::Instant::now();
         let built = reprompt::build(
             self.runner,
@@ -436,6 +461,7 @@ impl<'a> Pipeline<'a> {
                 answers: &pairs,
                 known: &known,
                 cwd: &dir,
+                helper_model: helper,
             },
             cancel,
         )
@@ -450,7 +476,7 @@ impl<'a> Pipeline<'a> {
         };
         t.timings.brief_ms = clock.elapsed().as_millis() as u64;
         self.charge(&mut t, &outcome, "brief")?;
-        self.learn_model(BRIEF_MODEL, &outcome);
+        self.learn_model(helper, &outcome);
         self.set_brief(&mut t, spec, &dir, &stats)?;
         self.save(&t)?;
         Ok(t)
@@ -851,6 +877,7 @@ impl<'a> Pipeline<'a> {
             let changed: Vec<String> = t.attempts.iter().flat_map(|a| &a.changes).map(|c| c.path.clone()).collect();
             let work: f64 = t.attempts.iter().map(|a| a.cost_usd).sum();
             let budget = (work * verify::REVIEW_SHARE).max(verify::REVIEW_FLOOR_USD);
+            let helper = self.helper().await;
             let r = verify::verify(
                 self.runner,
                 VerifyInput {
@@ -863,6 +890,7 @@ impl<'a> Pipeline<'a> {
                     screenshots: &shots,
                     changed: &changed,
                     budget_usd: budget,
+                    helper_model: helper,
                 },
                 cancel,
             )

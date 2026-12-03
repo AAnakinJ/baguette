@@ -61,6 +61,28 @@ pub fn normalize_path(p: &Path) -> String {
     }
 }
 
+/// The folder as it is written on the disk ("C:\Users\Me\My Site"), shown to the user and given to
+/// Claude Code; the database keeps the compared form (lower case on Windows). Only the case comes
+/// from the disk: when a link would lead to another folder, the stored form stays.
+fn on_disk(stored: &str) -> String {
+    if !cfg!(windows) {
+        return stored.to_string();
+    }
+    let Ok(real) = std::fs::canonicalize(stored) else { return stored.to_string() };
+    let real = real.to_string_lossy();
+    let real = real.strip_prefix(r"\\?\").unwrap_or(&real);
+    if normalize_path(Path::new(real)) == normalize_path(Path::new(stored)) {
+        real.to_string()
+    } else {
+        stored.to_string()
+    }
+}
+
+fn project_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
+    let stored: String = r.get(1)?;
+    Ok(Project { id: r.get(0)?, path: on_disk(&stored), name: r.get(2)?, created_at: r.get(3)? })
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(dir) = path.parent() {
@@ -155,18 +177,14 @@ impl Store {
 
     fn project_by_path(&self, norm: &str) -> Result<Option<Project>> {
         self.with(|c| {
-            c.query_row("SELECT id, path, name, created_at FROM projects WHERE path = ?1", params![norm], |r| {
-                Ok(Project { id: r.get(0)?, path: r.get(1)?, name: r.get(2)?, created_at: r.get(3)? })
-            })
+            c.query_row("SELECT id, path, name, created_at FROM projects WHERE path = ?1", params![norm], project_row)
             .optional()
         })
     }
 
     pub fn get_project(&self, id: &str) -> Result<Project> {
         self.with(|c| {
-            c.query_row("SELECT id, path, name, created_at FROM projects WHERE id = ?1", params![id], |r| {
-                Ok(Project { id: r.get(0)?, path: r.get(1)?, name: r.get(2)?, created_at: r.get(3)? })
-            })
+            c.query_row("SELECT id, path, name, created_at FROM projects WHERE id = ?1", params![id], project_row)
             .optional()
         })?
         .ok_or_else(|| Error::NotFound(format!("project {id}")))
@@ -177,7 +195,7 @@ impl Store {
             let mut st = c.prepare(
                 "SELECT id, path, name, created_at FROM projects WHERE id NOT IN (SELECT project_id FROM hidden_projects) ORDER BY created_at DESC",
             )?;
-            let rows = st.query_map([], |r| Ok(Project { id: r.get(0)?, path: r.get(1)?, name: r.get(2)?, created_at: r.get(3)? }))?;
+            let rows = st.query_map([], project_row)?;
             rows.collect()
         })
     }
@@ -387,6 +405,28 @@ mod tests {
         assert_eq!(a.id, b.id);
         assert_eq!(a.name, "My App");
         assert_eq!(st.list_projects().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn projects_show_the_folder_as_written_on_the_disk() {
+        let tmp = tempfile::tempdir().unwrap();
+        // The long spelling of the temporary folder (Windows test machines use a short one).
+        let base = std::fs::canonicalize(tmp.path()).unwrap().to_string_lossy().trim_start_matches(r"\\?\").to_string();
+        let dir = Path::new(&base).join("My Site");
+        std::fs::create_dir_all(&dir).unwrap();
+        let st = Store::open_in_memory().unwrap();
+        // Opened once with another case (Windows does not mind): one project, shown as on the disk.
+        let typed = if cfg!(windows) { std::path::PathBuf::from(dir.to_string_lossy().to_lowercase()) } else { dir.clone() };
+        let p = st.upsert_project(&typed).unwrap();
+        let listed = &st.list_projects().unwrap()[0];
+        assert!(listed.path.ends_with("My Site"), "{}", listed.path);
+        assert_eq!(normalize_path(Path::new(&listed.path)), normalize_path(&dir));
+        assert_eq!(st.get_project(&p.id).unwrap().path, listed.path);
+        assert_eq!(st.upsert_project(Path::new(&listed.path)).unwrap().id, p.id, "opening it again from the list finds it");
+        // A folder that is gone keeps its stored form.
+        let gone = st.upsert_project(&tmp.path().join("Gone")).unwrap();
+        std::fs::remove_dir_all(tmp.path().join("Gone")).ok();
+        assert_eq!(normalize_path(Path::new(&st.get_project(&gone.id).unwrap().path)), normalize_path(&tmp.path().join("Gone")));
     }
 
     #[test]

@@ -54,6 +54,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if t.questions.is_empty() {
             println!("  no question{}", if t.spec.is_some() { ", brief written at once" } else { "" });
         }
+        // The brief, when it came at once: what the agent will be asked and how it will be checked.
+        if let Some(spec) = &t.spec {
+            println!("  role: {}", spec.role);
+            for c in &spec.constraints {
+                println!("  - {c}");
+            }
+            for c in &spec.success_criteria {
+                println!("  {} [{}] {}", c.id, c.check.kind(), c.description);
+            }
+        }
         for q in &t.questions {
             println!("  ? [{}] {}", q.key, q.question);
             for o in &q.options {
