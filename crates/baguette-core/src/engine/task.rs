@@ -877,7 +877,7 @@ impl<'a> Pipeline<'a> {
             let changed: Vec<String> = t.attempts.iter().flat_map(|a| &a.changes).map(|c| c.path.clone()).collect();
             let work: f64 = t.attempts.iter().map(|a| a.cost_usd).sum();
             let budget = (work * verify::REVIEW_SHARE).max(verify::REVIEW_FLOOR_USD);
-            let helper = self.helper().await;
+            let helper = super::review_model(self.helper().await, spec.size, !spec.risks.is_empty());
             let r = verify::verify(
                 self.runner,
                 VerifyInput {

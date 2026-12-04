@@ -212,6 +212,36 @@ async fn helpers_use_haiku_with_a_claude_code_that_has_haiku_5_5() {
         assert!(helpers.iter().all(|m| m == helper), "Claude Code {version}: {helpers:?}");
         assert!(main_runs(e.dir.path()).iter().all(|c| model(c) != "haiku"), "the work itself keeps its own model");
     }
+
+    // Large work, or work that may need an irreversible action: Sonnet reviews, Haiku still prepares.
+    for (size, risks) in [("large", json!([])), ("small", json!(["deploy"]))] {
+        let mut b = brief(json!([{"id": "c1", "description": "ok", "check": {"kind": "judge"}}]), size);
+        b["risks"] = risks;
+        let e = env(json!({
+            "grill": {"ready": true, "questions": []},
+            "brief": b,
+            "task": {"files": {"index.html": "<h1>ok</h1>"}},
+            "judge": [{"results": [{"id": "c1", "passed": true, "evidence": "index.html shows ok"}]}]
+        }));
+        e.store.set_value("claude.version", "2.1.335").unwrap();
+        // A large task is quoted above the default cap: no cap here, the review is what is tested.
+        let mut settings = e.settings.clone();
+        settings.caps.per_task_usd = None;
+        let (_tx, rx) = watch::channel(false);
+        let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Make the page", rx.clone()).await.unwrap();
+        p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        let model = |c: &Value| {
+            let a = args_of(c);
+            a.iter().position(|x| x == "--model").map(|i| a[i + 1].clone()).unwrap_or_default()
+        };
+        let helpers: Vec<Value> = log(e.dir.path()).into_iter().filter(|c| args_of(c).iter().any(|a| a == "--json-schema")).collect();
+        let (reviews, prepared): (Vec<&Value>, Vec<&Value>) = helpers.iter().partition(|c| c["prompt"].as_str().unwrap_or("").contains("You are a strict reviewer"));
+        assert!(!reviews.is_empty() && !prepared.is_empty(), "{size}: {} reviews, {} other helper calls", reviews.len(), prepared.len());
+        assert!(reviews.iter().all(|c| model(c) == "sonnet"), "{size} {}: the review", b["risks"]);
+        assert!(prepared.iter().all(|c| model(c) == "haiku"), "{size}: the preparation does not know the size yet");
+    }
 }
 
 #[tokio::test]

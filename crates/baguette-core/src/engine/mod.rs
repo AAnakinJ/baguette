@@ -31,6 +31,20 @@ pub fn helper_model(claude_version: Option<(u32, u32, u32)>) -> &'static str {
     }
 }
 
+/// The reviewer's model for one task. Haiku 5.5 was only tried on small work (single pages):
+/// large work means more files to read and more behaviour to reason about, and work that may need
+/// an irreversible action is where a missed defect costs most. There Sonnet reviews; its price is
+/// small next to such a run. The brief cannot follow the size: the size is what the preparation
+/// decides.
+pub fn review_model(helper: &'static str, size: crate::quote::TaskSize, irreversible: bool) -> &'static str {
+    use crate::quote::TaskSize;
+    if matches!(size, TaskSize::Large | TaskSize::Huge) || irreversible {
+        "sonnet"
+    } else {
+        helper
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -42,5 +56,18 @@ mod tests {
         assert_eq!(helper_model(Some((2, 1, 292))), "sonnet");
         assert_eq!(helper_model(Some((2, 1, 220))), "sonnet");
         assert_eq!(helper_model(None), "sonnet", "unknown: as before");
+    }
+
+    #[test]
+    fn large_or_risky_work_is_reviewed_by_sonnet() {
+        use crate::quote::TaskSize;
+        for size in [TaskSize::Tiny, TaskSize::Small, TaskSize::Medium] {
+            assert_eq!(review_model("haiku", size, false), "haiku");
+        }
+        for size in [TaskSize::Large, TaskSize::Huge] {
+            assert_eq!(review_model("haiku", size, false), "sonnet");
+        }
+        assert_eq!(review_model("haiku", TaskSize::Small, true), "sonnet", "an irreversible action may be needed");
+        assert_eq!(review_model("sonnet", TaskSize::Tiny, false), "sonnet", "older Claude Code: Sonnet everywhere");
     }
 }
