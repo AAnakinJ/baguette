@@ -6,7 +6,7 @@
 
 ---
 
-Baguette is a desktop app (Windows, Linux) that drives the official Claude Code for you. Describe what you want in your own words; Baguette asks the few questions that matter, shows the cost **before** anything runs, lets Claude Code do the work within your cap, then **proves** the result: tests, files, screenshots on a computer and a phone, and an independent reviewer.
+Baguette is a desktop app (Windows, macOS, Linux) that drives the official Claude Code for you. Describe what you want in your own words; Baguette asks the few questions that matter, shows the cost **before** anything runs, lets Claude Code do the work within your cap, then **proves** the result: tests, files, screenshots on a computer and a phone, and an independent reviewer.
 
 **Early access: every feature is free.** No account, no card, nothing sent to us.
 
@@ -41,6 +41,8 @@ Baguette is an independent project, **not affiliated with or endorsed by Anthrop
 Download the installer for your system from the [latest release](../../releases/latest). The app updates itself (signed updates).
 
 Windows may show a SmartScreen warning because the installer is not code-signed yet: click **More info → Run anyway**.
+
+On a Mac (macOS 11 or later, Apple silicon or Intel), open the `.dmg` and drag Baguette to Applications. The app is not notarised by Apple yet, so the first time macOS refuses to open it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ## Feedback
 
