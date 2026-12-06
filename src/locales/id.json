@@ -331,6 +331,7 @@
   "setup": {
     "gitLicense": "Git akan dipasang dari katalog perangkat lunak Windows (winget). Dengan mengonfirmasi, Anda menerima lisensi Git (GPL v2).",
     "adminPrompt": "Sistem Anda akan meminta kata sandi untuk memasang Git.",
+    "macTools": "macOS akan membuka jendela untuk memasang alat pengembang Apple, yang sudah berisi Git. Klik Pasang di jendela itu.",
     "autoInstall": "Pasang Claude Code secara otomatis"
   },
   "timeline": {
