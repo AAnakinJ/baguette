@@ -19,7 +19,7 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 regex = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-keyring = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust"] }
+keyring = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust", "apple-native"] }
 tempfile = "3"
 ed25519-dalek = "2"
 base64 = "0.22"

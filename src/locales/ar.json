@@ -331,6 +331,7 @@
   "setup": {
     "gitLicense": "سيتم تثبيت Git من كتالوج برامج Windows (winget). بالتأكيد، أنت توافق على ترخيص Git (GPL v2).",
     "adminPrompt": "سيطلب نظامك كلمة المرور لتثبيت Git.",
+    "macTools": "سيفتح macOS نافذة لتثبيت أدوات المطورين من Apple، وهي تتضمن Git. انقر على تثبيت في تلك النافذة.",
     "autoInstall": "تثبيت Claude Code تلقائيًا"
   },
   "timeline": {

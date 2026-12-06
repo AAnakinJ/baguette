@@ -57,6 +57,17 @@ pub fn find_browser() -> Option<PathBuf> {
         }
         return None;
     }
+    if cfg!(target_os = "macos") {
+        let home = std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Applications"));
+        for base in [Some(PathBuf::from("/Applications")), home].into_iter().flatten() {
+            for app in ["Google Chrome.app/Contents/MacOS/Google Chrome", "Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "Chromium.app/Contents/MacOS/Chromium"] {
+                let p = base.join(app);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
     let path = std::env::var_os("PATH")?;
     for name in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable"] {
         for dir in std::env::split_paths(&path) {

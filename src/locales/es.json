@@ -331,6 +331,7 @@
   "setup": {
     "gitLicense": "Git se instalará desde el catálogo de software de Windows (winget). Al confirmar aceptas la licencia de Git (GPL v2).",
     "adminPrompt": "Tu sistema te pedirá la contraseña para instalar Git.",
+    "macTools": "macOS abrirá una ventana para instalar las herramientas para desarrolladores de Apple, que incluyen Git. Haz clic en Instalar en esa ventana.",
     "autoInstall": "Instalar Claude Code automáticamente"
   },
   "timeline": {

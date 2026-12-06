@@ -7,6 +7,15 @@ import { Card, ErrorBanner, Spinner } from "../lib/ui";
 
 const ICON = { ok: "✓", warn: "!", error: "✗" } as const;
 
+/** What the user must know before Git is installed: the licence of the Windows catalog, Apple's
+ *  own installer window on macOS, or the password prompt of a Linux package manager. */
+export function gitNotice(platform: string): string {
+  const p = platform.toLowerCase();
+  if (p.includes("win")) return "setup.gitLicense";
+  if (p.includes("mac")) return "setup.macTools";
+  return "setup.adminPrompt";
+}
+
 export function HealthPanel({ refresh, goSettings }: { refresh: () => Promise<void>; goSettings: () => void }) {
   const { t } = useTranslation();
   const [items, setItems] = useState<DoctorItem[] | null>(null);
@@ -136,7 +145,7 @@ export function HealthPanel({ refresh, goSettings }: { refresh: () => Promise<vo
         <Card tone="warn">
           <p>
             {confirm.kind === "install_git"
-              ? t(navigator.platform.toLowerCase().includes("win") ? "setup.gitLicense" : "setup.adminPrompt")
+              ? t(gitNotice(navigator.platform))
               : confirm.kind === "remove_mcp"
                 ? t("health.confirmRemove", { name: confirm.name })
                 : ""}

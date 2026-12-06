@@ -59,6 +59,9 @@ pub fn git_install_plan() -> Option<InstallPlan> {
             notice: Some("setup.gitLicense".into()),
         });
     }
+    if cfg!(target_os = "macos") {
+        return Some(InstallPlan { tool: Tool::Git, program: "/usr/bin/xcode-select".into(), args: vec!["--install".into()], notice: Some("setup.macTools".into()) });
+    }
     let has = |p: &str| Path::new(p).exists();
     let (pm, args): (&str, &[&str]) = if has("/usr/bin/apt-get") {
         ("/usr/bin/apt-get", &["install", "-y", "git"])
