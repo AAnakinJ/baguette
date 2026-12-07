@@ -883,6 +883,9 @@ textarea.prompt {
   border-color: color-mix(in srgb, var(--warn) 40%, transparent);
 }
 .evidence {
+  /* Code and command output read left to right in every language. */
+  direction: ltr;
+  text-align: left;
   white-space: pre-wrap;
   font-family: var(--mono);
   font-size: 0.75rem;
@@ -969,6 +972,9 @@ details summary {
 }
 .prewrap {
   white-space: pre-wrap;
+  /* Text written by people or by Claude: each paragraph takes the direction of its own words,
+     so English inside the Arabic interface (or the reverse) reads right. */
+  unicode-bidi: plaintext;
 }
 /* Express path notice on the quote. */
 .express-note {

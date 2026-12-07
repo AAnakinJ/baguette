@@ -20,11 +20,28 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)? {
         let e = e?;
+        // Sites with several languages keep pages in sub-folders (en/, css/, js/): copy them too.
         if e.file_type()?.is_file() {
             std::fs::copy(e.path(), to.join(e.file_name()))?;
+        } else if e.file_type()?.is_dir() && !e.file_name().to_string_lossy().starts_with('.') {
+            copy(&e.path(), &to.join(e.file_name()))?;
         }
     }
     Ok(())
+}
+
+/// Every file under `dir`, as paths relative to `root` with forward slashes ("en/index.html").
+fn files(root: &Path, dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            out.extend(files(root, &p));
+        } else if let Ok(rel) = p.strip_prefix(root) {
+            out.push(rel.to_string_lossy().replace('\\', "/"));
+        }
+    }
+    out
 }
 
 #[tokio::main]
@@ -50,7 +67,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let dir = work.path().join("project");
         copy(Path::new(&pair[1]), &dir)?;
         let shots = screens::capture(&browser, &dir.join("index.html"), &work.path().join("shots")).await.unwrap_or_default();
-        let changed: Vec<String> = std::fs::read_dir(&dir)?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let changed = files(&dir, &dir);
         let (approved, manual) = (HashSet::new(), HashMap::new());
         let (_tx, rx) = watch::channel(false);
         let started = std::time::Instant::now();

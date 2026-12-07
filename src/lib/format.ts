@@ -17,12 +17,17 @@ export function amount(value: number, currency: "eur" | "usd", lang: string): st
   return new Intl.NumberFormat(locale(lang), { style: "currency", currency: currency === "eur" ? "EUR" : "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
 
-/** Minutes as "1 h 05" or "45 min". */
+/** A number with a short time unit in the user's language ("7 s", "7 秒", "7 ث"). */
+function unit(value: number, u: "hour" | "minute" | "second", lang: string): string {
+  return new Intl.NumberFormat(locale(lang), { style: "unit", unit: u, unitDisplay: "short" }).format(value);
+}
+
+/** Minutes as "1 h 5 min" or "45 min". */
 export function minutes(total: number, lang: string): string {
-  const fmt = new Intl.NumberFormat(locale(lang));
   const h = Math.floor(total / 60);
   const m = Math.round(total % 60);
-  return h > 0 ? `${fmt.format(h)} h ${String(m).padStart(2, "0")}` : `${fmt.format(m)} min`;
+  if (h === 0) return unit(m, "minute", lang);
+  return m > 0 ? `${unit(h, "hour", lang)} ${unit(m, "minute", lang)}` : unit(h, "hour", lang);
 }
 
 /** Share of the 5-hour window per dollar for a task run with a subscription, from its quote; null otherwise. */
@@ -41,8 +46,7 @@ export function percent(pct: number, lang: string): string {
 
 export function duration(ms: number, lang: string): string {
   const s = Math.round(ms / 1000);
-  const fmt = new Intl.NumberFormat(locale(lang));
-  return s < 60 ? `${fmt.format(s)} s` : `${fmt.format(Math.floor(s / 60))} min ${fmt.format(s % 60)} s`;
+  return s < 60 ? unit(s, "second", lang) : `${unit(Math.floor(s / 60), "minute", lang)} ${unit(s % 60, "second", lang)}`;
 }
 
 export function date(ts: number, lang: string): string {

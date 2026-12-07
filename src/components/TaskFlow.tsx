@@ -363,7 +363,9 @@ function AnswerCard({ task, status, onAnother, onNew }: { task: TaskRecord; stat
       {ok ? <div className="answer prewrap">{a!.summary}</div> : <p className="warn-text">{task.status === "stopped" ? t("task.stoppedUser") : t("ask.failed")}</p>}
       <div className="row between wrap">
         <span className="muted small num">
-          {money(task.total_cost_usd, status.settings, i18n.language)}
+          {task.mode === "subscription"
+            ? t("task.quotaApi", { amount: money(task.total_cost_usd, status.settings, i18n.language) })
+            : money(task.total_cost_usd, status.settings, i18n.language)}
           {a && a.duration_ms > 0 && ` · ${duration(a.duration_ms, i18n.language)}`} · {t("ask.readOnly")}
         </span>
         <span className="row">
