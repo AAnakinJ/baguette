@@ -269,7 +269,11 @@
     "lean": "Konteks ringan",
     "leanHelp": "Tugas kecil dan sedang hanya memuat alat bawaan Claude Code yang mungkin dipakai. Aturan proyek, skill, konektor, dan izinmu tetap ada.",
     "unsaved": "Perubahan belum disimpan",
-    "capsSubscription": "Dengan langganan, batas dihitung dengan harga API. Setiap penawaran juga menunjukkan batas sebagai bagian dari jendela 5 jam Anda."
+    "capsSubscription": "Dengan langganan, batas dihitung dengan harga API. Setiap penawaran juga menunjukkan batas sebagai bagian dari jendela 5 jam Anda.",
+    "dailyShare": "Batas mingguan",
+    "dailyShareOn": "Bagi batas mingguan ke setiap hari",
+    "dailyShareHelp": "Setelah bagian batas mingguan ini terpakai hari ini, permintaan baru menunggu hari berikutnya. Yang sedang berjalan tetap lanjut, dan penawaran masih bisa disetujui.",
+    "dailyShareLabel": "Paling banyak per hari (bagian dari batas mingguan)"
   },
   "errors": {
     "claude_not_found": "Claude Code tidak ditemukan di komputer ini.",
@@ -286,7 +290,8 @@
     "io": "Kesalahan akses file.",
     "json": "Kesalahan data.",
     "database": "Kesalahan basis data lokal.",
-    "unknown": "Terjadi kesalahan."
+    "unknown": "Terjadi kesalahan.",
+    "daily_limit": "Jatah hari ini dari batas mingguan sudah terpakai. Tunda permintaan, atau ubah batasnya di Pengaturan."
   },
   "health": {
     "title": "Kesehatan",
@@ -588,5 +593,32 @@
     "hint": "permintaan yang jelas: tanpa pertanyaan dan tanpa brief yang perlu disiapkan. Claude Code menerima kata-katamu apa adanya, dan {{command}} harus lulus.",
     "full": "Persiapan lengkap",
     "correction": "koreksi ini langsung masuk ke sesi yang sama, hanya dengan kata-katamu: tanpa pertanyaan, tanpa brief, tanpa peninjau AI. Kamu yang memutuskan hasilnya."
+  },
+  "waiting": {
+    "hold": "Tunda:",
+    "fiveHour": "Akhir jendela 5 jam",
+    "fiveHourAt": "Akhir jendela 5 jam ({{time}})",
+    "fiveHourHint": "Dikirim saat jendela 5 jam yang sedang berjalan selesai.",
+    "noWindow": "Tidak ada jendela 5 jam yang berjalan: Anda bisa mengirimnya sekarang.",
+    "nextDay": "Besok",
+    "nextDayHint": "Dikirim besok, setelah jendela 5 jam yang berjalan pada tengah malam selesai.",
+    "title": "Menunggu",
+    "intro": "Permintaan ini terkirim sendiri selama Baguette terbuka. Lalu tugas berhenti di pertanyaan atau penawarannya, yang Anda setujui seperti biasa.",
+    "dueWindow": "Dikirim: {{time}}, akhir jendela 5 jam",
+    "dueNextDay": "Dikirim: {{time}}",
+    "sent": "Terkirim pukul {{time}}",
+    "failed": "Tidak terkirim: {{reason}}",
+    "open": "Buka",
+    "edit": "Ubah",
+    "sendNow": "Kirim sekarang",
+    "sending": "Mengirim…",
+    "remove": "Hapus",
+    "today": "Hari ini: {{used}} dari minggu ini",
+    "todayLimit": "Hari ini: {{used}} dari minggu ini (batas {{limit}})",
+    "week": "Minggu: {{pct}}",
+    "window": "Jendela 5 jam: {{pct}} sampai {{time}}",
+    "windowNoTime": "Jendela 5 jam: {{pct}}",
+    "blocked": "Jatah hari ini sudah terpakai ({{used}} dari minggu ini, batas {{limit}}). Yang sedang berjalan tetap lanjut dan penawaran masih bisa disetujui. Permintaan baru: tunda, atau tunggu sampai {{time}}.",
+    "blockedShort": "Jatah hari ini dari batas mingguan sudah terpakai."
   }
 }

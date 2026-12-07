@@ -22,6 +22,9 @@ pub enum Error {
     ProRequired(&'static str),
     #[error("invalid input: {0}")]
     Invalid(String),
+    /// Today's share of the weekly limit is used up; new requests can go out from this time.
+    #[error("daily share of the weekly limit used up until {0}")]
+    DailyLimit(i64),
     #[error("not found: {0}")]
     NotFound(String),
     #[error("secret store: {0}")]
@@ -46,6 +49,7 @@ impl Error {
             Error::Budget(_) => "budget",
             Error::ProRequired(_) => "pro_required",
             Error::Invalid(_) => "invalid",
+            Error::DailyLimit(_) => "daily_limit",
             Error::NotFound(_) => "not_found",
             Error::Secret(_) => "secret_store",
             Error::Io(_) => "io",

@@ -149,6 +149,35 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
         </div>
       </Card>
 
+      {sub && (
+        <Card title={t("settings.dailyShare")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.daily_week_pct !== null} onChange={(e) => set("daily_week_pct", e.target.checked ? 15 : null)} />
+            <span>{t("settings.dailyShareOn")}</span>
+          </label>
+          <small className="muted">{t("settings.dailyShareHelp")}</small>
+          {draft.daily_week_pct !== null && (
+            <label className="field short">
+              <span>{t("settings.dailyShareLabel")}</span>
+              <div className="row">
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={draft.daily_week_pct}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (e.target.value !== "" && !Number.isNaN(v)) set("daily_week_pct", Math.min(100, Math.max(1, v)));
+                  }}
+                />
+                <span className="muted">%</span>
+              </div>
+            </label>
+          )}
+        </Card>
+      )}
+
       <Card title={t("settings.proof")}>
         <label className="toggle">
           <input type="checkbox" disabled={community} checked={draft.screenshots && !community} onChange={(e) => set("screenshots", e.target.checked)} />

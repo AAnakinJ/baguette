@@ -148,7 +148,9 @@ fn main() {
             fail("success", 0.01, output.clone());
         }
         emit(json!({"type": "assistant", "message": {"id": "m-structured", "model": model, "content": [{"type": "tool_use", "id": "tu1", "name": "StructuredOutput", "input": output}], "usage": {"input_tokens": 2000, "output_tokens": 500, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}}));
-        emit(json!({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "five_hour", "resetsAt": 1795558200, "isUsingOverage": false}}));
+        // As Claude Code 2.1.335: every event also gives the use of the 5-hour window and the week.
+        emit(json!({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "rateLimitType": "five_hour", "resetsAt": 1795558200, "isUsingOverage": false,
+            "unifiedWindows": {"five_hour": {"utilization": 0.3, "resetsAt": 4102444800u64, "status": "allowed"}, "seven_day": {"utilization": 0.52, "resetsAt": 4102444800u64, "status": "allowed"}}}}));
         emit(json!({"type": "result", "subtype": "success", "is_error": false, "result": "", "structured_output": output, "total_cost_usd": 0.01, "num_turns": 2, "session_id": session, "terminal_reason": "completed", "usage": {"input_tokens": 2000, "output_tokens": 500}}));
         return;
     }

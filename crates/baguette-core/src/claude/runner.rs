@@ -122,12 +122,23 @@ impl RunOutcome {
     }
 }
 
+/// Called with every rate-limit event of every run (the app keeps the latest usage figures).
+#[derive(Clone)]
+pub struct RateLimitHook(pub std::sync::Arc<dyn Fn(&RateLimitInfo) + Send + Sync>);
+
+impl std::fmt::Debug for RateLimitHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RateLimitHook")
+    }
+}
+
 /// Everything needed to start Claude Code in the chosen connection mode.
 #[derive(Debug, Clone)]
 pub struct Runner {
     pub binary: PathBuf,
     pub mode: ConnectionMode,
     api_key: Option<Secret>,
+    pub on_rate_limit: Option<RateLimitHook>,
 }
 
 impl Runner {
@@ -135,7 +146,7 @@ impl Runner {
         if mode == ConnectionMode::ApiKey && api_key.is_none() {
             return Err(Error::NoApiKey);
         }
-        Ok(Runner { binary, mode, api_key })
+        Ok(Runner { binary, mode, api_key, on_rate_limit: None })
     }
 
     pub fn auth(&self) -> AuthEnv {
@@ -149,9 +160,16 @@ impl Runner {
         &self,
         inv: &Invocation,
         cancel: watch::Receiver<bool>,
-        on_event: impl FnMut(&Event) -> Control,
+        mut on_event: impl FnMut(&Event) -> Control,
     ) -> Result<RunOutcome> {
-        run(&self.binary, inv, &self.auth(), cancel, on_event).await
+        let hook = self.on_rate_limit.clone();
+        run(&self.binary, inv, &self.auth(), cancel, move |ev| {
+            if let (Event::RateLimit { info }, Some(h)) = (ev, &hook) {
+                (h.0)(info);
+            }
+            on_event(ev)
+        })
+        .await
     }
 }
 

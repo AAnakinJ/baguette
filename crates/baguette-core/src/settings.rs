@@ -90,6 +90,9 @@ pub struct Settings {
     pub express: bool,
     /// Lean context: small and medium tasks load only the built-in tools they can use.
     pub lean: bool,
+    /// With a subscription: use at most this share of the weekly limit per day (percent).
+    /// Reached, it stops new requests only; work already started goes on. None = off.
+    pub daily_week_pct: Option<f64>,
     pub onboarded: bool,
 }
 
@@ -110,6 +113,7 @@ impl Default for Settings {
             auto_retry: true,
             express: true,
             lean: true,
+            daily_week_pct: None,
             onboarded: false,
         }
     }

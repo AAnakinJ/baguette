@@ -269,7 +269,11 @@
     "lean": "Contexto leve",
     "leanHelp": "Tarefas pequenas e médias carregam só as ferramentas integradas do Claude Code que podem usar. As regras do projeto, suas skills, seus conectores e suas permissões são mantidos.",
     "unsaved": "Alterações não salvas",
-    "capsSubscription": "Com uma assinatura, os limites são contados no preço da API. Cada orçamento também mostra o limite como parte da sua janela de 5 h."
+    "capsSubscription": "Com uma assinatura, os limites são contados no preço da API. Cada orçamento também mostra o limite como parte da sua janela de 5 h.",
+    "dailyShare": "Limite semanal",
+    "dailyShareOn": "Distribuir o limite semanal pelos dias",
+    "dailyShareHelp": "Quando esta parte do limite semanal for usada no dia, os novos pedidos esperam o dia seguinte. O que está rodando continua, e os orçamentos ainda podem ser aprovados.",
+    "dailyShareLabel": "No máximo por dia (parte do limite semanal)"
   },
   "errors": {
     "claude_not_found": "O Claude Code não foi encontrado neste computador.",
@@ -286,7 +290,8 @@
     "io": "Erro de acesso a arquivos.",
     "json": "Erro de dados.",
     "database": "Erro do banco de dados local.",
-    "unknown": "Algo deu errado."
+    "unknown": "Algo deu errado.",
+    "daily_limit": "A parte de hoje do limite semanal foi usada. Deixe o pedido em espera ou mude o limite nas Configurações."
   },
   "health": {
     "title": "Saúde",
@@ -588,5 +593,32 @@
     "hint": "pedido preciso: sem perguntas nem briefing para preparar. O Claude Code recebe suas palavras como estão, e {{command}} precisa passar.",
     "full": "Preparação completa",
     "correction": "esta correção vai direto para a mesma sessão, só com as suas palavras: sem perguntas, sem briefing, sem revisor de IA. A palavra final sobre o resultado é sua."
+  },
+  "waiting": {
+    "hold": "Deixar em espera:",
+    "fiveHour": "Fim da janela de 5 h",
+    "fiveHourAt": "Fim da janela de 5 h ({{time}})",
+    "fiveHourHint": "Enviado quando a janela de 5 horas atual terminar.",
+    "noWindow": "Nenhuma janela de 5 horas em andamento: você pode enviar agora.",
+    "nextDay": "Amanhã",
+    "nextDayHint": "Enviado amanhã, quando terminar a janela de 5 horas em andamento à meia-noite.",
+    "title": "Em espera",
+    "intro": "Estes pedidos saem sozinhos enquanto o Baguette estiver aberto. Depois, uma tarefa para nas perguntas ou no orçamento, que você aprova como sempre.",
+    "dueWindow": "Saída: {{time}}, fim da janela de 5 h",
+    "dueNextDay": "Saída: {{time}}",
+    "sent": "Enviado às {{time}}",
+    "failed": "Não enviado: {{reason}}",
+    "open": "Abrir",
+    "edit": "Editar",
+    "sendNow": "Enviar agora",
+    "sending": "Enviando…",
+    "remove": "Remover",
+    "today": "Hoje: {{used}} da semana",
+    "todayLimit": "Hoje: {{used}} da semana (limite {{limit}})",
+    "week": "Semana: {{pct}}",
+    "window": "Janela de 5 h: {{pct}} até {{time}}",
+    "windowNoTime": "Janela de 5 h: {{pct}}",
+    "blocked": "A parte de hoje foi usada ({{used}} da semana, limite {{limit}}). O que está rodando continua e os orçamentos ainda podem ser aprovados. Novos pedidos: deixe-os em espera ou aguarde até {{time}}.",
+    "blockedShort": "A parte de hoje do limite semanal foi usada."
   }
 }

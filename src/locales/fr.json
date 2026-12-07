@@ -269,7 +269,11 @@
     "lean": "Contexte léger",
     "leanHelp": "Les petites et moyennes tâches ne chargent que les outils intégrés de Claude Code qui peuvent leur servir. Les règles du projet, tes compétences, tes connecteurs et tes autorisations sont conservés.",
     "unsaved": "Modifications non enregistrées",
-    "capsSubscription": "Avec un abonnement, les plafonds sont comptés au tarif API. Chaque devis montre aussi le plafond en part de ta fenêtre de 5 h."
+    "capsSubscription": "Avec un abonnement, les plafonds sont comptés au tarif API. Chaque devis montre aussi le plafond en part de ta fenêtre de 5 h.",
+    "dailyShare": "Limite hebdomadaire",
+    "dailyShareOn": "Répartir la limite hebdomadaire sur les jours",
+    "dailyShareHelp": "Une fois cette part de la limite hebdomadaire utilisée dans la journée, les nouvelles demandes attendent le lendemain. Ce qui tourne continue, et les devis peuvent encore être approuvés.",
+    "dailyShareLabel": "Au plus par jour (part de la limite hebdomadaire)"
   },
   "errors": {
     "claude_not_found": "Claude Code est introuvable sur cet ordinateur.",
@@ -286,7 +290,8 @@
     "io": "Erreur d'accès aux fichiers.",
     "json": "Erreur de données.",
     "database": "Erreur de la base locale.",
-    "unknown": "Un problème est survenu."
+    "unknown": "Un problème est survenu.",
+    "daily_limit": "La part du jour de la limite hebdomadaire est utilisée. Mets la demande en attente, ou change la limite dans les Réglages."
   },
   "health": {
     "title": "Santé",
@@ -588,5 +593,32 @@
     "hint": "demande précise : pas de questions ni de cahier des charges à préparer. Claude Code reçoit tes mots tels quels, et {{command}} doit réussir.",
     "full": "Préparation complète",
     "correction": "cette rectification part directement dans la même session, avec tes mots seulement : pas de questions, pas de cahier des charges, pas de relecteur IA. C'est toi qui juges le résultat."
+  },
+  "waiting": {
+    "hold": "Mettre en attente :",
+    "fiveHour": "Fin de la fenêtre de 5 h",
+    "fiveHourAt": "Fin de la fenêtre de 5 h ({{time}})",
+    "fiveHourHint": "Envoyée quand la fenêtre de 5 h en cours est finie.",
+    "noWindow": "Aucune fenêtre de 5 h en cours : tu peux l'envoyer tout de suite.",
+    "nextDay": "Demain",
+    "nextDayHint": "Envoyée demain, une fois finie la fenêtre de 5 h en cours à minuit.",
+    "title": "En attente",
+    "intro": "Ces demandes partent toutes seules tant que Baguette est ouvert. Une tâche s'arrête ensuite à ses questions ou à son devis, que tu approuves comme d'habitude.",
+    "dueWindow": "Envoi : {{time}}, fin de la fenêtre de 5 h",
+    "dueNextDay": "Envoi : {{time}}",
+    "sent": "Envoyée à {{time}}",
+    "failed": "Non envoyée : {{reason}}",
+    "open": "Ouvrir",
+    "edit": "Modifier",
+    "sendNow": "Envoyer maintenant",
+    "sending": "Envoi…",
+    "remove": "Retirer",
+    "today": "Aujourd'hui : {{used}} de la semaine",
+    "todayLimit": "Aujourd'hui : {{used}} de la semaine (limite {{limit}})",
+    "week": "Semaine : {{pct}}",
+    "window": "Fenêtre de 5 h : {{pct}} jusqu'à {{time}}",
+    "windowNoTime": "Fenêtre de 5 h : {{pct}}",
+    "blocked": "La part du jour est utilisée ({{used}} de la semaine, limite {{limit}}). Ce qui tourne continue et les devis peuvent encore être approuvés. Nouvelles demandes : mets-les en attente, ou attends {{time}}.",
+    "blockedShort": "La part du jour de la limite hebdomadaire est utilisée."
   }
 }

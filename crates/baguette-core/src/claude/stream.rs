@@ -55,8 +55,21 @@ pub struct PermissionDenial {
     pub summary: String,
 }
 
+/// One usage window as Claude Code reports it (`unifiedWindows`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct WindowInfo {
+    /// "five_hour", "seven_day"...
+    pub kind: String,
+    /// 0..1
+    pub utilization: f64,
+    /// Unix seconds.
+    pub resets_at: Option<i64>,
+}
+
 /// Subscription rate-limit state reported by Claude Code (`rate_limit_event`).
 /// Observed on 2.1.220: status + window + reset time; no usage percentage while "allowed".
+/// On 2.1.335 every event also carries `unifiedWindows`: the use of the 5-hour window and of
+/// the week, each with its reset time (seen 2026-12-07).
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct RateLimitInfo {
     /// "allowed", "allowed_warning" or "rejected".
@@ -68,6 +81,8 @@ pub struct RateLimitInfo {
     /// 0..1 when the CLI provides it.
     pub utilization: Option<f64>,
     pub using_overage: bool,
+    #[serde(default)]
+    pub windows: Vec<WindowInfo>,
 }
 
 impl RateLimitInfo {
@@ -79,11 +94,34 @@ impl RateLimitInfo {
             resets_at: i.get("resetsAt").and_then(Value::as_i64),
             utilization: i.get("utilization").and_then(Value::as_f64),
             using_overage: i.get("isUsingOverage").and_then(Value::as_bool).unwrap_or(false),
+            windows: windows(i),
         }
+    }
+    /// The window of that kind: from `unifiedWindows`, else the event's own window when it
+    /// gives a utilization.
+    pub fn window(&self, kind: &str) -> Option<WindowInfo> {
+        self.windows.iter().find(|w| w.kind == kind).cloned().or_else(|| {
+            (self.limit_type.as_deref() == Some(kind))
+                .then_some(self.utilization)
+                .flatten()
+                .map(|u| WindowInfo { kind: kind.into(), utilization: u, resets_at: self.resets_at })
+        })
     }
     pub fn is_rejected(&self) -> bool {
         self.status == "rejected"
     }
+}
+
+fn windows(i: &Value) -> Vec<WindowInfo> {
+    let Some(map) = i.get("unifiedWindows").and_then(Value::as_object) else { return Vec::new() };
+    let mut v: Vec<WindowInfo> = map
+        .iter()
+        .filter_map(|(k, w)| {
+            Some(WindowInfo { kind: k.clone(), utilization: w.get("utilization")?.as_f64()?, resets_at: w.get("resetsAt").and_then(Value::as_i64) })
+        })
+        .collect();
+    v.sort_by(|a, b| a.kind.cmp(&b.kind));
+    v
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -410,6 +448,19 @@ mod tests {
         assert_eq!(parse_line("not json"), vec![Event::Other { raw_type: "unparsable".into() }]);
         assert_eq!(parse_line(r#"{"type":"some_future_event"}"#), vec![Event::Other { raw_type: "some_future_event".into() }]);
         assert!(parse_line("   ").is_empty());
+    }
+
+    #[test]
+    fn unified_windows_give_the_week() {
+        // Claude Code 2.1.335, 2026-12-07 (ids shortened).
+        let line = r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1796676000,"rateLimitType":"five_hour","utilization":0.9,"overageStatus":"rejected","isUsingOverage":false,"surpassedThreshold":0.9,"unifiedWindows":{"five_hour":{"utilization":0.9,"resetsAt":1796676000,"status":"allowed_warning","surpassedThreshold":0.9},"seven_day":{"utilization":0.52,"resetsAt":1797188400,"status":"allowed"}},"overageEnabled":false},"uuid":"f5d7","session_id":"a4e0"}"#;
+        let Event::RateLimit { info } = &parse_line(line)[0] else { panic!("not a rate limit") };
+        assert_eq!(info.window("seven_day"), Some(WindowInfo { kind: "seven_day".into(), utilization: 0.52, resets_at: Some(1797188400) }));
+        assert_eq!(info.window("five_hour").map(|w| w.utilization), Some(0.9));
+        // Older events: only the event's own window, when it has a utilization.
+        let old = RateLimitInfo { status: "allowed_warning".into(), limit_type: Some("seven_day".into()), resets_at: Some(5), utilization: Some(0.5), ..Default::default() };
+        assert_eq!(old.window("seven_day").map(|w| w.utilization), Some(0.5));
+        assert_eq!(old.window("five_hour"), None);
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! End-to-end tests of the engine against the fake Claude Code binary (no tokens spent).
 
-use baguette_core::claude::{ConnectionMode, Runner, StopReason};
+use baguette_core::claude::{ConnectionMode, RateLimitHook, Runner, StopReason};
+use baguette_core::usage;
+use std::sync::Arc;
 use baguette_core::engine::grill::Answer;
 use baguette_core::engine::routing::RouteOverrides;
 use baguette_core::engine::task::{LiveEvent, Pipeline, TaskRecord, TaskStatus};
@@ -20,7 +22,7 @@ fn fake_bin() -> PathBuf {
 
 struct Env {
     dir: tempfile::TempDir,
-    store: Store,
+    store: Arc<Store>,
     settings: Settings,
 }
 
@@ -31,7 +33,7 @@ fn env(scenario: Value) -> Env {
     let store = Store::open_in_memory().unwrap();
     // The app records the installed version when it starts; the fake says it is 2.1.220.
     store.set_value("claude.version", "2.1.220").unwrap();
-    Env { dir, store, settings }
+    Env { dir, store: Arc::new(store), settings }
 }
 
 fn brief(criteria: Value, size: &str) -> Value {
@@ -1445,7 +1447,7 @@ async fn a_correction_of_a_page_is_photographed_for_the_user() {
         "task": {"files": {"index.html": "<h1>Bakery</h1>"}}
     }));
     let data = tempfile::tempdir().unwrap();
-    e.store = Store::open(&data.path().join("baguette.db")).unwrap();
+    e.store = Arc::new(Store::open(&data.path().join("baguette.db")).unwrap());
     let (_tx, rx) = watch::channel(false);
     let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
     let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
@@ -1454,4 +1456,28 @@ async fn a_correction_of_a_page_is_photographed_for_the_user() {
     let n = p.follow_up(&t.id, "Make it blue.", rx.clone()).await.unwrap();
     let n = p.execute(&n.id, rx, &mut |_| {}).await.unwrap();
     assert_eq!(n.attempts[0].screenshots.len(), 2, "no reviewer looks: the user must be able to");
+}
+
+#[tokio::test]
+async fn every_run_records_the_use_of_the_week() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "The home page exists", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let mut runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let store = e.store.clone();
+    runner.on_rate_limit = Some(RateLimitHook(Arc::new(move |info| usage::record(&store, info, baguette_core::store::now_ts()).unwrap())));
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Trial) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    p.start(&project, "Create a website for my bakery", rx.clone()).await.unwrap();
+
+    let s = usage::state(&e.store).unwrap();
+    assert_eq!(s.seven_day.map(|w| w.pct), Some(52.0));
+    assert_eq!(s.five_hour.map(|w| w.pct), Some(30.0));
+    let v = usage::current_view(&e.store, Some(15.0), baguette_core::store::now_ts()).unwrap();
+    // The first reading of the day is where today's share starts: nothing used yet.
+    assert_eq!(v.used_today_pct, Some(0.0));
+    assert_eq!(v.blocked_until, None);
+    assert!(usage::check_new_request(&e.store, Some(15.0), baguette_core::store::now_ts()).is_ok());
 }

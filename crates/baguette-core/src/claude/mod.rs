@@ -15,5 +15,5 @@ pub mod runner;
 pub mod stream;
 
 pub use command::{AuthEnv, ConnectionMode, Effort, Invocation, PermissionMode};
-pub use runner::{Control, RunOutcome, Runner, StopReason, UsageTracker};
-pub use stream::{Event, PermissionDenial, RateLimitInfo, RunResult, TokenUsage};
+pub use runner::{Control, RateLimitHook, RunOutcome, Runner, StopReason, UsageTracker};
+pub use stream::{Event, PermissionDenial, RateLimitInfo, RunResult, TokenUsage, WindowInfo};

@@ -6,6 +6,8 @@ import { amount, duration, minutes, money, percent } from "../lib/format";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 import { Moon } from "./Logo";
 import { Report } from "./Report";
+import { DailyLimitNotice, HoldBar, UsageLine, WaitingList, useDraft, useWaiting } from "./Waiting";
+import type { WaitWhen } from "../lib/types";
 
 type Busy = null | "preparing" | "planning" | "running" | "verifying" | "asking";
 
@@ -29,7 +31,14 @@ export function TaskFlow({
   const { t } = useTranslation();
   const expert = status.settings.ui_mode === "expert";
   const [task, setTask] = useState<TaskRecord | null>(null);
-  const [request, setRequest] = useState("");
+  // What is being written survives closing the app.
+  const [request, setRequest] = useDraft(`compose.${project.project.id}`);
+  const [waiting, setWaiting, refreshWaiting] = useWaiting();
+  const blocked = !!waiting?.usage.blocked_until;
+  const changed = () => {
+    onChanged();
+    refreshWaiting();
+  };
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<unknown>(null);
   const [choice, setChoice] = useState<Record<string, number>>({});
@@ -59,20 +68,32 @@ export function TaskFlow({
     }
   }
 
-  async function prepare(start: () => Promise<TaskRecord> = () => api.taskStart(project.project.id, request)) {
-    const started = await guard("preparing", start);
-    if (!started) return;
+  /** Without `start`: the request written in the box (cleared once it became a task). */
+  async function prepare(start?: () => Promise<TaskRecord>): Promise<boolean> {
+    const started = await guard("preparing", start ?? (() => api.taskStart(project.project.id, request)));
+    if (!started) return false;
+    if (!start) setRequest("");
     setTask(started);
     setChoice(Object.fromEntries(started.questions.map((q) => [q.key, 0])));
     // Clear requests come back already quoted (one combined call); only drafts need planning.
     if (started.questions.length === 0 && started.status === "draft") await plan(started, []);
-    else onChanged();
+    else changed();
+    return true;
+  }
+
+  async function hold(when: WaitWhen) {
+    try {
+      setWaiting(await api.waitingAdd(project.project.id, request, mode === "question", when));
+      setRequest("");
+    } catch (e) {
+      setError(e);
+    }
   }
 
   async function plan(tk: TaskRecord, answers: Answer[]) {
     const planned = await guard("planning", () => api.taskPlan(tk.id, answers));
     if (planned) setTask(planned);
-    onChanged();
+    changed();
   }
 
   function collectAnswers(tk: TaskRecord): Answer[] {
@@ -98,7 +119,7 @@ export function TaskFlow({
     off();
     if (done) setTask(done);
     else api.taskGet(task.id).then(setTask).catch(() => undefined);
-    onChanged();
+    changed();
   }
 
   /** Question mode: read-only, streamed like a run, answered in one go. */
@@ -111,16 +132,19 @@ export function TaskFlow({
     });
     const answered = await guard("asking", () => api.taskAsk(project.project.id, request));
     off();
-    if (answered) setTask(answered);
-    onChanged();
+    if (answered) {
+      setTask(answered);
+      setRequest("");
+    }
+    changed();
   }
 
   /** "Continue this task": a new request in the same Claude Code session. */
-  async function followUp(text: string) {
-    if (!task) return;
+  async function followUp(text: string): Promise<boolean> {
+    if (!task) return false;
     const parent = task.id;
     setEvents([]);
-    await prepare(() => api.taskFollowUp(parent, text));
+    return prepare(() => api.taskFollowUp(parent, text));
   }
 
   function askAnother() {
@@ -136,6 +160,7 @@ export function TaskFlow({
   }, [stage]);
   const question = mode === "question";
   const submit = () => (question ? ask() : prepare());
+  const canSubmit = !!request.trim() && !blocked;
 
   return (
     <div className="flow">
@@ -156,6 +181,7 @@ export function TaskFlow({
             />
           }
         >
+          <HoldBar usage={waiting?.usage ?? null} disabled={!request.trim()} onHold={hold} />
           <textarea
             className="compose"
             rows={question ? 3 : 5}
@@ -163,11 +189,12 @@ export function TaskFlow({
             placeholder={question ? t("ask.placeholder") : t("task.composePlaceholder")}
             onChange={(e) => setRequest(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && request.trim()) void submit();
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canSubmit) void submit();
             }}
             autoFocus
           />
           <p className="muted small">{question ? t("ask.hint") : t("task.composeHint")}</p>
+          {waiting && <DailyLimitNotice usage={waiting.usage} />}
           {!expert && !question && (
             <div className="chips" aria-label={t("task.examples")}>
               {["example1", "example2", "example3"].map((k) => (
@@ -181,12 +208,32 @@ export function TaskFlow({
             {busy === "preparing" ? (
               <Spinner label={t("task.preparing")} />
             ) : (
-              <button className="btn" disabled={!request.trim()} onClick={() => void submit()}>
+              <button className="btn" disabled={!canSubmit} onClick={() => void submit()}>
                 {question ? t("ask.submit") : t("task.prepare")}
               </button>
             )}
           </div>
+          {waiting && <UsageLine usage={waiting.usage} />}
         </Card>
+      )}
+
+      {stage === "compose" && waiting && (
+        <WaitingList
+          view={waiting}
+          projectId={project.project.id}
+          setView={setWaiting}
+          setError={setError}
+          onEdit={async (item) => {
+            setRequest(item.text);
+            setMode(item.question ? "question" : "task");
+            try {
+              setWaiting(await api.waitingRemove(item.id));
+            } catch (e) {
+              setError(e);
+            }
+          }}
+          onOpen={(id) => api.taskGet(id).then(setTask).catch(setError)}
+        />
       )}
 
       {stage === "asking" && (
