@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import type { AppStatus, NightEvent, NightItem, NightReport, NightView, TaskRecord } from "../lib/types";
-import { clock, date, duration, money, nextAt } from "../lib/format";
+import { clock, date, duration, money, nextAt, percent, windowShare } from "../lib/format";
 import { Moon } from "./Logo";
 import { useEvent } from "../lib/useEvent";
 import { Card, ErrorBanner, Spinner } from "../lib/ui";
@@ -79,7 +79,13 @@ export function NightPanel({ status, onOpenTask }: { status: AppStatus; onOpenTa
 
   if (!view) return <Spinner label={t("app.loading")} />;
   const queue = view.queue;
-  const likely = queue.reduce((sum, task) => sum + Math.max(0, (task.quote?.likely_usd ?? 0) - task.total_cost_usd), 0);
+  const left = (task: TaskRecord) => Math.max(0, (task.quote?.likely_usd ?? 0) - task.total_cost_usd);
+  const likely = queue.reduce((sum, task) => sum + left(task), 0);
+  // With a subscription, what is left of each task reads as a share of the 5-hour window, like its quote.
+  const shares = queue.map(windowShare);
+  const inShares = queue.length > 0 && shares.every((r) => r !== null);
+  const shareText = (pct: number) => t("task.quotaShare", { pct: percent(pct, lang) });
+  const likelyText = inShares ? shareText(queue.reduce((sum, task, i) => sum + left(task) * shares[i]!, 0)) : money(likely, s, lang);
   const running = view.running || live !== null;
 
   return (
@@ -102,14 +108,14 @@ export function NightPanel({ status, onOpenTask }: { status: AppStatus; onOpenTa
                 first={i === 0}
                 last={i === queue.length - 1}
                 disabled={running}
-                amount={money(Math.max(0, (task.quote?.likely_usd ?? 0) - task.total_cost_usd), s, lang)}
+                amount={shares[i] !== null ? shareText(left(task) * shares[i]!) : money(left(task), s, lang)}
                 onMove={(d) => act(() => api.nightMove(task.id, d))}
                 onRemove={() => act(() => api.nightDequeue(task.id))}
               />
             ))}
           </ol>
         )}
-        {queue.length > 0 && <p className="small muted num">{t("night.totalLikely", { amount: money(likely, s, lang) })}</p>}
+        {queue.length > 0 && <p className="small muted num">{t("night.totalLikely", { amount: likelyText })}</p>}
       </Card>
 
       {queue.length > 0 && !running && (
@@ -122,6 +128,7 @@ export function NightPanel({ status, onOpenTask }: { status: AppStatus; onOpenTa
                 <span className="muted">{s.currency === "eur" ? "€" : "$"}</span>
               </div>
               <small className="muted">{t("night.budgetHelp")}</small>
+              {s.connection_mode === "subscription" && <small className="muted">{t("settings.capsSubscription")}</small>}
             </label>
             <label className="field">
               <span>{t("night.stopAt")}</span>

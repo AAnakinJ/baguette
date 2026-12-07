@@ -1389,7 +1389,20 @@ code {
   font-size: 0.72rem;
 }
 @media (max-width: 1100px) {
-  .tagline {
+  .topbar .tagline {
     display: none;
   }
+}
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 -6px 20px rgb(0 0 0 / 0.25);
 }

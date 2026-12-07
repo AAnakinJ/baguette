@@ -74,7 +74,7 @@
     "claudeText": "Folders you already worked in with Claude Code. Open one to carry on with it here. Claude Code's own history is not changed.",
     "claudeMeta": "Conversations: {{count}} · last: {{date}}",
     "showAll": "Show all ({{count}})",
-    "showUnnamed": "Also show {{count}} folders without a title (often runs started by a program)",
+    "showUnnamed": "Also show the folders without a title ({{count}}), often runs started by a program",
     "hide": "Remove from the list",
     "hideHint": "Removing a project from the list touches no file. Open its folder again to bring it back.",
     "memory": "Remembered answers",
@@ -267,7 +267,9 @@
     "express": "Express path for small precise requests",
     "expressHelp": "When a request names code (a function, a file, a command) and the project has tests, Baguette skips the preparation and checks the result with the project's tests only. Corrections (“Continue this task”) also go straight to the same session.",
     "lean": "Lean context",
-    "leanHelp": "Small and medium tasks load only the built-in Claude Code tools they can use. Your project rules, skills, connectors and permissions are kept."
+    "leanHelp": "Small and medium tasks load only the built-in Claude Code tools they can use. Your project rules, skills, connectors and permissions are kept.",
+    "unsaved": "Unsaved changes",
+    "capsSubscription": "With a subscription, caps are counted at API prices. Each quote also shows the cap as a share of your 5-hour window."
   },
   "errors": {
     "claude_not_found": "Claude Code was not found on this computer.",
@@ -362,7 +364,7 @@
     "pick": "Choose a skill folder",
     "scanning": "Analysing…",
     "score": "Trust score",
-    "files": "{{count}} files",
+    "files": "Files: {{count}}",
     "verdict": {
       "trusted": "Trusted",
       "caution": "Use with caution",

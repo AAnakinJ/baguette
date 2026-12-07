@@ -1,4 +1,4 @@
-import type { Settings } from "./types";
+import type { Settings, TaskRecord } from "./types";
 
 /** Money in the user's currency (quotes are computed in USD at list price). */
 export function money(usd: number, s: Pick<Settings, "currency" | "usd_to_eur">, lang: string): string {
@@ -23,6 +23,12 @@ export function minutes(total: number, lang: string): string {
   const h = Math.floor(total / 60);
   const m = Math.round(total % 60);
   return h > 0 ? `${fmt.format(h)} h ${String(m).padStart(2, "0")}` : `${fmt.format(m)} min`;
+}
+
+/** Share of the 5-hour window per dollar for a task run with a subscription, from its quote; null otherwise. */
+export function windowShare(task: Pick<TaskRecord, "mode" | "quote">): number | null {
+  const q = task.quote;
+  return task.mode === "subscription" && q?.quota && q.likely_usd > 0 ? q.quota.likely_pct / q.likely_usd : null;
 }
 
 /** Share of the subscription window, e.g. "11 %". */

@@ -50,6 +50,19 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
   };
   const setCap = (k: keyof Caps, v: number | null) => set("caps", { ...draft.caps, [k]: v });
   const setIrr = (k: keyof Settings["irreversible"], v: boolean) => set("irreversible", { ...draft.irreversible, [k]: v });
+  // The page is long: a change made far below the Save button must not be lost by leaving the page.
+  const dirty = JSON.stringify(draft) !== JSON.stringify(status.settings);
+  const sub = status.settings.connection_mode === "subscription";
+
+  async function saveDraft() {
+    try {
+      await save(draft);
+      applyLanguage(draft.language);
+      setSaved(true);
+    } catch (e) {
+      setError(e);
+    }
+  }
 
   return (
     <div className="stack narrow">
@@ -57,18 +70,7 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
       <Card
         title={t("settings.title")}
         actions={
-          <button
-            className="btn"
-            onClick={async () => {
-              try {
-                await save(draft);
-                applyLanguage(draft.language);
-                setSaved(true);
-              } catch (e) {
-                setError(e);
-              }
-            }}
-          >
+          <button className="btn" onClick={saveDraft}>
             {saved ? `✓ ${t("settings.saved")}` : t("settings.save")}
           </button>
         }
@@ -124,6 +126,7 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
 
       <Card title={t("settings.caps")}>
         <p className="muted small">{t("settings.capsHelp")}</p>
+        {sub && <p className="muted small">{t("settings.capsSubscription")}</p>}
         <div className="grid-3">
           <CapInput label={t("settings.perTask")} value={draft.caps.per_task_usd} onChange={(v) => setCap("per_task_usd", v)} locked={false} rate={draft.usd_to_eur} currency={draft.currency} />
           <CapInput label={t("settings.perDay")} value={draft.caps.per_day_usd} onChange={(v) => setCap("per_day_usd", v)} locked={community} rate={draft.usd_to_eur} currency={draft.currency} />
@@ -199,6 +202,15 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
           </button>
         )}
       </Card>
+
+      {dirty && (
+        <div className="save-bar" role="status">
+          <span>{t("settings.unsaved")}</span>
+          <button className="btn" onClick={saveDraft}>
+            {t("settings.save")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

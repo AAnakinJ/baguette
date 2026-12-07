@@ -74,7 +74,7 @@
     "claudeText": "Pastas em que você já trabalhou com o Claude Code. Abra uma para continuar aqui. O histórico do Claude Code não é alterado.",
     "claudeMeta": "Conversas: {{count}} · última: {{date}}",
     "showAll": "Mostrar tudo ({{count}})",
-    "showUnnamed": "Mostrar também {{count}} pastas sem título (muitas vezes execuções iniciadas por um programa)",
+    "showUnnamed": "Mostrar também as pastas sem título ({{count}}), muitas vezes execuções iniciadas por um programa",
     "hide": "Remover da lista",
     "hideHint": "Remover um projeto da lista não mexe em nenhum arquivo. Abra a pasta de novo para trazê-lo de volta.",
     "memory": "Respostas memorizadas",
@@ -267,7 +267,9 @@
     "express": "Caminho expresso para pedidos pequenos e precisos",
     "expressHelp": "Quando um pedido cita código (uma função, um arquivo, um comando) e o projeto tem testes, o Baguette pula a preparação e verifica o resultado só com os testes do projeto. As correções (“Continuar esta tarefa”) também vão direto para a mesma sessão.",
     "lean": "Contexto leve",
-    "leanHelp": "Tarefas pequenas e médias carregam só as ferramentas integradas do Claude Code que podem usar. As regras do projeto, suas skills, seus conectores e suas permissões são mantidos."
+    "leanHelp": "Tarefas pequenas e médias carregam só as ferramentas integradas do Claude Code que podem usar. As regras do projeto, suas skills, seus conectores e suas permissões são mantidos.",
+    "unsaved": "Alterações não salvas",
+    "capsSubscription": "Com uma assinatura, os limites são contados no preço da API. Cada orçamento também mostra o limite como parte da sua janela de 5 h."
   },
   "errors": {
     "claude_not_found": "O Claude Code não foi encontrado neste computador.",
@@ -362,7 +364,7 @@
     "pick": "Escolher uma pasta de skill",
     "scanning": "Analisando…",
     "score": "Nota de confiança",
-    "files": "{{count}} arquivos",
+    "files": "Arquivos: {{count}}",
     "verdict": {
       "trusted": "Confiável",
       "caution": "Use com cuidado",

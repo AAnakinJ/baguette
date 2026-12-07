@@ -95,7 +95,7 @@ function nightTask(id: string): TaskRecord {
     status: "planned",
     questions: [],
     spec: { title, role: "", context: "", objective: "", constraints: [], deliverables: [], success_criteria: [], output_format: "", size: "small", risks: [], direct: false },
-    quote: { low_usd: likely * 0.6, likely_usd: likely, high_usd: likely * 1.8, calibrated: true, samples: 4, quota: null, overhead_usd: 0.05 },
+    quote: { low_usd: likely * 0.6, likely_usd: likely, high_usd: likely * 1.8, calibrated: true, samples: 4, quota: { low_pct: likely * 6, likely_pct: likely * 10, high_pct: likely * 18, measured: false }, overhead_usd: 0.05 },
   } as unknown as TaskRecord;
 }
 const hour = 3600;
