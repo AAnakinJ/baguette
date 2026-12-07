@@ -30,7 +30,8 @@
     "signedOut": "로그인 안 됨",
     "noKey": "API 키 없음",
     "today": "오늘",
-    "month": "이번 달"
+    "month": "이번 달",
+    "apiValue": "API 가격 기준"
   },
   "onboarding": {
     "welcomeTitle": "환영합니다",
@@ -173,7 +174,9 @@
     "timings": "시간: 준비 {{prepare}} · 실행 {{run}} · 검증 {{verify}}",
     "autoRetried": "자동 재시도: {{count}}회",
     "stoppedRetryLimit": "자동 수정이 한도(첫 실행 비용)에서 멈췄습니다. 결과는 그래도 확인했습니다. 필요하면 수정을 다시 요청할 수 있습니다.",
-    "openPlaceholder": "답변을 입력하거나 비워 두세요"
+    "openPlaceholder": "답변을 입력하거나 비워 두세요",
+    "usedShare": "사용량: 5시간 한도의 {{pct}}",
+    "evidence": "세부 정보"
   },
   "verdict": {
     "success": "모두 작동합니다",

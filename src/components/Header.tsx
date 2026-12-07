@@ -32,13 +32,14 @@ export function Header({ status, save, onSettings }: { status: AppStatus; save: 
         onChange={(v) => save({ ...s, ui_mode: v })}
       />
       <div className="topbar-right">
-        <div className="spend" title={sub ? "API" : undefined}>
+        <div className="spend" title={sub ? t("freelance.subscriptionNote") : undefined}>
           <span>
             {t("status.today")} <b>{money(status.spent.today_usd, s, i18n.language)}</b>
           </span>
           <span>
             {t("status.month")} <b>{money(status.spent.month_usd, s, i18n.language)}</b>
           </span>
+          {sub && <span className="spend-note">{t("status.apiValue")}</span>}
         </div>
         <button className={`chip ${ready ? "chip-ok" : "chip-bad"}`} onClick={onSettings}>
           <span className="dot" aria-hidden="true" />

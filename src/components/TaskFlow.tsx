@@ -130,6 +130,10 @@ export function TaskFlow({
   }
 
   const stage = busy === "asking" ? "asking" : !task ? "compose" : task.kind === "question" ? "answer" : busy === "running" ? "running" : task.status === "draft" ? "grill" : task.status === "planned" || task.status === "blocked" ? "quote" : "report";
+  // Each new step (questions, quote, work, report) starts at its top, not where the last one was scrolled.
+  useEffect(() => {
+    document.querySelector(".main")?.scrollTo({ top: 0 });
+  }, [stage]);
   const question = mode === "question";
   const submit = () => (question ? ask() : prepare());
 

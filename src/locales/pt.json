@@ -30,7 +30,8 @@
     "signedOut": "Não conectado",
     "noKey": "Sem chave de API",
     "today": "Hoje",
-    "month": "Este mês"
+    "month": "Este mês",
+    "apiValue": "no preço da API"
   },
   "onboarding": {
     "welcomeTitle": "Boas-vindas",
@@ -173,7 +174,9 @@
     "timings": "Tempo: preparação {{prepare}} · execução {{run}} · verificação {{verify}}",
     "autoRetried": "novas tentativas automáticas: {{count}}",
     "stoppedRetryLimit": "A correção automática parou no limite (o custo da primeira tentativa). O resultado foi verificado mesmo assim; você pode pedir outra correção.",
-    "openPlaceholder": "Escreva sua resposta ou deixe vazio"
+    "openPlaceholder": "Escreva sua resposta ou deixe vazio",
+    "usedShare": "Usado: {{pct}} da sua janela de 5 h",
+    "evidence": "Detalhes"
   },
   "verdict": {
     "success": "Tudo funciona",

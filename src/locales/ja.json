@@ -30,7 +30,8 @@
     "signedOut": "未ログイン",
     "noKey": "API キーなし",
     "today": "今日",
-    "month": "今月"
+    "month": "今月",
+    "apiValue": "API 料金換算"
   },
   "onboarding": {
     "welcomeTitle": "ようこそ",
@@ -173,7 +174,9 @@
     "timings": "時間：準備 {{prepare}}・実行 {{run}}・確認 {{verify}}",
     "autoRetried": "自動再試行：{{count}} 回",
     "stoppedRetryLimit": "自動修正は上限（最初の実行のコスト）で停止しました。結果は確認済みです。必要なら再度修正を依頼できます。",
-    "openPlaceholder": "回答を入力（空欄でも可）"
+    "openPlaceholder": "回答を入力（空欄でも可）",
+    "usedShare": "使用量：5 時間枠の {{pct}}",
+    "evidence": "詳細"
   },
   "verdict": {
     "success": "すべて動作しています",
