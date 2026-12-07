@@ -1412,3 +1412,49 @@ code {
   border-radius: var(--radius);
   box-shadow: 0 -6px 20px rgb(0 0 0 / 0.25);
 }
+
+/* Waiting line and daily share of the weekly limit */
+.hold-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-block-end: 0.5rem;
+}
+.hold-bar .btn-small {
+  white-space: nowrap;
+}
+.usage-line {
+  margin: 0.6rem 0 0;
+}
+ul.waiting {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+ul.waiting li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.55rem 0;
+  border-block-end: 1px solid var(--border);
+}
+ul.waiting li:last-child {
+  border-block-end: 0;
+}
+ul.waiting li.sent .waiting-text {
+  color: var(--muted);
+}
+.waiting-text {
+  margin: 0 0 0.2rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+ul.waiting li > .row {
+  flex-shrink: 0;
+}
+.field.short {
+  max-width: 22rem;
+}

@@ -41,7 +41,52 @@ export interface Settings {
   express: boolean;
   /** Small and medium tasks load only the built-in tools they can use. */
   lean: boolean;
+  /** With a subscription: at most this share of the weekly limit per day (percent); null = off. */
+  daily_week_pct: number | null;
   onboarded: boolean;
+}
+
+// ---------- usage: daily share of the weekly limit, waiting line ----------
+
+export interface UsageWindow {
+  /** 0..100 */
+  pct: number;
+  resets_at: number | null;
+}
+
+export interface UsageView {
+  five_hour: UsageWindow | null;
+  seven_day: UsageWindow | null;
+  /** Points of the weekly limit used today; null = not known yet. */
+  used_today_pct: number | null;
+  daily_limit_pct: number | null;
+  /** Today's share is used up: new requests wait until then. */
+  blocked_until: number | null;
+  observed_at: number;
+}
+
+export type WaitWhen = "five_hour" | "next_day";
+
+export interface WaitingItem {
+  id: string;
+  project_id: string;
+  text: string;
+  question: boolean;
+  when: WaitWhen;
+  created_at: number;
+  next_day_start: number;
+  window_end: number | null;
+  sent_at: number | null;
+  task_id: string | null;
+  error: string | null;
+  /** When it goes out (unix seconds). */
+  due_at: number;
+}
+
+export interface WaitingView {
+  usage: UsageView;
+  items: WaitingItem[];
+  sending: boolean;
 }
 
 // ---------- Phase 4: night pilot ----------

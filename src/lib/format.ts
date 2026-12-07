@@ -75,6 +75,17 @@ export function nextAt(hhmm: string, nowMs: number = Date.now()): number | null 
   return Math.floor(d.getTime() / 1000);
 }
 
+/** A moment soon: "23:10" today, "tomorrow 00:29", "Wed 09:00" later. */
+export function moment(unix: number, lang: string, now: Date = new Date()): string {
+  const d = new Date(unix * 1000);
+  const time = d.toLocaleTimeString(locale(lang), { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return time;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (d.toDateString() === tomorrow.toDateString()) return `${new Intl.RelativeTimeFormat(locale(lang), { numeric: "auto" }).format(1, "day")} ${time}`;
+  return d.toLocaleString(locale(lang), { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 export function locale(lang: string): string {
   return lang === "pt" ? "pt-BR" : lang;
 }

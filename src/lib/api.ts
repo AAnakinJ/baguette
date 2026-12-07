@@ -23,6 +23,8 @@ import type {
   RouteOverrides,
   Settings,
   TaskRecord,
+  WaitWhen,
+  WaitingView,
 } from "./types";
 import { mock } from "./mock";
 
@@ -105,6 +107,11 @@ export const api = {
   taskApproveCommand: (taskId: string, command: string) => call<TaskRecord>("task_approve_command", { taskId, command }),
   taskSetManual: (taskId: string, criterionId: string, passed: boolean) =>
     call<TaskRecord>("task_set_manual", { taskId, criterionId, passed }),
+  // Daily share of the weekly limit and waiting line
+  waitingGet: () => call<WaitingView>("waiting_get"),
+  waitingAdd: (projectId: string, text: string, question: boolean, when: WaitWhen) => call<WaitingView>("waiting_add", { projectId, text, question, when }),
+  waitingRemove: (id: string) => call<WaitingView>("waiting_remove", { id }),
+  waitingSendNow: (id: string) => call<WaitingView>("waiting_send_now", { id }),
   // Phase 3
   doctor: () => call<DoctorItem[]>("doctor_run"),
   setupRun: (tool: "claude_code" | "git", update: boolean) => call<boolean>("setup_run", { tool, update }),

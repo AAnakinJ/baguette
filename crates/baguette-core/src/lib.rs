@@ -23,5 +23,6 @@ pub mod setup;
 pub mod skillscan;
 pub mod store;
 pub mod timeline;
+pub mod usage;
 
 pub use error::{Error, Result};

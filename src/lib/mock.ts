@@ -1,6 +1,6 @@
 // In-browser stand-in for the Rust backend: lets the whole interface run in a normal browser
 // (design work, screenshots, UI tests). It never talks to Claude.
-import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView } from "./types";
+import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView } from "./types";
 
 type Handler = (payload: unknown) => void;
 const listeners = new Map<string, Set<Handler>>();
@@ -21,8 +21,49 @@ const settings: Settings = {
   auto_retry: true,
   express: true,
   lean: true,
+  daily_week_pct: null,
   onboarded: false,
 };
+
+// Usage figures as Claude Code 2.1.335 reports them: 52 % of the week (43 % this morning),
+// 90 % of the 5-hour window, which ends in 40 minutes.
+const usageNow = () => Date.now() / 1000;
+const mockUsage = { week: 52, dayStart: 43, five: 90, fiveEnds: usageNow() + 40 * 60, weekEnds: usageNow() + 4 * 86400 };
+function nextMidnight(): number {
+  const d = new Date();
+  d.setHours(24, 0, 0, 0);
+  return d.getTime() / 1000;
+}
+function usageView(): UsageView {
+  const used = mockUsage.week - mockUsage.dayStart;
+  const limit = settings.daily_week_pct && settings.daily_week_pct > 0 ? settings.daily_week_pct : null;
+  const five = mockUsage.fiveEnds > usageNow() ? { pct: mockUsage.five, resets_at: mockUsage.fiveEnds } : null;
+  const afterWindow = (t: number) => (five?.resets_at && five.resets_at + 90 > t ? five.resets_at + 90 : t);
+  return {
+    five_hour: five,
+    seven_day: { pct: mockUsage.week, resets_at: mockUsage.weekEnds },
+    used_today_pct: used,
+    daily_limit_pct: limit,
+    blocked_until: limit !== null && used >= limit ? afterWindow(nextMidnight()) : null,
+    observed_at: usageNow() - 120,
+  };
+}
+let waitingItems: Omit<WaitingItem, "due_at">[] = [];
+function waitingView(): WaitingView {
+  const v = usageView();
+  const afterWindow = (t: number, end: number | null) => {
+    const r = v.five_hour?.resets_at ?? end;
+    return r && r + 90 > t ? r + 90 : t;
+  };
+  const items = waitingItems.map((i) => {
+    const base = i.when === "five_hour" ? afterWindow(i.created_at, i.window_end) : afterWindow(i.next_day_start, i.window_end);
+    return { ...i, due_at: Math.max(base, v.blocked_until ?? 0) };
+  });
+  return { usage: v, items, sending: false };
+}
+function checkDailyShare() {
+  if (usageView().blocked_until) throw { code: "daily_limit", message: "" };
+}
 
 /** A drawn stand-in for a screenshot of the demo bakery site. */
 function mockShot(device: "desktop" | "mobile"): string {
@@ -250,7 +291,39 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       return r([]);
     case "forget_memory":
       return r([]);
+    case "waiting_get":
+      return r(waitingView());
+    case "waiting_add": {
+      const now = usageNow();
+      waitingItems.push({
+        id: `w${now}`,
+        project_id: String(args.projectId),
+        text: String(args.text).trim(),
+        question: !!args.question,
+        when: args.when as WaitWhen,
+        created_at: now,
+        next_day_start: nextMidnight(),
+        window_end: usageView().five_hour?.resets_at ?? null,
+        sent_at: null,
+        task_id: null,
+        error: null,
+      });
+      return r(waitingView());
+    }
+    case "waiting_remove":
+      waitingItems = waitingItems.filter((i) => i.id !== args.id);
+      return r(waitingView());
+    case "waiting_send_now": {
+      checkDailyShare();
+      const item = waitingItems.find((i) => i.id === args.id)!;
+      const t = baseTask(item.text);
+      tasks.set(t.id, t);
+      Object.assign(item, { sent_at: usageNow(), task_id: t.id, error: null });
+      emit("waiting-changed", null);
+      return r(waitingView());
+    }
     case "task_start": {
+      checkDailyShare();
       const request = String(args.request ?? "");
       const t = baseTask(request);
       // Same idea as the engine: a request that names code goes the express way.
@@ -266,6 +339,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       return r({ ...t });
     }
     case "task_follow_up": {
+      checkDailyShare();
       const parent = tasks.get(String(args.taskId))!;
       const t: TaskRecord = { ...baseTask(String(args.request ?? "")), questions: [], parent_id: parent.id };
       if (settings.express) {
@@ -276,6 +350,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       return r(t);
     }
     case "task_ask": {
+      checkDailyShare();
       const question = String(args.question ?? "");
       const steps: LiveEvent["event"][] = [
         { kind: "tool_use", id: "1", name: "Glob", summary: "**/*.html" },

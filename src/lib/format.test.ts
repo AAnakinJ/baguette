@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { direction, duration, minutes, money, nextAt, percent, windowShare } from "./format";
+import { direction, duration, minutes, moment, money, nextAt, percent, windowShare } from "./format";
 import type { Quote } from "./types";
 
 const eur = { currency: "eur" as const, usd_to_eur: 0.5 };
@@ -64,5 +64,18 @@ describe("duration and minutes", () => {
     expect(sp(minutes(20, "fr"))).toBe("20 min");
     expect(sp(minutes(65, "fr"))).toBe("1 h 5 min");
     expect(sp(minutes(60, "fr"))).toBe("1 h");
+  });
+});
+
+describe("moment", () => {
+  it("shows the time today and the day too another day", () => {
+    const now = new Date(2026, 11, 7, 18, 0);
+    const today = new Date(2026, 11, 7, 23, 10).getTime() / 1000;
+    const tomorrow = new Date(2026, 11, 8, 0, 0).getTime() / 1000;
+    expect(moment(today, "en", now)).toMatch(/11:10|23:10/);
+    expect(moment(today, "en", now)).not.toMatch(/Mon|Tue/);
+    expect(moment(tomorrow, "en", now)).toMatch(/^tomorrow /);
+    expect(moment(tomorrow, "fr", now)).toMatch(/^demain /);
+    expect(moment(new Date(2026, 11, 9, 9, 0).getTime() / 1000, "en", now)).toMatch(/Wed/);
   });
 });

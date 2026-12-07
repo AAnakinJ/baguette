@@ -2,7 +2,7 @@
 //! Errors cross the boundary as `{ code, message }` (message redacted, code translated by the UI).
 
 use baguette_core::budget::Spent;
-use baguette_core::claude::{auth, history, locate, AuthEnv, ConnectionMode, Event, Runner};
+use baguette_core::claude::{auth, history, locate, AuthEnv, ConnectionMode, Event, RateLimitHook, Runner};
 mod awake;
 
 use baguette_core::engine::grill::Answer;
@@ -16,7 +16,7 @@ use baguette_core::error::ErrorPayload;
 use baguette_core::secrets::{self, KeyringStore, Secret, SecretStore};
 use baguette_core::settings::{Settings, SubscriptionPlan};
 use baguette_core::store::{MemoryItem, Project, Store};
-use baguette_core::{product, Error};
+use baguette_core::{product, usage, Error};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -222,7 +222,7 @@ fn forget_memory(state: State<'_, AppState>, project_id: String, key: String) ->
 
 fn make_runner(state: &AppState, settings: &Settings) -> Result<Runner, Error> {
     let bin = locate::find_claude().ok_or(Error::ClaudeNotFound)?;
-    match settings.connection_mode {
+    let mut runner = match settings.connection_mode {
         ConnectionMode::ApiKey => {
             let key = state.secrets.get(secrets::ANTHROPIC_API_KEY)?.ok_or(Error::NoApiKey)?;
             Runner::new(bin, ConnectionMode::ApiKey, Some(key))
@@ -233,7 +233,18 @@ fn make_runner(state: &AppState, settings: &Settings) -> Result<Runner, Error> {
             }
             Runner::new(bin, ConnectionMode::Subscription, None)
         }
-    }
+    }?;
+    // Every run tells how much of the 5-hour window and of the week is used: keep the latest.
+    let store = state.store.clone();
+    runner.on_rate_limit = Some(RateLimitHook(Arc::new(move |info| {
+        let _ = usage::record(&store, info, baguette_core::store::now_ts());
+    })));
+    Ok(runner)
+}
+
+/// New requests only: refused while today's share of the weekly limit is used up.
+fn check_daily_share(state: &AppState, settings: &Settings) -> Result<(), ErrorPayload> {
+    usage::check_new_request(&state.store, settings.daily_week_pct, now_secs()).map_err(fail)
 }
 
 fn register_cancel(state: &AppState, key: &str) -> watch::Receiver<bool> {
@@ -254,6 +265,7 @@ fn task_cancel(state: State<'_, AppState>, key: String) -> CmdResult<bool> {
 #[tauri::command]
 async fn task_start(state: State<'_, AppState>, project_id: String, request: String) -> CmdResult<TaskRecord> {
     let settings = state.store.load_settings().map_err(fail)?;
+    check_daily_share(&state, &settings)?;
     let runner = make_runner(&state, &settings).map_err(fail)?;
     let project = state.store.get_project(&project_id).map_err(fail)?;
     let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
@@ -355,6 +367,7 @@ async fn task_ask(app: AppHandle, state: State<'_, AppState>, project_id: String
     }
     let project = state.store.get_project(&project_id).map_err(fail)?;
     let settings = state.store.load_settings().map_err(fail)?;
+    check_daily_share(&state, &settings)?;
     let runner = make_runner(&state, &settings).map_err(fail)?;
     let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
     let key = format!("ask:{project_id}");
@@ -373,6 +386,7 @@ async fn task_follow_up(state: State<'_, AppState>, task_id: String, request: St
     }
     state.store.task_json(&task_id).map_err(fail)?;
     let settings = state.store.load_settings().map_err(fail)?;
+    check_daily_share(&state, &settings)?;
     let runner = make_runner(&state, &settings).map_err(fail)?;
     let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
     let key = format!("draft:{task_id}");
@@ -404,6 +418,126 @@ async fn task_verify(state: State<'_, AppState>, task_id: String) -> CmdResult<T
     let r = p.verify(&task_id, rx).await;
     unregister_cancel(&state, &task_id);
     r.map_err(fail)
+}
+
+// ---------- usage: daily share of the weekly limit, waiting line ----------
+
+const WAITING_KEY: &str = "waiting";
+
+#[derive(Serialize)]
+struct WaitingRow {
+    #[serde(flatten)]
+    item: usage::Waiting,
+    /// When it goes out (unix seconds), with the latest usage figures.
+    due_at: i64,
+}
+
+#[derive(Serialize)]
+struct WaitingView {
+    usage: usage::UsageView,
+    items: Vec<WaitingRow>,
+    /// A waiting request is being sent right now.
+    sending: bool,
+}
+
+fn waiting_view(state: &AppState) -> CmdResult<WaitingView> {
+    let settings = state.store.load_settings().map_err(fail)?;
+    let v = usage::current_view(&state.store, settings.daily_week_pct, now_secs()).map_err(fail)?;
+    let items = usage::waiting(&state.store).map_err(fail)?.into_iter().map(|item| WaitingRow { due_at: usage::due_at(&item, &v), item }).collect();
+    Ok(WaitingView { usage: v, items, sending: state.running.lock().expect("lock").contains_key(WAITING_KEY) })
+}
+
+#[tauri::command]
+fn waiting_get(state: State<'_, AppState>) -> CmdResult<WaitingView> {
+    waiting_view(&state)
+}
+
+#[tauri::command]
+fn waiting_add(state: State<'_, AppState>, project_id: String, text: String, question: bool, when: usage::When) -> CmdResult<WaitingView> {
+    state.store.get_project(&project_id).map_err(fail)?;
+    usage::add_waiting(&state.store, &project_id, &text, question, when, now_secs()).map_err(fail)?;
+    waiting_view(&state)
+}
+
+#[tauri::command]
+fn waiting_remove(state: State<'_, AppState>, id: String) -> CmdResult<WaitingView> {
+    usage::remove_waiting(&state.store, &id).map_err(fail)?;
+    waiting_view(&state)
+}
+
+/// Sends a waiting request the way the user would have: a task is prepared (questions or quote,
+/// then it waits for the user's approval as usual); a question is answered.
+async fn send_waiting(app: &AppHandle, state: &AppState, item: &usage::Waiting) -> Result<TaskRecord, Error> {
+    let project = state.store.get_project(&item.project_id)?;
+    let settings = state.store.load_settings()?;
+    let runner = make_runner(state, &settings)?;
+    let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
+    let key = format!("waiting:{}", item.id);
+    let rx = register_cancel(state, &key);
+    let r = if item.question {
+        let mut on_event = emitter(app.clone());
+        p.ask(&project, &item.text, rx, &mut on_event).await
+    } else {
+        match p.start(&project, &item.text, rx.clone()).await {
+            // A clear request is planned at once, as when the user presses Prepare.
+            Ok(t) if t.questions.is_empty() && t.status == baguette_core::engine::task::TaskStatus::Draft => p.plan(&t.id, Vec::new(), rx).await,
+            other => other,
+        }
+    };
+    unregister_cancel(state, &key);
+    r
+}
+
+fn mark_sent(state: &AppState, id: &str, r: &Result<TaskRecord, Error>) {
+    let result = r.as_ref().map(|t| t.id.clone()).map_err(|e| e.code().to_string());
+    let _ = usage::mark_sent(&state.store, id, now_secs(), result);
+}
+
+/// "Send now": the daily share still applies.
+#[tauri::command]
+async fn waiting_send_now(app: AppHandle, state: State<'_, AppState>, id: String) -> CmdResult<WaitingView> {
+    let settings = state.store.load_settings().map_err(fail)?;
+    check_daily_share(&state, &settings)?;
+    let item = usage::waiting(&state.store).map_err(fail)?.into_iter().find(|i| i.id == id).ok_or_else(|| fail(Error::NotFound(id.clone())))?;
+    let r = send_waiting(&app, &state, &item).await;
+    mark_sent(&state, &id, &r);
+    let _ = app.emit("waiting-changed", ());
+    r.map_err(fail)?;
+    waiting_view(&state)
+}
+
+/// Sends the requests whose time has come, one after another (checked every 30 seconds while the
+/// app is open; a request whose time passed while it was closed goes out when it opens).
+async fn waiting_tick(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    {
+        let mut running = state.running.lock().expect("lock");
+        if running.contains_key(WAITING_KEY) {
+            return;
+        }
+        let Ok(settings) = state.store.load_settings() else { return };
+        let now = now_secs();
+        let Ok(v) = usage::current_view(&state.store, settings.daily_week_pct, now) else { return };
+        let Ok(items) = usage::waiting(&state.store) else { return };
+        if usage::due(&items, &v, now).is_empty() {
+            return;
+        }
+        running.insert(WAITING_KEY.into(), watch::channel(false).0);
+    }
+    let _ = app.emit("waiting-changed", ());
+    loop {
+        let Ok(settings) = state.store.load_settings() else { break };
+        let now = now_secs();
+        let Ok(v) = usage::current_view(&state.store, settings.daily_week_pct, now) else { break };
+        let Ok(items) = usage::waiting(&state.store) else { break };
+        // Recomputed after each one: the one before may have used up today's share.
+        let Some(item) = usage::due(&items, &v, now).into_iter().next() else { break };
+        let r = send_waiting(app, &state, &item).await;
+        mark_sent(&state, &item.id, &r);
+        let _ = app.emit("waiting-changed", ());
+    }
+    unregister_cancel(&state, WAITING_KEY);
+    let _ = app.emit("waiting-changed", ());
 }
 
 // ---------- Phase 3: health, setup, timeline, skills ----------
@@ -747,6 +881,13 @@ pub fn run() {
                 running: Mutex::new(HashMap::new()),
                 entitlements: Mutex::new(Entitlements::new(plan)),
             });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    waiting_tick(&handle).await;
+                    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -799,7 +940,11 @@ pub fn run() {
             licence_refresh_request,
             licence_trial_refused,
             licence_forget,
-            flags_apply
+            flags_apply,
+            waiting_get,
+            waiting_add,
+            waiting_remove,
+            waiting_send_now
         ])
         .run(tauri::generate_context!())
         .expect("error while running the application");

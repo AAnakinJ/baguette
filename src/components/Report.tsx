@@ -5,6 +5,7 @@ import type { AppStatus, ReportItem, Shot, TaskRecord } from "../lib/types";
 import { duration, money, percent, windowShare } from "../lib/format";
 import { Card, Spinner } from "../lib/ui";
 import { ShareDemo } from "./ShareDemo";
+import { DailyLimitNotice, useDraft, useWaiting } from "./Waiting";
 
 const ICON: Record<string, string> = { passed: "✓", failed: "✗", needs_approval: "?", manual: "•", error: "!" };
 
@@ -26,7 +27,7 @@ export function Report({
   onRetry: () => void;
   onVerify: () => void;
   onNew: () => void;
-  onFollowUp: (request: string) => void;
+  onFollowUp: (request: string) => Promise<boolean>;
   setError: (e: unknown) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -193,7 +194,7 @@ export function Report({
 
       {report && <ShareDemo task={task} status={status} />}
 
-      {attempt?.session_id && <FollowUp busy={busy} onFollowUp={onFollowUp} />}
+      {attempt?.session_id && <FollowUp key={task.id} taskId={task.id} busy={busy} onFollowUp={onFollowUp} />}
 
       <div className="row end">
         <button className="btn-ghost" onClick={onNew}>
@@ -206,11 +207,14 @@ export function Report({
 
 /** "Continue this task": the next request reuses the same Claude Code session,
  *  so Claude already knows what it just did and the brief stays short. */
-function FollowUp({ busy, onFollowUp }: { busy: string | null; onFollowUp: (request: string) => void }) {
+function FollowUp({ taskId, busy, onFollowUp }: { taskId: string; busy: string | null; onFollowUp: (request: string) => Promise<boolean> }) {
   const { t } = useTranslation();
-  const [text, setText] = useState("");
-  const send = () => {
-    if (text.trim() && !busy) onFollowUp(text.trim());
+  // Kept if the app is closed before it is sent.
+  const [text, setText] = useDraft(`followup.${taskId}`);
+  const [waiting] = useWaiting();
+  const blocked = !!waiting?.usage.blocked_until;
+  const send = async () => {
+    if (text.trim() && !busy && !blocked && (await onFollowUp(text.trim()))) setText("");
   };
   return (
     <Card title={t("followUp.title")}>
@@ -222,14 +226,15 @@ function FollowUp({ busy, onFollowUp }: { busy: string | null; onFollowUp: (requ
         placeholder={t("followUp.placeholder")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void send();
         }}
       />
+      {waiting && <DailyLimitNotice usage={waiting.usage} />}
       <div className="row end">
         {busy === "preparing" || busy === "planning" ? (
           <Spinner label={t("task.preparing")} />
         ) : (
-          <button className="btn" disabled={!text.trim() || !!busy} onClick={send}>
+          <button className="btn" disabled={!text.trim() || !!busy || blocked} onClick={() => void send()}>
             {t("followUp.submit")}
           </button>
         )}

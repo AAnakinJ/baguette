@@ -269,7 +269,11 @@
     "lean": "Schlanker Kontext",
     "leanHelp": "Kleine und mittlere Aufgaben laden nur die eingebauten Claude-Code-Werkzeuge, die sie brauchen können. Projektregeln, Skills, Konnektoren und Berechtigungen bleiben erhalten.",
     "unsaved": "Nicht gespeicherte Änderungen",
-    "capsSubscription": "Mit einem Abo werden Limits zu API-Preisen gerechnet. Jeder Kostenvoranschlag zeigt das Limit auch als Anteil deines 5-Stunden-Fensters."
+    "capsSubscription": "Mit einem Abo werden Limits zu API-Preisen gerechnet. Jeder Kostenvoranschlag zeigt das Limit auch als Anteil deines 5-Stunden-Fensters.",
+    "dailyShare": "Wochenlimit",
+    "dailyShareOn": "Wochenlimit auf die Tage verteilen",
+    "dailyShareHelp": "Ist dieser Anteil des Wochenlimits heute verbraucht, warten neue Anfragen bis zum nächsten Tag. Was läuft, geht weiter, und Kostenvoranschläge können noch freigegeben werden.",
+    "dailyShareLabel": "Höchstens pro Tag (Anteil des Wochenlimits)"
   },
   "errors": {
     "claude_not_found": "Claude Code wurde auf diesem Computer nicht gefunden.",
@@ -286,7 +290,8 @@
     "io": "Fehler beim Dateizugriff.",
     "json": "Datenfehler.",
     "database": "Fehler der lokalen Datenbank.",
-    "unknown": "Etwas ist schiefgelaufen."
+    "unknown": "Etwas ist schiefgelaufen.",
+    "daily_limit": "Der heutige Anteil des Wochenlimits ist verbraucht. Stell die Anfrage zurück oder ändere die Grenze in den Einstellungen."
   },
   "health": {
     "title": "Zustand",
@@ -588,5 +593,32 @@
     "hint": "präzise Anfrage: keine Fragen, kein Briefing vorzubereiten. Claude Code erhält deine Worte unverändert, und {{command}} muss bestehen.",
     "full": "Vollständige Vorbereitung",
     "correction": "diese Korrektur geht direkt in dieselbe Sitzung, nur mit deinen Worten: keine Fragen, kein Briefing, kein KI-Prüfer. Über das Ergebnis entscheidest du."
+  },
+  "waiting": {
+    "hold": "Zurückstellen:",
+    "fiveHour": "Ende des 5-Stunden-Fensters",
+    "fiveHourAt": "Ende des 5-Stunden-Fensters ({{time}})",
+    "fiveHourHint": "Wird gesendet, wenn das aktuelle 5-Stunden-Fenster vorbei ist.",
+    "noWindow": "Kein 5-Stunden-Fenster läuft: Du kannst sie jetzt senden.",
+    "nextDay": "Morgen",
+    "nextDayHint": "Wird morgen gesendet, sobald das um Mitternacht laufende 5-Stunden-Fenster vorbei ist.",
+    "title": "Wartend",
+    "intro": "Diese Anfragen gehen von selbst raus, solange Baguette geöffnet ist. Eine Aufgabe hält dann bei ihren Fragen oder ihrem Kostenvoranschlag an, den du wie gewohnt freigibst.",
+    "dueWindow": "Versand: {{time}}, Ende des 5-Stunden-Fensters",
+    "dueNextDay": "Versand: {{time}}",
+    "sent": "Gesendet um {{time}}",
+    "failed": "Nicht gesendet: {{reason}}",
+    "open": "Öffnen",
+    "edit": "Bearbeiten",
+    "sendNow": "Jetzt senden",
+    "sending": "Wird gesendet…",
+    "remove": "Entfernen",
+    "today": "Heute: {{used}} der Woche",
+    "todayLimit": "Heute: {{used}} der Woche (Grenze {{limit}})",
+    "week": "Woche: {{pct}}",
+    "window": "5-Stunden-Fenster: {{pct}} bis {{time}}",
+    "windowNoTime": "5-Stunden-Fenster: {{pct}}",
+    "blocked": "Der Anteil für heute ist verbraucht ({{used}} der Woche, Grenze {{limit}}). Was läuft, geht weiter, und Kostenvoranschläge können noch freigegeben werden. Neue Anfragen: zurückstellen oder bis {{time}} warten.",
+    "blockedShort": "Der heutige Anteil des Wochenlimits ist verbraucht."
   }
 }
