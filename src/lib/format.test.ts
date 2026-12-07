@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { direction, money, nextAt, percent, windowShare } from "./format";
+import { direction, duration, minutes, money, nextAt, percent, windowShare } from "./format";
 import type { Quote } from "./types";
 
 const eur = { currency: "eur" as const, usd_to_eur: 0.5 };
@@ -51,5 +51,18 @@ describe("windowShare", () => {
     expect(windowShare({ mode: "api_key", quote })).toBeNull();
     expect(windowShare({ mode: "subscription", quote: { ...quote, quota: null } })).toBeNull();
     expect(windowShare({ mode: "subscription", quote: null })).toBeNull();
+  });
+});
+
+describe("duration and minutes", () => {
+  const sp = (x: string) => x.replace(/[\u00a0\u202f]/g, " ");
+  it("write time units in the user's language", () => {
+    expect(sp(duration(7000, "fr"))).toBe("7 s");
+    expect(sp(duration(95000, "fr"))).toBe("1 min 35 s");
+    expect(sp(duration(7000, "ja"))).toBe("7 秒");
+    expect(sp(duration(95000, "ko"))).toBe("1분 35초");
+    expect(sp(minutes(20, "fr"))).toBe("20 min");
+    expect(sp(minutes(65, "fr"))).toBe("1 h 5 min");
+    expect(sp(minutes(60, "fr"))).toBe("1 h");
   });
 });

@@ -8,6 +8,15 @@ import { ConnectionChooser } from "./Onboarding";
 import { LicenceCard } from "./LicenceCard";
 import { UpdateCard } from "./Updates";
 
+/** The draft with what was saved elsewhere since `before` (only the fields that changed). */
+export function mergeSaved(draft: Settings, before: Settings, now: Settings): Settings {
+  const next = { ...draft };
+  for (const k of Object.keys(now) as (keyof Settings)[]) {
+    if (JSON.stringify(now[k]) !== JSON.stringify(before[k])) (next as Record<string, unknown>)[k] = now[k];
+  }
+  return next;
+}
+
 function CapInput({ label, value, onChange, locked, rate, currency }: { label: string; value: number | null; onChange: (v: number | null) => void; locked: boolean; rate: number; currency: Currency }) {
   const { t } = useTranslation();
   // Caps are stored in USD; shown in the user's currency.
@@ -41,7 +50,13 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
   const [draft, setDraft] = useState<Settings>(status.settings);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  useEffect(() => setDraft(status.settings), [status.settings]);
+  // Other controls save at once (connection, Beginner/Expert in the header): take only what they
+  // changed, so edits not saved yet on this page are kept.
+  const [base, setBase] = useState<Settings>(status.settings);
+  useEffect(() => {
+    setDraft((d) => mergeSaved(d, base, status.settings));
+    setBase(status.settings);
+  }, [status.settings]);
   const community = status.plan === "community";
 
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => {

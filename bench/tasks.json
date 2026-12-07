@@ -157,6 +157,20 @@
         { "id": "city", "kind": "html_contains", "pattern": "(?i)Saint-Malo|St-Malo" },
         { "id": "email", "kind": "html_contains", "pattern": "(?i)mailto:games@example\\.org" }
       ]
+    },
+    {
+      "id": "t13-music-school",
+      "persona": "beginner",
+      "fixture": null,
+      "request": "Build a website for my small music school in Lyon, \"Do Ré Mi\": a home page, one page for each of our four teachers (piano, guitar, violin, singing), a courses page with prices (individual lesson 35 € for 30 minutes, group lesson 15 €), a weekly timetable, a registration form and a contact page. The site must be in French and in English.",
+      "checks": [
+        { "id": "home", "kind": "html_exists" },
+        { "id": "mobile", "kind": "html_contains", "pattern": "(?i)name=[\"']viewport[\"']" },
+        { "id": "links", "kind": "local_links_ok" },
+        { "id": "city", "kind": "html_contains", "pattern": "(?i)Lyon" },
+        { "id": "price", "kind": "html_contains", "pattern": "35" },
+        { "id": "violin", "kind": "html_contains", "pattern": "(?i)violin|violon" }
+      ]
     }
   ]
 }
