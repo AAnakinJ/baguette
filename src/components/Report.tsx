@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import type { AppStatus, ReportItem, Shot, TaskRecord } from "../lib/types";
-import { duration, money, percent } from "../lib/format";
+import { duration, money, percent, windowShare } from "../lib/format";
 import { Card, Spinner } from "../lib/ui";
 import { ShareDemo } from "./ShareDemo";
 
@@ -38,7 +38,7 @@ export function Report({
   const verdict = report?.verdict;
   // With a subscription the quote is a share of the 5-hour window: the cost is shown the same way.
   const q = task.quote;
-  const pctPerUsd = task.mode === "subscription" && q?.quota && q.likely_usd > 0 ? q.quota.likely_pct / q.likely_usd : null;
+  const pctPerUsd = windowShare(task);
   const tone = verdict === "success" ? "ok" : verdict === "pending" ? "warn" : verdict ? "bad" : task.status === "stopped" ? "warn" : "bad";
 
   async function act(f: () => Promise<TaskRecord>) {

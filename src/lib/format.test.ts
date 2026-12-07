@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { direction, money, nextAt, percent } from "./format";
+import { direction, money, nextAt, percent, windowShare } from "./format";
+import type { Quote } from "./types";
 
 const eur = { currency: "eur" as const, usd_to_eur: 0.5 };
 const usd = { currency: "usd" as const, usd_to_eur: 0.5 };
@@ -38,5 +39,17 @@ describe("direction", () => {
   it("is right-to-left for Arabic only", () => {
     expect(direction("ar")).toBe("rtl");
     expect(direction("fr")).toBe("ltr");
+  });
+});
+
+describe("windowShare", () => {
+  const quote = { likely_usd: 2, quota: { low_pct: 10, likely_pct: 20, high_pct: 40, measured: false } } as Quote;
+  it("turns dollars into a share of the window for a subscription task", () => {
+    expect(windowShare({ mode: "subscription", quote })).toBe(10);
+  });
+  it("keeps money for an API key, or when the quote has no window", () => {
+    expect(windowShare({ mode: "api_key", quote })).toBeNull();
+    expect(windowShare({ mode: "subscription", quote: { ...quote, quota: null } })).toBeNull();
+    expect(windowShare({ mode: "subscription", quote: null })).toBeNull();
   });
 });

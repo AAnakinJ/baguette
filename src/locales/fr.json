@@ -74,7 +74,7 @@
     "claudeText": "Les dossiers où tu as déjà travaillé avec Claude Code. Ouvres-en un pour le continuer ici. L'historique de Claude Code n'est pas modifié.",
     "claudeMeta": "Conversations : {{count}} · dernière : {{date}}",
     "showAll": "Tout afficher ({{count}})",
-    "showUnnamed": "Afficher aussi {{count}} dossiers sans titre (souvent des essais lancés par un programme)",
+    "showUnnamed": "Afficher aussi les dossiers sans titre ({{count}}), souvent des essais lancés par un programme",
     "hide": "Retirer de la liste",
     "hideHint": "Retirer un projet de la liste ne touche à aucun fichier. Rouvre son dossier pour le retrouver.",
     "memory": "Réponses mémorisées",
@@ -267,7 +267,9 @@
     "express": "Chemin express pour les petites demandes précises",
     "expressHelp": "Quand une demande nomme du code (une fonction, un fichier, une commande) et que le projet a des tests, Baguette saute la préparation et vérifie le résultat avec les tests du projet seulement. Les rectifications (« Continuer cette tâche ») partent aussi directement dans la même session.",
     "lean": "Contexte léger",
-    "leanHelp": "Les petites et moyennes tâches ne chargent que les outils intégrés de Claude Code qui peuvent leur servir. Les règles du projet, tes compétences, tes connecteurs et tes autorisations sont conservés."
+    "leanHelp": "Les petites et moyennes tâches ne chargent que les outils intégrés de Claude Code qui peuvent leur servir. Les règles du projet, tes compétences, tes connecteurs et tes autorisations sont conservés.",
+    "unsaved": "Modifications non enregistrées",
+    "capsSubscription": "Avec un abonnement, les plafonds sont comptés au tarif API. Chaque devis montre aussi le plafond en part de ta fenêtre de 5 h."
   },
   "errors": {
     "claude_not_found": "Claude Code est introuvable sur cet ordinateur.",
@@ -362,7 +364,7 @@
     "pick": "Choisir un dossier de skill",
     "scanning": "Analyse…",
     "score": "Note de confiance",
-    "files": "{{count}} fichiers",
+    "files": "Fichiers : {{count}}",
     "verdict": {
       "trusted": "Fiable",
       "caution": "À utiliser avec prudence",

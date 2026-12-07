@@ -74,7 +74,7 @@
     "claudeText": "Folder yang pernah kamu kerjakan dengan Claude Code. Buka salah satunya untuk melanjutkannya di sini. Riwayat Claude Code tidak diubah.",
     "claudeMeta": "Percakapan: {{count}} · terakhir: {{date}}",
     "showAll": "Tampilkan semua ({{count}})",
-    "showUnnamed": "Tampilkan juga {{count}} folder tanpa judul (sering kali dijalankan oleh program)",
+    "showUnnamed": "Tampilkan juga folder tanpa judul ({{count}}), sering kali dijalankan oleh program",
     "hide": "Hapus dari daftar",
     "hideHint": "Menghapus proyek dari daftar tidak mengubah file apa pun. Buka lagi foldernya untuk mengembalikannya.",
     "memory": "Jawaban yang diingat",
@@ -267,7 +267,9 @@
     "express": "Jalur ekspres untuk permintaan kecil yang jelas",
     "expressHelp": "Jika permintaan menyebut kode (fungsi, file, atau perintah) dan proyek punya tes, Baguette melewati persiapan dan memeriksa hasil hanya dengan tes proyek. Koreksi (“Lanjutkan tugas ini”) juga langsung masuk ke sesi yang sama.",
     "lean": "Konteks ringan",
-    "leanHelp": "Tugas kecil dan sedang hanya memuat alat bawaan Claude Code yang mungkin dipakai. Aturan proyek, skill, konektor, dan izinmu tetap ada."
+    "leanHelp": "Tugas kecil dan sedang hanya memuat alat bawaan Claude Code yang mungkin dipakai. Aturan proyek, skill, konektor, dan izinmu tetap ada.",
+    "unsaved": "Perubahan belum disimpan",
+    "capsSubscription": "Dengan langganan, batas dihitung dengan harga API. Setiap penawaran juga menunjukkan batas sebagai bagian dari jendela 5 jam Anda."
   },
   "errors": {
     "claude_not_found": "Claude Code tidak ditemukan di komputer ini.",
@@ -362,7 +364,7 @@
     "pick": "Pilih folder skill",
     "scanning": "Menganalisis…",
     "score": "Skor kepercayaan",
-    "files": "{{count}} file",
+    "files": "File: {{count}}",
     "verdict": {
       "trusted": "Tepercaya",
       "caution": "Gunakan dengan hati-hati",

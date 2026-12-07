@@ -74,7 +74,7 @@
     "claudeText": "Carpetas en las que ya trabajaste con Claude Code. Abre una para seguir con ella aquí. El historial de Claude Code no se modifica.",
     "claudeMeta": "Conversaciones: {{count}} · última: {{date}}",
     "showAll": "Mostrar todo ({{count}})",
-    "showUnnamed": "Mostrar también {{count}} carpetas sin título (a menudo ejecuciones lanzadas por un programa)",
+    "showUnnamed": "Mostrar también las carpetas sin título ({{count}}), a menudo ejecuciones lanzadas por un programa",
     "hide": "Quitar de la lista",
     "hideHint": "Quitar un proyecto de la lista no toca ningún archivo. Vuelve a abrir su carpeta para recuperarlo.",
     "memory": "Respuestas recordadas",
@@ -267,7 +267,9 @@
     "express": "Vía exprés para peticiones pequeñas y precisas",
     "expressHelp": "Cuando una petición nombra código (una función, un archivo, un comando) y el proyecto tiene tests, Baguette se salta la preparación y verifica el resultado solo con los tests del proyecto. Las correcciones («Continuar esta tarea») también van directamente a la misma sesión.",
     "lean": "Contexto ligero",
-    "leanHelp": "Las tareas pequeñas y medianas cargan solo las herramientas integradas de Claude Code que pueden usar. Se conservan las reglas del proyecto, tus skills, tus conectores y tus permisos."
+    "leanHelp": "Las tareas pequeñas y medianas cargan solo las herramientas integradas de Claude Code que pueden usar. Se conservan las reglas del proyecto, tus skills, tus conectores y tus permisos.",
+    "unsaved": "Cambios sin guardar",
+    "capsSubscription": "Con una suscripción, los límites se cuentan a precio de API. Cada presupuesto muestra también el límite como parte de tu ventana de 5 h."
   },
   "errors": {
     "claude_not_found": "No se encontró Claude Code en este ordenador.",
@@ -362,7 +364,7 @@
     "pick": "Elegir una carpeta de skill",
     "scanning": "Analizando…",
     "score": "Puntuación de confianza",
-    "files": "{{count}} archivos",
+    "files": "Archivos: {{count}}",
     "verdict": {
       "trusted": "Fiable",
       "caution": "Usar con precaución",

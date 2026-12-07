@@ -74,7 +74,7 @@
     "claudeText": "Ordner, in denen du schon mit Claude Code gearbeitet hast. Öffne einen, um hier weiterzumachen. Der Verlauf von Claude Code bleibt unverändert.",
     "claudeMeta": "Unterhaltungen: {{count}} · zuletzt: {{date}}",
     "showAll": "Alle anzeigen ({{count}})",
-    "showUnnamed": "Auch {{count}} Ordner ohne Titel anzeigen (oft von einem Programm gestartete Läufe)",
+    "showUnnamed": "Auch die Ordner ohne Titel anzeigen ({{count}}), oft von einem Programm gestartete Läufe",
     "hide": "Aus der Liste entfernen",
     "hideHint": "Ein Projekt aus der Liste zu entfernen ändert keine Datei. Öffne seinen Ordner erneut, um es zurückzuholen.",
     "memory": "Gemerkte Antworten",
@@ -267,7 +267,9 @@
     "express": "Express-Weg für kleine, präzise Anfragen",
     "expressHelp": "Wenn eine Anfrage Code nennt (eine Funktion, eine Datei, einen Befehl) und das Projekt Tests hat, überspringt Baguette die Vorbereitung und prüft das Ergebnis nur mit den Tests des Projekts. Korrekturen („Diese Aufgabe fortsetzen“) gehen ebenfalls direkt in dieselbe Sitzung.",
     "lean": "Schlanker Kontext",
-    "leanHelp": "Kleine und mittlere Aufgaben laden nur die eingebauten Claude-Code-Werkzeuge, die sie brauchen können. Projektregeln, Skills, Konnektoren und Berechtigungen bleiben erhalten."
+    "leanHelp": "Kleine und mittlere Aufgaben laden nur die eingebauten Claude-Code-Werkzeuge, die sie brauchen können. Projektregeln, Skills, Konnektoren und Berechtigungen bleiben erhalten.",
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "capsSubscription": "Mit einem Abo werden Limits zu API-Preisen gerechnet. Jeder Kostenvoranschlag zeigt das Limit auch als Anteil deines 5-Stunden-Fensters."
   },
   "errors": {
     "claude_not_found": "Claude Code wurde auf diesem Computer nicht gefunden.",
@@ -362,7 +364,7 @@
     "pick": "Skill-Ordner wählen",
     "scanning": "Wird analysiert…",
     "score": "Vertrauensnote",
-    "files": "{{count}} Dateien",
+    "files": "Dateien: {{count}}",
     "verdict": {
       "trusted": "Vertrauenswürdig",
       "caution": "Mit Vorsicht verwenden",
