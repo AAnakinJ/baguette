@@ -2,7 +2,7 @@
 
 Please **do not open a public issue** for a security problem. Use GitHub's private reporting instead: **Security → Report a vulnerability** on this repository.
 
-You will get an answer within 7 days. Once fixed, the issue is described in the release notes, with credit if you wish.
+You will get an answer within 7 days. Once fixed, the issue is described in the release notes.
 
 ## What matters most here
 
