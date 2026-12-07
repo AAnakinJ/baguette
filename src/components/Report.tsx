@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import type { AppStatus, ReportItem, Shot, TaskRecord } from "../lib/types";
-import { duration, money } from "../lib/format";
+import { duration, money, percent } from "../lib/format";
 import { Card, Spinner } from "../lib/ui";
 import { ShareDemo } from "./ShareDemo";
 
@@ -36,6 +36,9 @@ export function Report({
   const report = task.report;
   const isPro = status.plan !== "community";
   const verdict = report?.verdict;
+  // With a subscription the quote is a share of the 5-hour window: the cost is shown the same way.
+  const q = task.quote;
+  const pctPerUsd = task.mode === "subscription" && q?.quota && q.likely_usd > 0 ? q.quota.likely_pct / q.likely_usd : null;
   const tone = verdict === "success" ? "ok" : verdict === "pending" ? "warn" : verdict ? "bad" : task.status === "stopped" ? "warn" : "bad";
 
   async function act(f: () => Promise<TaskRecord>) {
@@ -63,10 +66,18 @@ export function Report({
         {attempt?.stopped === "retry_limit" && <p className="warn-text">{t("task.stoppedRetryLimit")}</p>}
         {!report && !attempt?.stopped && <p className="bad-text">{t("task.failedRun")}</p>}
         <div className="row wrap small muted">
-          <span>
-            {t("task.actualCost", { amount: money(task.total_cost_usd, s, lang) })}
-            {task.quote && ` (${t("task.quoted", { amount: money(task.quote.likely_usd, s, lang) })})`}
-          </span>
+          {pctPerUsd && q?.quota ? (
+            <span>
+              {t("task.usedShare", { pct: percent(task.total_cost_usd * pctPerUsd, lang) })}
+              {` (${t("task.quoted", { amount: percent(q.quota.likely_pct, lang) })})`}
+              {` · ${t("task.quotaApi", { amount: money(task.total_cost_usd, s, lang) })}`}
+            </span>
+          ) : (
+            <span>
+              {t("task.actualCost", { amount: money(task.total_cost_usd, s, lang) })}
+              {task.quote && ` (${t("task.quoted", { amount: money(task.quote.likely_usd, s, lang) })})`}
+            </span>
+          )}
           {attempt && attempt.duration_ms > 0 && <span>{t("task.duration", { value: duration(attempt.duration_ms, lang) })}</span>}
         </div>
         {s.ui_mode === "expert" && task.timings && task.timings.run_ms > 0 && (
@@ -320,7 +331,7 @@ function ReportRow({ it, onApprove, onManual }: { it: ReportItem; onApprove: () 
         {it.detail && <code className="small">{it.detail}</code>}
         {it.evidence && (
           <details>
-            <summary className="small muted">…</summary>
+            <summary className="small muted">{t("task.evidence")}</summary>
             <pre className="evidence">{it.evidence}</pre>
           </details>
         )}

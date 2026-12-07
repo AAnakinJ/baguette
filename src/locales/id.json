@@ -30,7 +30,8 @@
     "signedOut": "Belum masuk",
     "noKey": "Tidak ada kunci API",
     "today": "Hari ini",
-    "month": "Bulan ini"
+    "month": "Bulan ini",
+    "apiValue": "dengan harga API"
   },
   "onboarding": {
     "welcomeTitle": "Selamat datang",
@@ -173,7 +174,9 @@
     "timings": "Waktu: persiapan {{prepare}} · eksekusi {{run}} · pemeriksaan {{verify}}",
     "autoRetried": "percobaan ulang otomatis: {{count}}",
     "stoppedRetryLimit": "Perbaikan otomatis berhenti di batasnya (biaya percobaan pertama). Hasilnya tetap diperiksa; kamu bisa meminta perbaikan lagi.",
-    "openPlaceholder": "Tulis jawabanmu, atau biarkan kosong"
+    "openPlaceholder": "Tulis jawabanmu, atau biarkan kosong",
+    "usedShare": "Terpakai: {{pct}} dari jendela 5 jam Anda",
+    "evidence": "Detail"
   },
   "verdict": {
     "success": "Semua berfungsi",

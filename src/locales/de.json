@@ -30,7 +30,8 @@
     "signedOut": "Nicht angemeldet",
     "noKey": "Kein API-Schlüssel",
     "today": "Heute",
-    "month": "Diesen Monat"
+    "month": "Diesen Monat",
+    "apiValue": "zu API-Preisen"
   },
   "onboarding": {
     "welcomeTitle": "Willkommen",
@@ -173,7 +174,9 @@
     "timings": "Zeit: Vorbereitung {{prepare}} · Ausführung {{run}} · Prüfung {{verify}}",
     "autoRetried": "automatische Wiederholungen: {{count}}",
     "stoppedRetryLimit": "Die automatische Korrektur hat an ihrer Grenze angehalten (die Kosten des ersten Durchgangs). Das Ergebnis wurde trotzdem geprüft; du kannst eine weitere Korrektur anfordern.",
-    "openPlaceholder": "Antwort eingeben oder leer lassen"
+    "openPlaceholder": "Antwort eingeben oder leer lassen",
+    "usedShare": "Verbraucht: {{pct}} deines 5-Stunden-Fensters",
+    "evidence": "Details"
   },
   "verdict": {
     "success": "Alles funktioniert",

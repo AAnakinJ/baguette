@@ -30,7 +30,8 @@
     "signedOut": "Not signed in",
     "noKey": "No API key",
     "today": "Today",
-    "month": "This month"
+    "month": "This month",
+    "apiValue": "at API prices"
   },
   "onboarding": {
     "welcomeTitle": "Welcome",
@@ -173,7 +174,9 @@
     "timings": "Time: preparation {{prepare}} · run {{run}} · checks {{verify}}",
     "autoRetried": "automatic retries: {{count}}",
     "stoppedRetryLimit": "The automatic correction stopped at its limit (the cost of the first attempt). The result was still checked; you can ask for another correction.",
-    "openPlaceholder": "Type your answer, or leave empty"
+    "openPlaceholder": "Type your answer, or leave empty",
+    "usedShare": "Used: {{pct}} of your 5-hour window",
+    "evidence": "Details"
   },
   "verdict": {
     "success": "Everything works",

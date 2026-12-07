@@ -22,6 +22,7 @@ export function History({ project, status, onOpen }: { project: ProjectView; sta
     <Card title={`${t("history.title")} · ${project.project.name}`} actions={tasks && tasks.length > 0 ? <span className="muted small">{money(total, status.settings, i18n.language)}</span> : null}>
       <ErrorBanner error={error} t={t} />
       {tasks && tasks.length === 0 && <p className="muted">{t("history.empty")}</p>}
+      {tasks && tasks.length > 0 && status.settings.connection_mode === "subscription" && <p className="small muted">{t("freelance.subscriptionNote")}</p>}
       <ul className="history">
         {(tasks ?? []).map((tk) => (
           <li key={tk.id}>
