@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
+import { HEAVY_CONTEXT } from "../lib/types";
 import type { Conversation, ConversationSummary, ConversationsView, ConvEntry, ConvMeta, ConvStep, ProjectView, SearchHit, TaskRecord } from "../lib/types";
 import { compact, date, dollars } from "../lib/format";
 import { Markdown } from "../lib/markdown";
@@ -266,27 +267,37 @@ function Highlight({ text, query }: { text: string; query: string }) {
   return <>{parts}</>;
 }
 
-/** "Continue here": a new request in this conversation, prepared like any other (quote, proof). */
-function ContinueHere({ projectId, id, onPrepared }: { projectId: string; id: string; onPrepared: (task: TaskRecord) => void }) {
-  const { t } = useTranslation();
+/** "Continue here": a new request in this conversation, prepared like any other (quote, proof).
+ * When the conversation is heavy, starting fresh with a summary is offered first. */
+function ContinueHere({ projectId, id, contextTokens, onPrepared }: { projectId: string; id: string; contextTokens: number; onPrepared: (task: TaskRecord) => void }) {
+  const { t, i18n } = useTranslation();
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"continue" | "restart" | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const send = async () => {
-    setBusy(true);
+  const heavy = contextTokens >= HEAVY_CONTEXT;
+  const send = async (how: "continue" | "restart") => {
+    setBusy(how);
     setError(null);
     try {
-      onPrepared(await api.conversationContinue(projectId, id, text.trim()));
+      const request = text.trim();
+      onPrepared(await (how === "restart" ? api.conversationRestart(projectId, id, request) : api.conversationContinue(projectId, id, request)));
     } catch (e) {
       setError(e);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+  const ready = text.trim().length > 0 && busy === null;
   return (
     <div className="conv-continue">
       <h4>{t("conversations.continueTitle")}</h4>
-      <p className="muted small">{t("conversations.continueHelp")}</p>
+      {heavy ? (
+        <p className="conv-heavy small" role="status">
+          {t("conversations.heavy", { tokens: compact(contextTokens, i18n.language) })}
+        </p>
+      ) : (
+        <p className="muted small">{t("conversations.continueHelp")}</p>
+      )}
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
       <textarea
         rows={3}
@@ -295,15 +306,162 @@ function ContinueHere({ projectId, id, onPrepared }: { projectId: string; id: st
         aria-label={t("conversations.continueTitle")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && text.trim() && !busy) void send();
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && ready) void send(heavy ? "restart" : "continue");
         }}
       />
       <div className="row">
-        <button disabled={!text.trim() || busy} onClick={() => void send()}>
-          {busy ? t("conversations.continuePreparing") : t("conversations.continueButton")}
-        </button>
+        {heavy ? (
+          <>
+            <button disabled={!ready} onClick={() => void send("restart")} title={t("conversations.restartHelp")}>
+              {busy === "restart" ? t("conversations.continuePreparing") : t("conversations.restartButton")}
+            </button>
+            <button className="btn-ghost" disabled={!ready} onClick={() => void send("continue")}>
+              {busy === "continue" ? t("conversations.continuePreparing") : t("conversations.continueAnyway")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button disabled={!ready} onClick={() => void send("continue")}>
+              {busy === "continue" ? t("conversations.continuePreparing") : t("conversations.continueButton")}
+            </button>
+            <button className="btn-ghost btn-small" disabled={!ready} onClick={() => void send("restart")} title={t("conversations.restartHelp")}>
+              {busy === "restart" ? t("conversations.continuePreparing") : t("conversations.restartButton")}
+            </button>
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+/** Items of the project's single thread: a line where each session starts, then its messages. */
+type ThreadItem = { kind: "session"; conv: Conversation; summary: ConversationSummary } | { kind: "shown"; shown: Shown; key: string };
+
+/** Every conversation of the project, oldest first, read as one long conversation that goes on:
+ * a thin line marks where each session started. The latest sessions load first, older ones on
+ * demand. */
+export function ProjectThread({ project, reload, onOpenTask, onOpenConversation, onNewTask }: { project: ProjectView; reload: number; onOpenTask: (taskId: string) => void; onOpenConversation: (c: ConversationSummary) => void; onNewTask: () => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const projectId = project.project.id;
+  const [sessions, setSessions] = useState<ConversationSummary[] | null>(null);
+  const [loaded, setLoaded] = useState<Conversation[]>([]);
+  const [count, setCount] = useState(PAGE);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const scrolled = useRef(false);
+
+  useEffect(() => {
+    let stale = false;
+    setError(null);
+    api
+      .conversationsList(projectId)
+      .then(async (v) => {
+        const list = v.items.filter((c) => !c.hidden).sort((a, b) => a.started_at - b.started_at || a.updated_at - b.updated_at);
+        if (stale) return;
+        setSessions(list);
+        setCount(PAGE);
+        scrolled.current = false;
+        const last = list[list.length - 1];
+        setLoaded(last ? [await api.conversationGet(projectId, last.id)] : []);
+      })
+      .catch((e) => !stale && setError(e));
+    return () => {
+      stale = true;
+    };
+  }, [projectId, reload]);
+
+  const items = useMemo<ThreadItem[]>(() => {
+    if (!sessions) return [];
+    const out: ThreadItem[] = [];
+    for (const conv of loaded) {
+      const summary = sessions.find((s) => s.id === conv.id);
+      if (!summary) continue;
+      out.push({ kind: "session", conv, summary });
+      group(conv.entries).forEach((shown, i) => out.push({ kind: "shown", shown, key: `${conv.id}-${i}` }));
+    }
+    return out;
+  }, [loaded, sessions]);
+
+  const notLoaded = sessions ? sessions.length - loaded.length : 0;
+  const hiddenItems = Math.max(0, items.length - count);
+
+  useEffect(() => {
+    if (!scrolled.current && loaded.length > 0) {
+      scrolled.current = true;
+      end.current?.scrollIntoView({ block: "end" });
+    }
+  }, [loaded]);
+
+  const older = async () => {
+    if (hiddenItems > 0) {
+      setCount((c) => c + PAGE);
+      return;
+    }
+    if (!sessions || notLoaded <= 0) return;
+    setLoading(true);
+    try {
+      const previous = sessions[notLoaded - 1];
+      const conv = await api.conversationGet(projectId, previous.id);
+      setLoaded((l) => [conv, ...l]);
+      setCount((c) => c + PAGE);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const latest = loaded[loaded.length - 1];
+  const totalTokens = (sessions ?? []).reduce((n, c) => n + c.tokens, 0);
+  return (
+    <Card title={`${t("thread.title")} · ${project.project.name}`}>
+      <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      {!sessions && !error && <Spinner label={t("app.loading")} />}
+      {sessions && sessions.length === 0 && (
+        <div className="stack">
+          <p className="muted">{t("thread.empty")}</p>
+          <div className="row">
+            <button onClick={onNewTask}>{t("nav.newTask")}</button>
+          </div>
+        </div>
+      )}
+      {sessions && sessions.length > 0 && (
+        <>
+          <p className="muted small">
+            {t("thread.intro", { count: sessions.length })}
+            {totalTokens > 0 && ` · ${t("conversations.tokens", { tokens: compact(totalTokens, lang) })}`}
+          </p>
+          <div className="conv">
+            {(hiddenItems > 0 || notLoaded > 0) && (
+              <button className="btn-ghost conv-older" disabled={loading} onClick={() => void older()}>
+                ↑ {hiddenItems > 0 ? t("conversations.older", { count: hiddenItems }) : t("thread.olderSessions", { count: notLoaded })}
+              </button>
+            )}
+            {items.slice(hiddenItems).map((it) =>
+              it.kind === "session" ? (
+                <div key={`s-${it.conv.id}`} className="thread-session">
+                  <span className="thread-line" aria-hidden />
+                  <button className="thread-label" onClick={() => onOpenConversation(it.summary)} title={t("thread.openAlone")}>
+                    {it.summary.pinned && "📌 "}
+                    {it.summary.title} · {date(it.conv.started_at, lang)}
+                    {it.summary.task_id ? " · Baguette" : ""}
+                  </button>
+                  <span className="thread-line" aria-hidden />
+                </div>
+              ) : it.shown.kind === "actions" ? (
+                <Actions key={it.key} actions={it.shown.actions} />
+              ) : (
+                <EntryView key={it.key} entry={it.shown.entry} />
+              ),
+            )}
+          </div>
+          {latest && <ContinueHere projectId={projectId} id={latest.id} contextTokens={latest.context_tokens} onPrepared={(task) => onOpenTask(task.id)} />}
+        </>
+      )}
+      <div ref={end} />
+    </Card>
   );
 }
 
@@ -471,7 +629,7 @@ export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }
             )}
           </>
         )}
-        {conv && tab === "chat" && <ContinueHere projectId={projectId} id={id} onPrepared={(task) => onOpenTask(task.id)} />}
+        {conv && tab === "chat" && <ContinueHere projectId={projectId} id={id} contextTokens={conv.context_tokens} onPrepared={(task) => onOpenTask(task.id)} />}
         <div ref={end} />
       </Card>
     </div>

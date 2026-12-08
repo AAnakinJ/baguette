@@ -337,6 +337,28 @@ async fn conversations_search(state: State<'_, AppState>, query: String) -> CmdR
         .collect())
 }
 
+/// "Start fresh with a summary": a new session that gets a summary of the conversation instead
+/// of reading all of it again at every answer.
+#[tauri::command]
+async fn conversation_restart(state: State<'_, AppState>, project_id: String, id: String, request: String) -> CmdResult<TaskRecord> {
+    if request.trim().is_empty() {
+        return Err(fail(Error::Invalid("empty request".into())));
+    }
+    let project = state.store.get_project(&project_id).map_err(fail)?;
+    let c = read_conversation(&state, &project_id, id.clone()).await?;
+    let title = conv_meta(&state)?.remove(&id).and_then(|m| m.title).unwrap_or_else(|| c.title.clone());
+    let handover = conversations::handover(&c);
+    let settings = state.store.load_settings().map_err(fail)?;
+    check_daily_share(&state, &settings)?;
+    let runner = make_runner(&state, &settings).map_err(fail)?;
+    let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
+    let key = format!("draft:conv:{id}");
+    let rx = register_cancel(&state, &key);
+    let r = p.restart_with_summary(&project, &handover, &title, &request, rx).await;
+    unregister_cancel(&state, &key);
+    r.map_err(fail)
+}
+
 /// "Continue here": prepares a new request in a conversation had with Claude Code alone.
 #[tauri::command]
 async fn conversation_continue(state: State<'_, AppState>, project_id: String, id: String, request: String) -> CmdResult<TaskRecord> {
@@ -1140,6 +1162,7 @@ pub fn run() {
             conversations_search,
             conversation_meta_set,
             conversation_continue,
+            conversation_restart,
             conversation_get,
             conversation_file,
             claude_keep_days_set,

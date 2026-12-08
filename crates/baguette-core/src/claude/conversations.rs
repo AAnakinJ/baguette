@@ -57,10 +57,14 @@ pub struct Indexed {
     /// The same tokens at the API list price, in dollars.
     #[serde(default)]
     pub cost_usd: f64,
+    /// What its last answer read (the whole conversation so far): what each new answer would
+    /// read again if it went on.
+    #[serde(default)]
+    pub context_tokens: u64,
 }
 
 /// Bumped when `Indexed` gains something read from the files: every file is read again.
-pub const INDEX_VERSION: u32 = 2;
+pub const INDEX_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Index {
@@ -121,7 +125,7 @@ fn object_after_last<'a>(line: &'a str, key: &str) -> Option<&'a str> {
 }
 
 /// Counts the tokens of one answer line (a line per part, the same answer id on each).
-fn count_tokens(line: &str, tracker: &mut UsageTracker) {
+fn count_tokens(line: &str, tracker: &mut UsageTracker, last_context: &mut u64) {
     if !line.contains("\"type\":\"assistant\"") {
         return;
     }
@@ -129,7 +133,12 @@ fn count_tokens(line: &str, tracker: &mut UsageTracker) {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(obj) else { return };
     let id = string_after(line, "\"id\":\"msg_").unwrap_or_default();
     let model = string_after(line, "\"model\":\"");
-    tracker.record(&id, model.as_deref(), &TokenUsage::from_value(&v));
+    let u = TokenUsage::from_value(&v);
+    let read = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
+    if read > 0 {
+        *last_context = read;
+    }
+    tracker.record(&id, model.as_deref(), &u);
 }
 
 /// The tokens of a conversation's helper agents (`<id>/subagents/*.jsonl` next to it).
@@ -140,7 +149,7 @@ fn helper_tokens(file: &Path, tracker: &mut UsageTracker) {
         let Ok(f) = std::fs::File::open(&p) else { continue };
         for line in BufReader::with_capacity(1 << 20, f).split(b'\n').map_while(Result::ok) {
             if let Ok(line) = std::str::from_utf8(&line) {
-                count_tokens(line, tracker);
+                count_tokens(line, tracker, &mut 0);
             }
         }
     }
@@ -258,6 +267,7 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
         start: None,
         tokens: TokenUsage::default(),
         cost_usd: 0.0,
+        context_tokens: 0,
     };
     let mut tracker = UsageTracker::default();
     let Ok(f) = std::fs::File::open(file) else { return out };
@@ -271,7 +281,12 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
             }
             *cwds.entry(cwd).or_default() += 1;
         }
-        count_tokens(line, &mut tracker);
+        // Helper agents (side chains) have their own, smaller context.
+        if !line.contains("\"isSidechain\":true") {
+            count_tokens(line, &mut tracker, &mut out.context_tokens);
+        } else {
+            count_tokens(line, &mut tracker, &mut 0);
+        }
         let writes = ["\"name\":\"Write\"", "\"name\":\"Edit\"", "\"name\":\"MultiEdit\"", "\"name\":\"NotebookEdit\""];
         if line.contains("\"type\":\"tool_use\"") && line.contains("\"type\":\"assistant\"") && writes.iter().any(|w| line.contains(w)) {
             if let Some(path) = string_after(line, "\"file_path\":\"").or_else(|| string_after(line, "\"notebook_path\":\"")) {
@@ -381,6 +396,8 @@ pub struct ConversationSummary {
     /// Every token of its answers (cache included), and their list price in dollars.
     pub tokens: u64,
     pub cost_usd: f64,
+    /// What each new answer would read again if it went on (see `HEAVY_CONTEXT`).
+    pub context_tokens: u64,
     /// Kept on top of the list, or out of it (the person's choice, kept by Baguette).
     pub pinned: bool,
     pub hidden: bool,
@@ -432,6 +449,7 @@ pub fn list(index: &Index, project: &str, projects: &[String], tasks: &HashMap<S
             Some(ConversationSummary {
                 tokens: all_tokens(&f.tokens),
                 cost_usd: f.cost_usd,
+                context_tokens: f.context_tokens,
                 pinned: m.pinned,
                 hidden: m.hidden,
                 id: f.id.clone(),
@@ -681,6 +699,126 @@ pub struct Conversation {
     /// Every token of its answers (cache included), and their list price in dollars.
     pub tokens: TokenUsage,
     pub cost_usd: f64,
+    pub context_tokens: u64,
+}
+
+/// From this many tokens read by each answer, a conversation is heavy: going on in it costs
+/// that much again at every answer, where a fresh one with a summary reads a few thousand.
+pub const HEAVY_CONTEXT: u64 = 100_000;
+const HANDOVER_SUMMARY_CHARS: usize = 14_000;
+const HANDOVER_RECENT_CHARS: usize = 12_000;
+const HANDOVER_MESSAGE_CHARS: usize = 1_500;
+const HANDOVER_FILES: usize = 40;
+
+fn cut(text: &str, max: usize) -> String {
+    let t = text.trim();
+    if t.chars().count() <= max {
+        t.to_string()
+    } else {
+        format!("{}…", t.chars().take(max).collect::<String>())
+    }
+}
+
+/// What the person asked. A run of Baguette sends its whole brief as the message (Role,
+/// Context, Objective, Constraints...): its objective is enough here.
+fn asked(text: &str) -> &str {
+    let t = text.trim_start();
+    if !t.starts_with("# Role") {
+        return text;
+    }
+    const MARK: &str = "\n# Objective\n";
+    let Some(start) = t.find(MARK) else { return text };
+    let body = &t[start + MARK.len()..];
+    body.find("\n# ").map_or(body, |end| &body[..end]).trim()
+}
+
+/// What a fresh session needs to carry on a conversation without reading it all again: Claude
+/// Code's own latest summary of it (when it made one), the latest exchanges after it, and the
+/// files it wrote. Made from the conversation alone, without any model call.
+pub fn handover(c: &Conversation) -> String {
+    let last_summary = c.entries.iter().rposition(|e| matches!(e, Entry::Compacted { .. }));
+    let mut out = format!("Summary of the previous conversation in this project (\"{}\"), so the work can go on without it.\n", c.title);
+    if let Some(Entry::Compacted { text, .. }) = last_summary.map(|i| &c.entries[i]) {
+        out.push_str("\n## Claude Code's own summary of the conversation\n");
+        out.push_str(&cut(text, HANDOVER_SUMMARY_CHARS));
+        out.push('\n');
+    }
+    // The latest exchanges, newest kept first, shown in order.
+    let after = last_summary.map_or(0, |i| i + 1);
+    let mut recent: Vec<String> = Vec::new();
+    let mut used = 0;
+    for e in c.entries[after..].iter().rev() {
+        let line = match e {
+            Entry::You { text, .. } => format!("Person: {}", cut(asked(text), HANDOVER_MESSAGE_CHARS)),
+            Entry::Claude { text, .. } => format!("Claude: {}", cut(text, HANDOVER_MESSAGE_CHARS)),
+            Entry::Plan { text, .. } => format!("Plan approved: {}", cut(text, HANDOVER_MESSAGE_CHARS)),
+            _ => continue,
+        };
+        used += line.len();
+        if used > HANDOVER_RECENT_CHARS && !recent.is_empty() {
+            break;
+        }
+        recent.push(line);
+    }
+    if !recent.is_empty() {
+        out.push_str("\n## Latest exchanges\n");
+        for line in recent.iter().rev() {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    let files: Vec<&str> = c.files.iter().filter(|f| f.exists).map(|f| f.path.as_str()).take(HANDOVER_FILES).collect();
+    if !files.is_empty() {
+        out.push_str("\n## Files it wrote or edited\n");
+        for f in files {
+            out.push_str("- ");
+            out.push_str(f);
+            out.push('\n');
+        }
+    }
+    out.push_str("\nRead the files themselves before changing them: they are the truth, this summary may be out of date.");
+    crate::redact::redact(&out).into_owned()
+}
+
+/// Where a conversation stands for going on in it: the model of its latest answer (Claude Code
+/// keeps it when the conversation is resumed) and the tokens that answer read, which every
+/// answer of the next run reads again.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ResumePoint {
+    pub model: Option<String>,
+    pub context_tokens: u64,
+}
+
+const RESUME_TAIL_BYTES: u64 = 4 << 20;
+
+fn last_answer(text: &str) -> Option<ResumePoint> {
+    text.lines().rev().find_map(|line| {
+        if !line.contains("\"type\":\"assistant\"") || line.contains("\"isSidechain\":true") {
+            return None;
+        }
+        let model = string_after(line, "\"model\":\"").filter(|m| m.starts_with("claude-"))?;
+        let mut context = 0;
+        count_tokens(line, &mut UsageTracker::default(), &mut context);
+        (context > 0).then_some(ResumePoint { model: Some(model), context_tokens: context })
+    })
+}
+
+/// Reads the end of the file first: conversations can weigh tens of megabytes.
+pub fn resume_point(file: &Path) -> ResumePoint {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(file) else { return ResumePoint::default() };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut buf = Vec::new();
+    if len > RESUME_TAIL_BYTES && f.seek(SeekFrom::Start(len - RESUME_TAIL_BYTES)).is_ok() && f.read_to_end(&mut buf).is_ok() {
+        if let Some(p) = last_answer(&String::from_utf8_lossy(&buf)) {
+            return p;
+        }
+        buf.clear();
+    }
+    if f.seek(SeekFrom::Start(0)).is_err() || f.read_to_end(&mut buf).is_err() {
+        return ResumePoint::default();
+    }
+    last_answer(&String::from_utf8_lossy(&buf)).unwrap_or_default()
 }
 
 /// Claude Code's own folder (`$CLAUDE_CONFIG_DIR`, else `~/.claude`).
@@ -877,6 +1015,7 @@ pub fn read(info: &Indexed, title: Option<String>) -> Option<Conversation> {
         files,
         tokens: info.tokens,
         cost_usd: info.cost_usd,
+        context_tokens: info.context_tokens,
     })
 }
 
@@ -1206,6 +1345,46 @@ mod tests {
         assert_eq!(s1.project, projects[0]);
         assert!(search(&index, " o ", &projects, &HashMap::new()).is_empty(), "too short");
         assert!(search(&index, "paladins", &projects, &HashMap::new()).iter().all(|h| h.id == "g1"));
+    }
+
+    #[test]
+    fn a_heavy_conversation_is_handed_over_in_a_few_thousand_characters() {
+        let tmp = tempfile::tempdir().unwrap();
+        let history = tmp.path().join("history");
+        let p = tmp.path().join("site");
+        std::fs::create_dir_all(&p).unwrap();
+        std::fs::write(p.join("index.html"), "<html>").unwrap();
+        let mut lines = sample(&p);
+        // The last answer read 180,000 tokens: going on means reading them again each time.
+        lines.push(answer(&p, "msg_a", "First answer", 1_000, 10, 2_000));
+        lines.push(answer(&p, "msg_b", "Latest answer", 5_000, 10, 175_000));
+        let f = write(&history, &p, "h", &lines);
+        let index = refresh(&history, &Index::default(), &no_hide());
+        assert_eq!(index.files[0].context_tokens, 180_000);
+        assert!(index.files[0].context_tokens >= HEAVY_CONTEXT);
+        let info = Indexed { file: f.to_string_lossy().into_owned(), ..index.files[0].clone() };
+        let c = read(&info, None).unwrap();
+        let h = handover(&c);
+        assert!(h.contains("Claude Code's own summary") && h.contains("the home page is written"), "{h}");
+        assert!(h.contains("Claude: Done") && h.contains("Open index.html.") && h.contains("Latest answer"), "{h}");
+        assert!(!h.contains("Make a site for my bakery"), "what came before the summary is in the summary");
+        assert!(h.contains("index.html") && !h.contains("sk-ant-api03"), "{h}");
+        assert!(h.len() < 30_000);
+
+        // Claude Code keeps the model of the conversation when it goes on: the quote needs it.
+        let mut more = lines.clone();
+        more.push(json!({ "type": "assistant", "isSidechain": true, "message": { "model": "claude-haiku-5-5", "id": "msg_s", "role": "assistant", "content": [], "usage": { "input_tokens": 9, "output_tokens": 1 } } }));
+        let g = write(&history, &p, "g", &more);
+        assert_eq!(resume_point(&g), ResumePoint { model: Some("claude-sonnet-5-5".into()), context_tokens: 180_000 });
+        assert_eq!(resume_point(&tmp.path().join("missing.jsonl")), ResumePoint::default());
+    }
+
+    #[test]
+    fn a_brief_sent_by_baguette_is_handed_over_as_its_objective() {
+        let brief = "# Role\nA careful developer.\n\n# Context\nA bakery site.\n\n# Objective\nAdd a footer with the opening hours.\n\n# Constraints\n- Keep the colours.";
+        assert_eq!(asked(brief), "Add a footer with the opening hours.");
+        assert_eq!(asked("Fix the map"), "Fix the map");
+        assert_eq!(asked("# Role\nno objective here"), "# Role\nno objective here");
     }
 
     #[test]

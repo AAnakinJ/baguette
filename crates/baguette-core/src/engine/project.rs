@@ -83,12 +83,51 @@ fn detect_stack(root: &Path, stack: &mut Vec<String>) {
         ("composer.json", "php"),
         ("Gemfile", "ruby"),
         ("pubspec.yaml", "flutter"),
+        ("setup.py", "python"),
+        ("Pipfile", "python"),
+        ("CMakeLists.txt", "c/c++ (cmake)"),
+        ("meson.build", "c/c++ (meson)"),
+        ("Package.swift", "swift"),
+        ("project.godot", "godot"),
+        ("platformio.ini", "embedded (platformio)"),
+        ("Makefile", "make"),
         ("index.html", "static-web"),
     ] {
         if has(file) && !stack.iter().any(|s| s == name) {
             stack.push(name.into());
         }
     }
+    fn push(stack: &mut Vec<String>, name: &str) {
+        if !stack.iter().any(|s| s == name) {
+            stack.push(name.into());
+        }
+    }
+    if super::unity::is_project(root) {
+        push(stack, "unity (c#)");
+    } else if has_ext(root, &["sln", "slnx", "csproj", "fsproj"]) {
+        push(stack, ".net");
+    }
+    if has_ext(root, &["ino"]) {
+        push(stack, "arduino");
+    }
+    if has_ext(root, &["ipynb"]) {
+        push(stack, "jupyter");
+    }
+    if has_ext(root, &["py"]) {
+        push(stack, "python");
+    }
+    if stack.is_empty() && has_ext(root, &["md", "docx", "odt", "txt", "tex"]) {
+        push(stack, "documents");
+    }
+}
+
+/// A file with one of these extensions directly in `root`.
+pub fn has_ext(root: &Path, exts: &[&str]) -> bool {
+    std::fs::read_dir(root).is_ok_and(|rd| {
+        rd.flatten().any(|e| {
+            e.path().is_file() && e.path().extension().and_then(|x| x.to_str()).is_some_and(|x| exts.iter().any(|w| x.eq_ignore_ascii_case(w)))
+        })
+    })
 }
 
 const KEY_FILES: &[(&str, usize)] = &[("CLAUDE.md", 2500), ("package.json", 1500), ("Cargo.toml", 1000), ("pyproject.toml", 1000), ("go.mod", 600), ("README.md", 1200)];
@@ -234,6 +273,25 @@ mod tests {
         assert!(st.stack.contains(&"react".to_string()));
         assert!(st.stack.contains(&"node".to_string()));
         assert!(st.summary().contains("react"));
+    }
+
+    #[test]
+    fn knows_projects_that_are_not_websites() {
+        let kind = |files: &[&str]| {
+            let d = tempfile::tempdir().unwrap();
+            for f in files {
+                std::fs::create_dir_all(d.path().join(f).parent().unwrap()).unwrap();
+                std::fs::write(d.path().join(f), "m_EditorVersion: 6000.3.23f1").unwrap();
+            }
+            scan(d.path()).stack
+        };
+        assert_eq!(kind(&["Assets/Player.cs", "ProjectSettings/ProjectVersion.txt", "Game.slnx"]), vec!["unity (c#)"]);
+        assert_eq!(kind(&["Tool.sln"]), vec![".net"]);
+        assert_eq!(kind(&["project.godot"]), vec!["godot"]);
+        assert_eq!(kind(&["CMakeLists.txt", "main.cpp"]), vec!["c/c++ (cmake)"]);
+        assert_eq!(kind(&["blink.ino"]), vec!["arduino"]);
+        assert_eq!(kind(&["script.py"]), vec!["python"]);
+        assert_eq!(kind(&["novel.md", "chapter1.docx"]), vec!["documents"]);
     }
 
     #[test]

@@ -597,6 +597,8 @@ export interface ConversationSummary {
   /** Every token of its answers (cache included), and their API list price in dollars. */
   tokens: number;
   cost_usd: number;
+  /** What each new answer would read again if it went on (heavy from HEAVY_CONTEXT). */
+  context_tokens: number;
   /** The person's choices, kept by Baguette. */
   pinned: boolean;
   hidden: boolean;
@@ -666,4 +668,9 @@ export interface Conversation {
   files: FileTouched[];
   tokens: TokenUsage;
   cost_usd: number;
+  context_tokens: number;
 }
+
+/** From this many tokens read at each answer, going on in a conversation costs a lot: a fresh
+ * session with a summary reads a few thousand instead (same value as the engine). */
+export const HEAVY_CONTEXT = 100_000;

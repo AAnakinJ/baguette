@@ -688,7 +688,11 @@
     "continueHelp": "Tulis lanjutannya: Baguette melanjutkan percakapan ini dari tempat berhentinya (Claude ingat semua yang dibicarakan di dalamnya), dengan perkiraan biaya dan pemeriksaan seperti biasa. Makin panjang percakapannya, makin mahal melanjutkannya.",
     "continuePlaceholder": "Yang Anda inginkan sekarang…",
     "continueButton": "Siapkan",
-    "continuePreparing": "Menyiapkan…"
+    "continuePreparing": "Menyiapkan…",
+    "heavy": "Percakapan ini sudah berat: setiap jawaban baru membaca ulang sekitar {{tokens}} token. Mulai baru dengan ringkasan jauh lebih murah dan tetap menyimpan yang penting.",
+    "restartButton": "Mulai baru dengan ringkasan",
+    "restartHelp": "Sesi baru menerima ringkasan percakapan ini (ringkasan Claude Code, percakapan terakhir, dan file yang ditulis) alih-alih membaca ulang semuanya di setiap jawaban.",
+    "continueAnyway": "Tetap lanjutkan"
   },
   "notice": {
     "task_done": "Tugas selesai",
@@ -697,5 +701,13 @@
     "waiting_sent": "Permintaan yang menunggu terkirim",
     "waiting_failed": "Permintaan yang menunggu tidak bisa dikirim",
     "night_done": "Kerja malam selesai: {{count}} tugas"
+  },
+  "thread": {
+    "title": "Seluruh alur",
+    "sidebar": "Seluruh alur",
+    "intro": "Semua percakapan proyek ini, berurutan, dibaca sebagai satu percakapan yang terus berlanjut. Sesi: {{count}}",
+    "olderSessions": "Sesi sebelumnya ({{count}})",
+    "openAlone": "Buka sesi ini saja",
+    "empty": "Belum ada percakapan di proyek ini."
   }
 }

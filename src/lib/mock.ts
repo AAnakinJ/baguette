@@ -99,7 +99,7 @@ const tasks = new Map<string, TaskRecord>();
 // ---------- conversations kept by Claude Code ----------
 let keepDays = 30;
 const demoPage = "C:/Users/demo/Documents/bakery/index.html";
-type DemoConversation = Omit<Conversation, "tokens" | "cost_usd">;
+type DemoConversation = Omit<Conversation, "tokens" | "cost_usd" | "context_tokens">;
 const demoConversations: DemoConversation[] = [
   {
     id: "c0ffee01-demo",
@@ -229,13 +229,14 @@ function conversationsView(projectId: string): ConversationsView {
       task_id: null as string | null,
       tokens: allTokens(u),
       cost_usd: demoCost(u),
+      context_tokens: 15_000 * entries.length,
       pinned: false,
       hidden: false,
     };
   });
   for (const t of tasks.values()) {
     if (t.project_id !== projectId) continue;
-    items.push({ id: `task-${t.id}`, title: t.request, subtitle: null, started_at: t.created_at, updated_at: t.finished_at ?? t.created_at, size_bytes: 120_000, compactions: 0, folder: "", task_id: t.id, tokens: Math.round(t.total_cost_usd * 400_000), cost_usd: t.total_cost_usd, pinned: false, hidden: false });
+    items.push({ id: `task-${t.id}`, title: t.request, subtitle: null, started_at: t.created_at, updated_at: t.finished_at ?? t.created_at, size_bytes: 120_000, compactions: 0, folder: "", task_id: t.id, tokens: Math.round(t.total_cost_usd * 400_000), cost_usd: t.total_cost_usd, context_tokens: 30_000, pinned: false, hidden: false });
   }
   for (const c of items) {
     const m = convMeta.get(c.id);
@@ -266,7 +267,7 @@ function conversationOf(id: string): Conversation {
   const found = demoConversations.find((c) => c.id === id);
   if (found) {
     const tokens = demoTokens(found);
-    return { ...found, title: convMeta.get(id)?.title ?? found.title, tokens, cost_usd: demoCost(tokens) };
+    return { ...found, title: convMeta.get(id)?.title ?? found.title, tokens, cost_usd: demoCost(tokens), context_tokens: 15_000 * found.entries.length };
   }
   const t = tasks.get(id.replace(/^task-/, ""));
   if (!t) throw { code: "not_found", message: "conversation" };
@@ -283,6 +284,7 @@ function conversationOf(id: string): Conversation {
     ],
     tokens: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: Math.round(t.total_cost_usd * 400_000) },
     cost_usd: t.total_cost_usd,
+    context_tokens: 30_000,
   };
 }
 let spent = 0.42;
@@ -507,6 +509,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       convMeta.set(id, m);
       return r(undefined);
     }
+    case "conversation_restart":
     case "conversation_continue": {
       checkDailyShare();
       const c = conversationOf(String(args.id));

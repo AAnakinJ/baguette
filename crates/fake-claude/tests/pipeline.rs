@@ -1138,10 +1138,19 @@ async fn continue_a_conversation_had_without_baguette() {
     let history = tempfile::tempdir().unwrap();
     let transcript = history.path().join("0b1d-session.jsonl");
     assert!(matches!(p.continue_conversation(&project, &transcript, "Bakery site", "Add a footer", rx.clone()).await, Err(Error::NotFound(_))));
-    std::fs::write(&transcript, "{}\n").unwrap();
+    // Its latest answer: Haiku, reading 150k tokens.
+    let last = json!({ "type": "assistant", "message": { "model": "claude-haiku-5-5", "id": "msg_1", "role": "assistant", "content": [], "usage": { "input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 149_990, "cache_creation_input_tokens": 0 } } });
+    std::fs::write(&transcript, format!("{{}}\n{last}\n")).unwrap();
 
+    let fresh = p.start(&project, "Add a footer", rx.clone()).await.unwrap();
     let t = p.continue_conversation(&project, &transcript, "Bakery site", "Add a footer", rx.clone()).await.unwrap();
     assert_eq!(t.request, "Add a footer");
+    // Priced at the conversation's own model, with reading it again at every answer.
+    assert_eq!(t.route.as_ref().unwrap().model, "claude-haiku-5-5");
+    assert_eq!(t.resume_context, 150_000);
+    let haiku_fresh = baguette_core::quote::base_estimate_usd(t.spec.as_ref().unwrap().size, t.route.as_ref().unwrap().effort.unwrap_or(baguette_core::claude::Effort::Medium), "claude-haiku-5-5", 1.0);
+    assert!(t.quote.as_ref().unwrap().likely_usd > haiku_fresh * 1.5, "the long conversation is counted");
+    assert_ne!(t.quote.as_ref().unwrap().likely_usd, fresh.quote.as_ref().unwrap().likely_usd);
     assert_eq!(t.resume_from.as_deref(), Some(transcript.to_string_lossy().as_ref()));
     assert!(t.context.as_deref().unwrap().contains("Bakery site"));
     let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
@@ -1149,6 +1158,32 @@ async fn continue_a_conversation_had_without_baguette() {
     let run = log(e.dir.path()).into_iter().rev().find(|c| !args_of(c).iter().any(|a| a == "--json-schema")).unwrap();
     let args = args_of(&run);
     assert_eq!(args[args.iter().position(|a| a == "--resume").unwrap() + 1], transcript.to_string_lossy(), "resumed from its file");
+    assert_eq!(args[args.iter().position(|a| a == "--model").unwrap() + 1], "claude-haiku-5-5", "kept on its model");
+    assert!(e.store.learned_model("default").is_none(), "says nothing about the default model");
+}
+
+#[tokio::test]
+async fn start_fresh_from_a_summary() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}, "text": "Page created."}
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let summary = "Summary of the previous conversation: the bakery site has a home page and a menu.";
+    let t = p.restart_with_summary(&project, summary, "Bakery site", "Add a footer", rx.clone()).await.unwrap();
+    assert_eq!(t.request, "Add a footer");
+    assert!(t.resume_from.is_none(), "a new session");
+    assert!(t.prompt.as_deref().unwrap().starts_with(summary), "the run gets the summary first");
+    assert!(t.context.as_deref().unwrap().contains("Bakery site"));
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    assert_eq!(t.status, TaskStatus::Done);
+    let run = log(e.dir.path()).into_iter().rev().find(|c| !args_of(c).iter().any(|a| a == "--json-schema")).unwrap();
+    assert!(!args_of(&run).iter().any(|a| a == "--resume"));
+    assert!(matches!(p.restart_with_summary(&project, summary, "x", "  ", rx).await, Err(Error::Invalid(_))));
 }
 
 #[tokio::test]

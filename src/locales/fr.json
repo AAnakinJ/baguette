@@ -688,7 +688,11 @@
     "continueHelp": "Écris la suite : Baguette reprend cette conversation là où elle s'est arrêtée (Claude se souvient de tout ce qui y a été dit), avec son devis et ses vérifications habituels. Plus la conversation est longue, plus la reprise coûte.",
     "continuePlaceholder": "Ce que tu veux maintenant…",
     "continueButton": "Préparer",
-    "continuePreparing": "Préparation…"
+    "continuePreparing": "Préparation…",
+    "heavy": "Cette conversation est devenue lourde : chaque nouvelle réponse relit environ {{tokens}} tokens. Repartir à neuf avec un résumé coûte bien moins cher et garde l'essentiel.",
+    "restartButton": "Repartir à neuf avec un résumé",
+    "restartHelp": "Une nouvelle session reçoit un résumé de cette conversation (le résumé de Claude Code, les derniers échanges et les fichiers écrits) au lieu de tout relire à chaque réponse.",
+    "continueAnyway": "Continuer quand même"
   },
   "notice": {
     "task_done": "Tâche finie",
@@ -697,5 +701,13 @@
     "waiting_sent": "Demande en attente envoyée",
     "waiting_failed": "Une demande en attente n'a pas pu partir",
     "night_done": "Travail de nuit terminé : {{count}} tâches"
+  },
+  "thread": {
+    "title": "Tout le fil",
+    "sidebar": "Tout le fil",
+    "intro": "Toutes les conversations de ce projet, à la suite, lues comme une seule qui continue. Sessions : {{count}}",
+    "olderSessions": "Sessions plus anciennes ({{count}})",
+    "openAlone": "Ouvrir cette session seule",
+    "empty": "Pas encore de conversation dans ce projet."
   }
 }

@@ -25,6 +25,7 @@ export function ProjectTree({
   reload,
   onChanged,
   onOpenProject,
+  onOpenThread,
   onOpenConversation,
   onSeeAll,
 }: {
@@ -36,6 +37,8 @@ export function ProjectTree({
   /** A conversation was renamed, pinned or hidden. */
   onChanged: () => void;
   onOpenProject: (p: Project) => void;
+  /** Every conversation of the project as one thread. */
+  onOpenThread: (p: Project) => void;
   onOpenConversation: (p: Project, c: ConversationSummary) => void;
   onSeeAll: (p: Project) => void;
 }) {
@@ -96,6 +99,13 @@ export function ProjectTree({
                 {list === undefined && <li className="pt-note">…</li>}
                 {list === "error" && <li className="pt-note">{t("conversations.unreadable")}</li>}
                 {Array.isArray(list) && list.length === 0 && <li className="pt-note">{t("conversations.none")}</li>}
+                {Array.isArray(list) && list.length > 0 && (
+                  <li>
+                    <button className="pt-all pt-thread" onClick={() => onOpenThread(p)}>
+                      💬 {t("thread.sidebar")}
+                    </button>
+                  </li>
+                )}
                 {Array.isArray(list) &&
                   list.slice(0, SHOWN).map((c) => (
                     <li key={c.id} className="pt-item">

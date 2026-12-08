@@ -182,15 +182,32 @@ pub struct QuoteInput<'a> {
     pub calibration: &'a [f64],
     pub overhead_usd: f64,
     pub quota: Option<QuotaModel>,
+    /// Going on in an existing conversation: the tokens its latest answer read (0 for a new one).
+    pub context_tokens: u64,
+}
+
+/// What a new Claude Code session reads at each answer (its own instructions and tools),
+/// already counted in the profiles above.
+pub const SESSION_SETUP_TOKENS: u64 = 60_000;
+
+/// The extra of going on in an existing conversation: every answer reads all of it again, and
+/// the first one writes it back into the cache (gone after a few minutes without use).
+pub fn resumed_extra(run: &TokenUsage, context_tokens: u64) -> TokenUsage {
+    let extra = context_tokens.saturating_sub(SESSION_SETUP_TOKENS);
+    let answers = (run.cache_read_input_tokens / SESSION_SETUP_TOKENS).max(1);
+    TokenUsage { cache_creation_input_tokens: extra, cache_read_input_tokens: extra * answers, ..Default::default() }
 }
 
 pub fn quote(i: QuoteInput<'_>) -> Quote {
     let tokens = estimate_tokens(i.size, i.effort, i.project_factor);
     let base = pricing::cost_usd(i.model, &tokens);
     let (lo, mid, hi, calibrated) = ratios(i.calibration);
-    let low_usd = base * lo + i.overhead_usd * 0.7;
-    let likely_usd = base * mid + i.overhead_usd;
-    let high_usd = base * hi + i.overhead_usd * 1.5;
+    // Not scaled by the calibration: it comes from runs that started from nothing.
+    let resumed = resumed_extra(&tokens, i.context_tokens);
+    let resumed_usd = pricing::cost_usd(i.model, &resumed);
+    let low_usd = base * lo + i.overhead_usd * 0.7 + resumed_usd * 0.5;
+    let likely_usd = base * mid + i.overhead_usd + resumed_usd;
+    let high_usd = base * hi + i.overhead_usd * 1.5 + resumed_usd * 2.0;
     let quota = i.quota.map(|q| QuotaEstimate {
         low_pct: low_usd * q.pct_per_usd,
         likely_pct: likely_usd * q.pct_per_usd,
@@ -205,7 +222,7 @@ pub fn quote(i: QuoteInput<'_>) -> Quote {
         likely_usd,
         high_usd,
         overhead_usd: i.overhead_usd,
-        tokens_likely: (tokens.total() as f64 * mid) as u64,
+        tokens_likely: (tokens.total() as f64 * mid) as u64 + resumed.total(),
         calibrated,
         samples: i.calibration.len(),
         quota,
@@ -217,7 +234,7 @@ mod tests {
     use super::*;
 
     fn q(size: TaskSize, effort: Effort, model: &str, cal: &[f64]) -> Quote {
-        quote(QuoteInput { size, effort, model, project_factor: 1.0, calibration: cal, overhead_usd: 0.1, quota: None })
+        quote(QuoteInput { size, effort, model, project_factor: 1.0, calibration: cal, overhead_usd: 0.1, quota: None, context_tokens: 0 })
     }
 
     #[test]
@@ -254,6 +271,21 @@ mod tests {
     }
 
     #[test]
+    fn going_on_in_a_long_conversation_costs_its_rereading() {
+        let input = |context_tokens| QuoteInput { size: TaskSize::Small, effort: Effort::Medium, model: "claude-opus-5-5", project_factor: 1.0, calibration: &[], overhead_usd: 0.0, quota: None, context_tokens };
+        let fresh = quote(input(0));
+        // A short conversation reads about what a new session reads: no extra.
+        assert_eq!(quote(input(50_000)).likely_usd, fresh.likely_usd);
+        let heavy = quote(input(180_000));
+        let extra = heavy.likely_usd - fresh.likely_usd;
+        // 120k more tokens: written back once, then read again by each answer of the run.
+        let expected = pricing::cost_usd("claude-opus-5-5", &TokenUsage { cache_creation_input_tokens: 120_000, cache_read_input_tokens: 120_000 * 6, ..Default::default() });
+        assert!((extra - expected).abs() < 1e-9, "{extra} vs {expected}");
+        assert!(heavy.low_usd < heavy.likely_usd && heavy.likely_usd < heavy.high_usd);
+        assert!(heavy.tokens_likely > fresh.tokens_likely);
+    }
+
+    #[test]
     fn quota_share() {
         let r = quote(QuoteInput {
             size: TaskSize::Small,
@@ -263,6 +295,7 @@ mod tests {
             calibration: &[],
             overhead_usd: 0.0,
             quota: Some(default_quota_model(SubscriptionPlan::Pro)),
+            context_tokens: 0,
         });
         let qe = r.quota.unwrap();
         assert!((qe.likely_pct - r.likely_usd * 10.0).abs() < 1e-9);

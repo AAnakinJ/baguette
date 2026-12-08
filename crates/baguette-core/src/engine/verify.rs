@@ -127,7 +127,7 @@ const SAFE_PREFIXES: &[&str] = &[
     "npx eslint", "npx playwright test", "pnpm test", "pnpm build", "pnpm run", "yarn test", "yarn build", "cargo test", "cargo build",
     "cargo check", "cargo clippy", "pytest", "python -m pytest", "python3 -m pytest", "go test", "go build", "go vet", "dotnet test",
     "dotnet build", "mvn test", "gradle test", "./gradlew test", "make test", "php artisan test", "bundle exec rspec", "node --test",
-    "deno test",
+    "deno test", "swift test", "flutter test", "unity compile",
 ];
 
 /// True for a single test/build/lint command with no shell chaining or redirection.
@@ -156,6 +156,10 @@ fn tail(s: &str, n: usize) -> String {
 
 /// Runs one check command in the project folder (no console window, timeout, redacted output).
 pub async fn run_command(cwd: &Path, command: &str, timeout: Duration) -> (ItemStatus, String) {
+    // Unity projects: Baguette opens the project in Unity without a window to compile it.
+    if command.trim().eq_ignore_ascii_case(super::unity::COMPILE) {
+        return super::unity::compile(cwd, timeout).await;
+    }
     let mut cmd = if cfg!(windows) {
         let mut c = base_command(Path::new("cmd"));
         c.arg("/C").arg(command);
