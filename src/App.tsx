@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, openUrl, pickFolder } from "./lib/api";
+import { api, applyTheme, openUrl, pickFolder } from "./lib/api";
 import { feedbackUrl } from "./lib/feedback";
 import { syncLicence } from "./lib/licence";
 import type { AppStatus, Project, ProjectView, Settings } from "./lib/types";
@@ -11,6 +11,7 @@ import { Onboarding } from "./components/Onboarding";
 import { ProjectPicker } from "./components/ProjectPicker";
 import { TaskFlow } from "./components/TaskFlow";
 import { History } from "./components/History";
+import { Conversations } from "./components/Conversations";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { HealthPanel } from "./components/HealthPanel";
 import { SkillsPanel } from "./components/SkillsPanel";
@@ -19,7 +20,7 @@ import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
 
-type View = "task" | "open" | "history" | "client" | "night" | "settings" | "health" | "skills";
+type View = "task" | "open" | "history" | "conversations" | "client" | "night" | "settings" | "health" | "skills";
 
 export default function App() {
   const { t } = useTranslation();
@@ -36,6 +37,7 @@ export default function App() {
       const s = await api.status();
       setStatus(s);
       applyLanguage(s.settings.language);
+      applyTheme(s.settings.theme ?? "auto");
     } catch (e) {
       setError(e);
     }
@@ -140,6 +142,9 @@ export default function App() {
           <button className={view === "history" ? "active" : ""} disabled={!project} onClick={() => setView("history")}>
             {t("nav.history")}
           </button>
+          <button className={view === "conversations" ? "active" : ""} disabled={!project} onClick={() => setView("conversations")}>
+            {t("nav.conversations")}
+          </button>
           <button className={view === "client" ? "active" : ""} disabled={!project} onClick={() => setView("client")}>
             {t("nav.client")}
           </button>
@@ -185,6 +190,15 @@ export default function App() {
           <ProjectPicker projects={projects} onPick={chooseFolder} onOpen={openProject} onHide={hideProject} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
+        ) : view === "conversations" ? (
+          <Conversations
+            project={project}
+            onOpenTask={(id) => {
+              setOpenTaskId(id);
+              setView("task");
+              setTaskKey((k) => k + 1);
+            }}
+          />
         ) : view === "history" ? (
           <History
             project={project}

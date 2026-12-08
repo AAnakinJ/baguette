@@ -18,7 +18,8 @@
     "health": "Saúde",
     "skills": "Skills",
     "night": "Noite",
-    "client": "Cliente"
+    "client": "Cliente",
+    "conversations": "Conversas"
   },
   "mode": {
     "beginner": "Iniciante",
@@ -273,7 +274,11 @@
     "dailyShare": "Limite semanal",
     "dailyShareOn": "Distribuir o limite semanal pelos dias",
     "dailyShareHelp": "Quando esta parte do limite semanal for usada no dia, os novos pedidos esperam o dia seguinte. O que está rodando continua, e os orçamentos ainda podem ser aprovados.",
-    "dailyShareLabel": "No máximo por dia (parte do limite semanal)"
+    "dailyShareLabel": "No máximo por dia (parte do limite semanal)",
+    "theme": "Tema",
+    "themeAuto": "Automático",
+    "themeLight": "Claro",
+    "themeBlack": "Preto"
   },
   "errors": {
     "claude_not_found": "O Claude Code não foi encontrado neste computador.",
@@ -620,5 +625,35 @@
     "windowNoTime": "Janela de 5 h: {{pct}}",
     "blocked": "A parte de hoje foi usada ({{used}} da semana, limite {{limit}}). O que está rodando continua e os orçamentos ainda podem ser aprovados. Novos pedidos: deixe-os em espera ou aguarde até {{time}}.",
     "blockedShort": "A parte de hoje do limite semanal foi usada."
+  },
+  "conversations": {
+    "title": "Conversas",
+    "intro": "Tudo o que o Claude Code guardou para esta pasta, com ou sem o Baguette: suas mensagens, as respostas, os planos, as etapas e os arquivos que ele escreveu. Nada é alterado aqui.",
+    "keepDays": "O Claude Code apaga as conversas depois de {{count}} dias.",
+    "keepYear": "Guardar por 1 ano",
+    "empty": "Ainda não há conversas com o Claude Code nesta pasta.",
+    "search": "Buscar por título",
+    "source": "Onde foi feita",
+    "all": "Todas",
+    "alone": "Só o Claude Code",
+    "noMatch": "Nenhuma conversa corresponde.",
+    "back": "Todas as conversas",
+    "openTask": "Abrir a tarefa do Baguette",
+    "chat": "Chat",
+    "plans": "Planos",
+    "files": "Arquivos",
+    "skipped": "Mensagens mais antigas não exibidas: {{count}}",
+    "nothing": "Nada para mostrar nesta conversa.",
+    "noPlan": "Nenhum plano nesta conversa.",
+    "noFile": "Nenhum arquivo escrito nesta conversa.",
+    "written": "Escrito",
+    "edited": "Editado",
+    "view": "Ver",
+    "reveal": "Mostrar na pasta",
+    "gone": "Não existe mais",
+    "close": "Fechar",
+    "actions": "Ações: {{count}}",
+    "you": "Você",
+    "plan": "Plano"
   }
 }

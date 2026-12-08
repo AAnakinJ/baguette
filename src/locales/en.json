@@ -18,7 +18,8 @@
     "health": "Health",
     "skills": "Skills",
     "night": "Night",
-    "client": "Client"
+    "client": "Client",
+    "conversations": "Conversations"
   },
   "mode": {
     "beginner": "Beginner",
@@ -273,7 +274,11 @@
     "dailyShare": "Weekly limit",
     "dailyShareOn": "Spread the weekly limit over the days",
     "dailyShareHelp": "Once this share of the weekly limit is used today, new requests wait for the next day. What is running goes on, and quotes can still be approved.",
-    "dailyShareLabel": "At most per day (share of the weekly limit)"
+    "dailyShareLabel": "At most per day (share of the weekly limit)",
+    "theme": "Theme",
+    "themeAuto": "Automatic",
+    "themeLight": "Light",
+    "themeBlack": "Black"
   },
   "errors": {
     "claude_not_found": "Claude Code was not found on this computer.",
@@ -620,5 +625,35 @@
     "windowNoTime": "5-hour window: {{pct}}",
     "blocked": "Today's share is used up ({{used}} of the week, limit {{limit}}). What is running goes on and quotes can still be approved. New requests: put them on hold, or wait until {{time}}.",
     "blockedShort": "Today's share of the weekly limit is used up."
+  },
+  "conversations": {
+    "title": "Conversations",
+    "intro": "Everything Claude Code kept for this folder, with or without Baguette: your messages, its answers, the plans, the steps and the files it wrote. Nothing here is changed.",
+    "keepDays": "Claude Code deletes its conversations after {{count}} days.",
+    "keepYear": "Keep them 1 year",
+    "empty": "No conversation with Claude Code in this folder yet.",
+    "search": "Search by title",
+    "source": "Where it was made",
+    "all": "All",
+    "alone": "Claude Code alone",
+    "noMatch": "No conversation matches.",
+    "back": "All conversations",
+    "openTask": "Open the Baguette task",
+    "chat": "Chat",
+    "plans": "Plans",
+    "files": "Files",
+    "skipped": "Older messages not shown: {{count}}",
+    "nothing": "Nothing to show in this conversation.",
+    "noPlan": "No plan in this conversation.",
+    "noFile": "No file written in this conversation.",
+    "written": "Written",
+    "edited": "Edited",
+    "view": "View",
+    "reveal": "Show in folder",
+    "gone": "No longer there",
+    "close": "Close",
+    "actions": "Actions: {{count}}",
+    "you": "You",
+    "plan": "Plan"
   }
 }

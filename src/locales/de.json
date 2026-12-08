@@ -18,7 +18,8 @@
     "health": "Zustand",
     "skills": "Skills",
     "night": "Nacht",
-    "client": "Kunde"
+    "client": "Kunde",
+    "conversations": "Unterhaltungen"
   },
   "mode": {
     "beginner": "Einsteiger",
@@ -273,7 +274,11 @@
     "dailyShare": "Wochenlimit",
     "dailyShareOn": "Wochenlimit auf die Tage verteilen",
     "dailyShareHelp": "Ist dieser Anteil des Wochenlimits heute verbraucht, warten neue Anfragen bis zum nächsten Tag. Was läuft, geht weiter, und Kostenvoranschläge können noch freigegeben werden.",
-    "dailyShareLabel": "Höchstens pro Tag (Anteil des Wochenlimits)"
+    "dailyShareLabel": "Höchstens pro Tag (Anteil des Wochenlimits)",
+    "theme": "Design",
+    "themeAuto": "Automatisch",
+    "themeLight": "Hell",
+    "themeBlack": "Schwarz"
   },
   "errors": {
     "claude_not_found": "Claude Code wurde auf diesem Computer nicht gefunden.",
@@ -620,5 +625,35 @@
     "windowNoTime": "5-Stunden-Fenster: {{pct}}",
     "blocked": "Der Anteil für heute ist verbraucht ({{used}} der Woche, Grenze {{limit}}). Was läuft, geht weiter, und Kostenvoranschläge können noch freigegeben werden. Neue Anfragen: zurückstellen oder bis {{time}} warten.",
     "blockedShort": "Der heutige Anteil des Wochenlimits ist verbraucht."
+  },
+  "conversations": {
+    "title": "Unterhaltungen",
+    "intro": "Alles, was Claude Code für diesen Ordner aufbewahrt hat, mit oder ohne Baguette: deine Nachrichten, seine Antworten, die Pläne, die Schritte und die geschriebenen Dateien. Hier wird nichts verändert.",
+    "keepDays": "Claude Code löscht seine Unterhaltungen nach {{count}} Tagen.",
+    "keepYear": "1 Jahr behalten",
+    "empty": "Noch keine Unterhaltung mit Claude Code in diesem Ordner.",
+    "search": "Nach Titel suchen",
+    "source": "Woher sie stammt",
+    "all": "Alle",
+    "alone": "Nur Claude Code",
+    "noMatch": "Keine Unterhaltung passt.",
+    "back": "Alle Unterhaltungen",
+    "openTask": "Baguette-Aufgabe öffnen",
+    "chat": "Chat",
+    "plans": "Pläne",
+    "files": "Dateien",
+    "skipped": "Ältere Nachrichten nicht angezeigt: {{count}}",
+    "nothing": "In dieser Unterhaltung gibt es nichts anzuzeigen.",
+    "noPlan": "Kein Plan in dieser Unterhaltung.",
+    "noFile": "Keine Datei in dieser Unterhaltung geschrieben.",
+    "written": "Geschrieben",
+    "edited": "Geändert",
+    "view": "Ansehen",
+    "reveal": "Im Ordner zeigen",
+    "gone": "Nicht mehr vorhanden",
+    "close": "Schließen",
+    "actions": "Aktionen: {{count}}",
+    "you": "Du",
+    "plan": "Plan"
   }
 }

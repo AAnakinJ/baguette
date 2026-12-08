@@ -1,6 +1,6 @@
 // In-browser stand-in for the Rust backend: lets the whole interface run in a normal browser
 // (design work, screenshots, UI tests). It never talks to Claude.
-import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView } from "./types";
+import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView, Conversation, ConversationsView } from "./types";
 
 type Handler = (payload: unknown) => void;
 const listeners = new Map<string, Set<Handler>>();
@@ -9,6 +9,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const settings: Settings = {
   language: (typeof navigator !== "undefined" ? navigator.language.slice(0, 2) : "en") || "en",
   ui_mode: "beginner",
+  theme: "auto",
   autonomy: "balanced",
   connection_mode: "subscription",
   currency: "eur",
@@ -93,6 +94,79 @@ ${cards.join("")}
 
 const project: Project = { id: "p1", path: "C:/Users/demo/Documents/bakery", name: "bakery", created_at: Date.now() / 1000 };
 const tasks = new Map<string, TaskRecord>();
+
+// ---------- conversations kept by Claude Code ----------
+let keepDays = 30;
+const demoPage = "C:/Users/demo/Documents/bakery/index.html";
+const demoConversations: Conversation[] = [
+  {
+    id: "c0ffee01-demo",
+    title: "Site pour ma boulangerie",
+    started_at: Date.now() / 1000 - 3 * 86400,
+    updated_at: Date.now() / 1000 - 3 * 86400 + 1800,
+    skipped: 0,
+    files: [
+      { path: demoPage, written: true, edits: 2, exists: true },
+      { path: "C:/Users/demo/Documents/bakery/style.css", written: true, edits: 0, exists: true },
+      { path: "C:/Users/demo/Documents/bakery/old-menu.html", written: false, edits: 1, exists: false },
+    ],
+    entries: [
+      { kind: "you", text: "Fais un site pour ma boulangerie : horaires, carte des pains, et un plan d'accès.", at: Date.now() / 1000 - 3 * 86400 },
+      { kind: "claude", text: "Je regarde d'abord le dossier, puis je te propose un plan.", at: Date.now() / 1000 - 3 * 86400 + 20 },
+      { kind: "action", tool: "Bash", what: "List the files of the folder", at: Date.now() / 1000 - 3 * 86400 + 25 },
+      { kind: "plan", text: "# Plan : site de la boulangerie\n\n## Pages\n1. **Accueil** : photo, horaires, adresse\n2. **Carte** : pains, viennoiseries, prix\n\n## Fichiers\n- `index.html`\n- `style.css`", at: Date.now() / 1000 - 3 * 86400 + 60 },
+      { kind: "you", text: "Oui, vas-y", at: Date.now() / 1000 - 3 * 86400 + 120 },
+      { kind: "steps", steps: [{ text: "Écrire la page d'accueil", status: "completed" }, { text: "Ajouter la carte", status: "completed" }, { text: "Vérifier sur téléphone", status: "in_progress" }], at: Date.now() / 1000 - 3 * 86400 + 130 },
+      { kind: "action", tool: "Write", what: "index.html", at: Date.now() / 1000 - 3 * 86400 + 140 },
+      { kind: "action", tool: "Write", what: "style.css", at: Date.now() / 1000 - 3 * 86400 + 150 },
+      { kind: "action", tool: "Edit", what: "index.html", at: Date.now() / 1000 - 3 * 86400 + 160 },
+      { kind: "action", tool: "navigate", what: "http://localhost:5173", at: Date.now() / 1000 - 3 * 86400 + 170 },
+      { kind: "claude", text: "C'est prêt. Ouvre **index.html** : les horaires sont en haut, la carte juste en dessous.\n\n- Accueil\n- Carte des pains", at: Date.now() / 1000 - 3 * 86400 + 200 },
+    ],
+  },
+  {
+    id: "c0ffee02-demo",
+    title: "Corriger le menu sur téléphone",
+    started_at: Date.now() / 1000 - 20 * 86400,
+    updated_at: Date.now() / 1000 - 20 * 86400 + 600,
+    skipped: 0,
+    files: [{ path: demoPage, written: false, edits: 1, exists: true }],
+    entries: [
+      { kind: "you", text: "Le menu dépasse sur mon téléphone", at: Date.now() / 1000 - 20 * 86400 },
+      { kind: "action", tool: "Edit", what: "index.html", at: Date.now() / 1000 - 20 * 86400 + 60 },
+      { kind: "claude", text: "Corrigé : le menu passe maintenant sur deux lignes.", at: Date.now() / 1000 - 20 * 86400 + 90 },
+    ],
+  },
+];
+
+function conversationsView(projectId: string): ConversationsView {
+  const items = demoConversations.map(({ entries: _e, files: _f, skipped: _s, ...c }) => ({ ...c, size_bytes: 48_000, task_id: null as string | null }));
+  for (const t of tasks.values()) {
+    if (t.project_id !== projectId) continue;
+    items.push({ id: `task-${t.id}`, title: t.request, started_at: t.created_at, updated_at: t.finished_at ?? t.created_at, size_bytes: 120_000, task_id: t.id });
+  }
+  items.sort((a, b) => b.updated_at - a.updated_at);
+  return { items, keep_days: keepDays };
+}
+
+function conversationOf(id: string): Conversation {
+  const found = demoConversations.find((c) => c.id === id);
+  if (found) return found;
+  const t = tasks.get(id.replace(/^task-/, ""));
+  if (!t) throw { code: "not_found", message: "conversation" };
+  return {
+    id,
+    title: t.request,
+    started_at: t.created_at,
+    updated_at: t.finished_at ?? t.created_at,
+    skipped: 0,
+    files: [],
+    entries: [
+      { kind: "you", text: t.prompt ?? t.request, at: t.created_at },
+      { kind: "claude", text: t.report ? `${t.report.passed} ✓ · ${t.report.failed} ✗` : "…", at: t.finished_at ?? t.created_at },
+    ],
+  };
+}
 let spent = 0.42;
 
 // Licence demo data: day 3 of the 14-day trial.
@@ -293,6 +367,18 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       return r([]);
     case "waiting_get":
       return r(waitingView());
+    case "conversations_list":
+      return r(conversationsView(String(args.projectId)));
+    case "conversation_get":
+      return r(conversationOf(String(args.id)));
+    case "conversation_file": {
+      if (args.reveal) return r(null);
+      const path = String(args.path);
+      return r(path.endsWith(".css") ? "body {\n  font-family: Georgia, serif;\n  background: #fff8ef;\n}\n" : "<!doctype html>\n<html lang=\"fr\">\n<head><title>Boulangerie</title></head>\n<body>\n  <h1>Boulangerie du coin</h1>\n  <p>Ouvert de 7 h à 19 h</p>\n</body>\n</html>\n");
+    }
+    case "claude_keep_days_set":
+      keepDays = Number(args.days);
+      return r(keepDays);
     case "waiting_add": {
       const now = usageNow();
       waitingItems.push({

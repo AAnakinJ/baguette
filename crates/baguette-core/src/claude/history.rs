@@ -31,7 +31,7 @@ pub struct PastProject {
     pub named: bool,
 }
 
-fn home() -> Option<PathBuf> {
+pub(crate) fn home() -> Option<PathBuf> {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).filter(|h| !h.is_empty()).map(PathBuf::from)
 }
 
@@ -76,21 +76,21 @@ impl Hide {
 }
 
 #[derive(Default)]
-struct Head {
+pub(crate) struct Head {
     /// Every folder the conversation ran in (it can move to another folder on the way).
-    cwds: Vec<String>,
-    custom_title: Option<String>,
-    ai_title: Option<String>,
-    summary: Option<String>,
-    first_prompt: Option<String>,
+    pub(crate) cwds: Vec<String>,
+    pub(crate) custom_title: Option<String>,
+    pub(crate) ai_title: Option<String>,
+    pub(crate) summary: Option<String>,
+    pub(crate) first_prompt: Option<String>,
 }
 
-fn text(v: &serde_json::Value) -> Option<String> {
+pub(crate) fn text(v: &serde_json::Value) -> Option<String> {
     v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from)
 }
 
 /// What a person typed, not what a tool or a command put in the conversation.
-fn typed(s: &str) -> bool {
+pub(crate) fn typed(s: &str) -> bool {
     let s = s.trim_start();
     !s.is_empty() && !s.starts_with('<') && !s.starts_with("Caveat:")
 }
@@ -105,7 +105,7 @@ fn first_typed(message: &serde_json::Value) -> Option<String> {
 
 /// Claude Code names its history folder after the working folder: every character that is
 /// not an ASCII letter or digit becomes "-" ("C:\Users\me\my site" -> "C--Users-me-my-site").
-fn encode(path: &str) -> String {
+pub(crate) fn encode(path: &str) -> String {
     path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
 }
 
@@ -148,7 +148,7 @@ fn decode(name: &str) -> Option<PathBuf> {
     }
 }
 
-fn read_head(file: &Path, folder: &str) -> Head {
+pub(crate) fn read_head(file: &Path, folder: &str) -> Head {
     let mut head = Head::default();
     let Ok(f) = std::fs::File::open(file) else { return head };
     for line in BufReader::new(f.take(HEAD_BYTES)).split(b'\n').map_while(Result::ok) {
@@ -180,7 +180,7 @@ fn read_head(file: &Path, folder: &str) -> Head {
 }
 
 /// One line, short, secrets hidden.
-fn tidy(title: &str) -> String {
+pub(crate) fn tidy(title: &str) -> String {
     let one_line = title.split_whitespace().collect::<Vec<_>>().join(" ");
     let short: String = if one_line.chars().count() > TITLE_CHARS {
         format!("{}…", one_line.chars().take(TITLE_CHARS - 1).collect::<String>().trim_end())
@@ -190,7 +190,7 @@ fn tidy(title: &str) -> String {
     crate::redact::redact(&short).into_owned()
 }
 
-fn modified(p: &Path) -> i64 {
+pub(crate) fn modified(p: &Path) -> i64 {
     std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64)
 }
 

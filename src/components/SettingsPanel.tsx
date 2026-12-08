@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api } from "../lib/api";
+import { api, applyTheme } from "../lib/api";
 import type { AppStatus, Autonomy, Caps, Currency, Settings, SubscriptionPlan } from "../lib/types";
 import { applyLanguage, LANGUAGES } from "../i18n";
 import { Card, ErrorBanner, Segmented } from "../lib/ui";
@@ -58,6 +58,13 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
     setBase(status.settings);
   }, [status.settings]);
   const community = status.plan === "community";
+  // The theme shows at once while chosen; leaving without saving brings the saved one back.
+  const savedTheme = useRef(status.settings.theme ?? "auto");
+  savedTheme.current = status.settings.theme ?? "auto";
+  useEffect(() => {
+    applyTheme(draft.theme ?? "auto");
+  }, [draft.theme]);
+  useEffect(() => () => applyTheme(savedTheme.current), []);
 
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => {
     setSaved(false);
@@ -121,6 +128,19 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
             onChange={(v) => set("ui_mode", v)}
           />
           <small className="muted">{t("settings.modeHelp")}</small>
+        </div>
+        <div className="field">
+          <span>{t("settings.theme")}</span>
+          <Segmented
+            label={t("settings.theme")}
+            value={draft.theme ?? "auto"}
+            options={[
+              { value: "auto", label: t("settings.themeAuto") },
+              { value: "light", label: t("settings.themeLight") },
+              { value: "black", label: t("settings.themeBlack") },
+            ]}
+            onChange={(v) => set("theme", v)}
+          />
         </div>
         <div className="field">
           <span>{t("settings.autonomy")}</span>

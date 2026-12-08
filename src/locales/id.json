@@ -18,7 +18,8 @@
     "health": "Kesehatan",
     "skills": "Skill",
     "night": "Malam",
-    "client": "Klien"
+    "client": "Klien",
+    "conversations": "Percakapan"
   },
   "mode": {
     "beginner": "Pemula",
@@ -273,7 +274,11 @@
     "dailyShare": "Batas mingguan",
     "dailyShareOn": "Bagi batas mingguan ke setiap hari",
     "dailyShareHelp": "Setelah bagian batas mingguan ini terpakai hari ini, permintaan baru menunggu hari berikutnya. Yang sedang berjalan tetap lanjut, dan penawaran masih bisa disetujui.",
-    "dailyShareLabel": "Paling banyak per hari (bagian dari batas mingguan)"
+    "dailyShareLabel": "Paling banyak per hari (bagian dari batas mingguan)",
+    "theme": "Tema",
+    "themeAuto": "Otomatis",
+    "themeLight": "Terang",
+    "themeBlack": "Hitam"
   },
   "errors": {
     "claude_not_found": "Claude Code tidak ditemukan di komputer ini.",
@@ -620,5 +625,35 @@
     "windowNoTime": "Jendela 5 jam: {{pct}}",
     "blocked": "Jatah hari ini sudah terpakai ({{used}} dari minggu ini, batas {{limit}}). Yang sedang berjalan tetap lanjut dan penawaran masih bisa disetujui. Permintaan baru: tunda, atau tunggu sampai {{time}}.",
     "blockedShort": "Jatah hari ini dari batas mingguan sudah terpakai."
+  },
+  "conversations": {
+    "title": "Percakapan",
+    "intro": "Semua yang disimpan Claude Code untuk folder ini, dengan atau tanpa Baguette: pesanmu, jawabannya, rencana, langkah, dan file yang ditulisnya. Tidak ada yang diubah di sini.",
+    "keepDays": "Claude Code menghapus percakapannya setelah {{count}} hari.",
+    "keepYear": "Simpan selama 1 tahun",
+    "empty": "Belum ada percakapan dengan Claude Code di folder ini.",
+    "search": "Cari menurut judul",
+    "source": "Asalnya",
+    "all": "Semua",
+    "alone": "Hanya Claude Code",
+    "noMatch": "Tidak ada percakapan yang cocok.",
+    "back": "Semua percakapan",
+    "openTask": "Buka tugas Baguette",
+    "chat": "Obrolan",
+    "plans": "Rencana",
+    "files": "File",
+    "skipped": "Pesan lama yang tidak ditampilkan: {{count}}",
+    "nothing": "Tidak ada yang bisa ditampilkan di percakapan ini.",
+    "noPlan": "Tidak ada rencana di percakapan ini.",
+    "noFile": "Tidak ada file yang ditulis di percakapan ini.",
+    "written": "Ditulis",
+    "edited": "Diubah",
+    "view": "Lihat",
+    "reveal": "Tampilkan di folder",
+    "gone": "Sudah tidak ada",
+    "close": "Tutup",
+    "actions": "Tindakan: {{count}}",
+    "you": "Kamu",
+    "plan": "Rencana"
   }
 }

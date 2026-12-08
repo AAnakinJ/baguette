@@ -18,7 +18,8 @@
     "health": "状態",
     "skills": "スキル",
     "night": "夜間",
-    "client": "クライアント"
+    "client": "クライアント",
+    "conversations": "会話"
   },
   "mode": {
     "beginner": "ビギナー",
@@ -273,7 +274,11 @@
     "dailyShare": "週の上限",
     "dailyShareOn": "週の上限を日ごとに分ける",
     "dailyShareHelp": "今日この割合を使い切ると、新しい依頼は翌日まで待ちます。実行中の作業は続き、見積もりも承認できます。",
-    "dailyShareLabel": "1日あたりの上限（週の上限に対する割合）"
+    "dailyShareLabel": "1日あたりの上限（週の上限に対する割合）",
+    "theme": "テーマ",
+    "themeAuto": "自動",
+    "themeLight": "ライト",
+    "themeBlack": "ブラック"
   },
   "errors": {
     "claude_not_found": "このパソコンで Claude Code が見つかりません。",
@@ -620,5 +625,35 @@
     "windowNoTime": "5時間枠：{{pct}}",
     "blocked": "今日の割り当てを使い切りました（週の {{used}}、上限 {{limit}}）。実行中の作業は続き、見積もりも承認できます。新しい依頼は保留するか、{{time}} までお待ちください。",
     "blockedShort": "週の上限のうち今日の割り当てを使い切りました。"
+  },
+  "conversations": {
+    "title": "会話",
+    "intro": "Baguette の有無にかかわらず、このフォルダーで Claude Code が保存したすべて：あなたのメッセージ、返答、プラン、手順、書いたファイル。ここでは何も変更されません。",
+    "keepDays": "Claude Code は {{count}} 日後に会話を削除します。",
+    "keepYear": "1 年間保存する",
+    "empty": "このフォルダーでの Claude Code との会話はまだありません。",
+    "search": "タイトルで検索",
+    "source": "作成元",
+    "all": "すべて",
+    "alone": "Claude Code のみ",
+    "noMatch": "一致する会話はありません。",
+    "back": "すべての会話",
+    "openTask": "Baguette のタスクを開く",
+    "chat": "チャット",
+    "plans": "プラン",
+    "files": "ファイル",
+    "skipped": "表示されていない古いメッセージ：{{count}}",
+    "nothing": "この会話に表示する内容はありません。",
+    "noPlan": "この会話にプランはありません。",
+    "noFile": "この会話で書かれたファイルはありません。",
+    "written": "作成",
+    "edited": "編集",
+    "view": "表示",
+    "reveal": "フォルダーで表示",
+    "gone": "存在しません",
+    "close": "閉じる",
+    "actions": "操作：{{count}}",
+    "you": "あなた",
+    "plan": "プラン"
   }
 }

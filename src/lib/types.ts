@@ -24,9 +24,12 @@ export interface Irreversible {
 
 export type SkillPolicy = "strict" | "standard" | "open";
 
+export type Theme = "auto" | "light" | "black";
+
 export interface Settings {
   language: string;
   ui_mode: UiMode;
+  theme: Theme;
   autonomy: Autonomy;
   connection_mode: ConnectionMode;
   currency: Currency;
@@ -572,4 +575,51 @@ export interface RouteOverrides {
 export interface ApiError {
   code: string;
   message: string;
+}
+
+// ---------- conversations kept by Claude Code (with or without Baguette) ----------
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  started_at: number;
+  updated_at: number;
+  size_bytes: number;
+  /** The Baguette task that ran it; null = Claude Code alone. */
+  task_id: string | null;
+}
+
+export interface ConversationsView {
+  items: ConversationSummary[];
+  /** Days Claude Code keeps conversations before deleting them. */
+  keep_days: number;
+}
+
+export interface ConvStep {
+  text: string;
+  status: "pending" | "in_progress" | "completed" | string;
+}
+
+export type ConvEntry =
+  | { kind: "you"; text: string; at: number }
+  | { kind: "claude"; text: string; at: number }
+  | { kind: "plan"; text: string; at: number }
+  | { kind: "steps"; steps: ConvStep[]; at: number }
+  | { kind: "action"; tool: string; what: string; at: number };
+
+export interface FileTouched {
+  path: string;
+  written: boolean;
+  edits: number;
+  exists: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  started_at: number;
+  updated_at: number;
+  entries: ConvEntry[];
+  files: FileTouched[];
+  skipped: number;
 }
