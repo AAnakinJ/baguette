@@ -440,7 +440,8 @@ button:disabled {
 }
 
 /* ---------- sidebar ---------- */
-.project-list,
+.project-tree,
+.pt-convs,
 .plain-list,
 .history,
 .criteria,
@@ -451,7 +452,6 @@ button:disabled {
   margin: 0;
   padding: 0;
 }
-.project-list button,
 .views button {
   display: block;
   width: 100%;
@@ -467,26 +467,14 @@ button:disabled {
   color: var(--muted);
   font-size: 0.875rem;
 }
-.project-list button:hover,
 .views button:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
 }
-.project-list button.active,
 .views button.active {
   background: var(--surface-2);
   color: var(--text);
   font-weight: 500;
-}
-.project-list button.active::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  margin-inline-end: 0.45rem;
-  vertical-align: middle;
 }
 .views {
   display: flex;
@@ -1656,5 +1644,130 @@ ul.conv-files .mono {
 .md td {
   border: 1px solid var(--border);
   padding: 0.2rem 0.45rem;
+  text-align: start;
+}
+
+/* ---------- projects with their conversations (sidebar) ---------- */
+.pt-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+.pt-row:hover {
+  background: var(--surface-2);
+}
+.pt-row.active {
+  background: var(--surface-2);
+}
+.pt-toggle {
+  flex: none;
+  width: 1.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  font-size: 0.7rem;
+  padding: 0.32rem 0;
+}
+.pt-name {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  padding: 0.32rem 0.4rem 0.32rem 0;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.pt-row:hover .pt-name,
+.pt-row.active .pt-name {
+  color: var(--text);
+}
+.pt-row.active .pt-name {
+  font-weight: 500;
+}
+.pt-convs {
+  margin: 0.1rem 0 0.35rem;
+  padding-inline-start: 1.1rem;
+  border-inline-start: 1px solid var(--border);
+  margin-inline-start: 0.68rem;
+}
+.pt-conv,
+.pt-all {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  padding: 0.25rem 0.45rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--muted);
+}
+.pt-conv:hover,
+.pt-all:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.pt-conv.active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.pt-title,
+.pt-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pt-title {
+  font-size: 0.82rem;
+}
+.pt-sub {
+  font-size: 0.72rem;
+  color: var(--faint);
+}
+.pt-all {
+  font-size: 0.75rem;
+  color: var(--accent);
+}
+.pt-note {
+  font-size: 0.75rem;
+  color: var(--faint);
+  padding: 0.25rem 0.45rem;
+}
+.conv-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.conv-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-older {
+  align-self: center;
+}
+.conv-compacted {
+  border-block: 1px dashed var(--border-strong);
+  padding: 0.45rem 0.2rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: center;
+}
+.conv-compacted summary {
+  cursor: pointer;
+}
+.conv-compacted .md,
+.conv-compacted p {
   text-align: start;
 }

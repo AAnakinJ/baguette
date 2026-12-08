@@ -582,9 +582,15 @@ export interface ApiError {
 export interface ConversationSummary {
   id: string;
   title: string;
+  /** The last thing typed (else the first): tells apart conversations with the same title. */
+  subtitle: string | null;
   started_at: number;
   updated_at: number;
   size_bytes: number;
+  /** Times Claude Code summarised it to free room. */
+  compactions: number;
+  /** Where it really worked. */
+  folder: string;
   /** The Baguette task that ran it; null = Claude Code alone. */
   task_id: string | null;
 }
@@ -605,7 +611,8 @@ export type ConvEntry =
   | { kind: "claude"; text: string; at: number }
   | { kind: "plan"; text: string; at: number }
   | { kind: "steps"; steps: ConvStep[]; at: number }
-  | { kind: "action"; tool: string; what: string; at: number };
+  | { kind: "action"; tool: string; what: string; at: number }
+  | { kind: "compacted"; text: string; at: number };
 
 export interface FileTouched {
   path: string;
@@ -619,7 +626,7 @@ export interface Conversation {
   title: string;
   started_at: number;
   updated_at: number;
+  folder: string;
   entries: ConvEntry[];
   files: FileTouched[];
-  skipped: number;
 }

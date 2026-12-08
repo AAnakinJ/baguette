@@ -18,8 +18,7 @@
     "health": "상태",
     "skills": "스킬",
     "night": "야간",
-    "client": "고객",
-    "conversations": "대화"
+    "client": "고객"
   },
   "mode": {
     "beginner": "초보자",
@@ -642,7 +641,6 @@
     "chat": "채팅",
     "plans": "계획",
     "files": "파일",
-    "skipped": "표시되지 않은 이전 메시지: {{count}}",
     "nothing": "이 대화에는 표시할 내용이 없습니다.",
     "noPlan": "이 대화에는 계획이 없습니다.",
     "noFile": "이 대화에서 작성된 파일이 없습니다.",
@@ -654,6 +652,13 @@
     "close": "닫기",
     "actions": "작업: {{count}}",
     "you": "나",
-    "plan": "계획"
+    "plan": "계획",
+    "compactions": "요약됨: {{count}}",
+    "older": "이전 메시지 ({{count}})",
+    "compacted": "Claude Code가 공간을 확보하기 위해 여기서 대화를 요약했습니다",
+    "compactedHelp": "위의 내용은 모두 그대로 읽을 수 있습니다. 아래는 Claude가 이어서 사용한 요약입니다.",
+    "seeAll": "모두 보기 ({{count}})",
+    "none": "아직 대화가 없습니다",
+    "unreadable": "기록을 읽을 수 없습니다"
   }
 }

@@ -18,8 +18,7 @@
     "health": "Zustand",
     "skills": "Skills",
     "night": "Nacht",
-    "client": "Kunde",
-    "conversations": "Unterhaltungen"
+    "client": "Kunde"
   },
   "mode": {
     "beginner": "Einsteiger",
@@ -642,7 +641,6 @@
     "chat": "Chat",
     "plans": "Pläne",
     "files": "Dateien",
-    "skipped": "Ältere Nachrichten nicht angezeigt: {{count}}",
     "nothing": "In dieser Unterhaltung gibt es nichts anzuzeigen.",
     "noPlan": "Kein Plan in dieser Unterhaltung.",
     "noFile": "Keine Datei in dieser Unterhaltung geschrieben.",
@@ -654,6 +652,13 @@
     "close": "Schließen",
     "actions": "Aktionen: {{count}}",
     "you": "Du",
-    "plan": "Plan"
+    "plan": "Plan",
+    "compactions": "Zusammengefasst: {{count}}",
+    "older": "Ältere Nachrichten ({{count}})",
+    "compacted": "Claude Code hat die Unterhaltung hier zusammengefasst, um Platz zu schaffen",
+    "compactedHelp": "Alles darüber bleibt lesbar. Hier ist die Zusammenfassung, mit der Claude weitergemacht hat.",
+    "seeAll": "Alle anzeigen ({{count}})",
+    "none": "Noch keine Unterhaltung",
+    "unreadable": "Verlauf konnte nicht gelesen werden"
   }
 }

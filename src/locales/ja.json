@@ -18,8 +18,7 @@
     "health": "状態",
     "skills": "スキル",
     "night": "夜間",
-    "client": "クライアント",
-    "conversations": "会話"
+    "client": "クライアント"
   },
   "mode": {
     "beginner": "ビギナー",
@@ -642,7 +641,6 @@
     "chat": "チャット",
     "plans": "プラン",
     "files": "ファイル",
-    "skipped": "表示されていない古いメッセージ：{{count}}",
     "nothing": "この会話に表示する内容はありません。",
     "noPlan": "この会話にプランはありません。",
     "noFile": "この会話で書かれたファイルはありません。",
@@ -654,6 +652,13 @@
     "close": "閉じる",
     "actions": "操作：{{count}}",
     "you": "あなた",
-    "plan": "プラン"
+    "plan": "プラン",
+    "compactions": "要約：{{count}}",
+    "older": "以前のメッセージ（{{count}}）",
+    "compacted": "Claude Code は容量を空けるため、ここで会話を要約しました",
+    "compactedHelp": "上の内容はすべて読めます。以下は Claude が続きに使った要約です。",
+    "seeAll": "すべて表示（{{count}}）",
+    "none": "まだ会話はありません",
+    "unreadable": "履歴を読み込めませんでした"
   }
 }

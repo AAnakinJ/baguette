@@ -11,7 +11,8 @@ import { Onboarding } from "./components/Onboarding";
 import { ProjectPicker } from "./components/ProjectPicker";
 import { TaskFlow } from "./components/TaskFlow";
 import { History } from "./components/History";
-import { Conversations } from "./components/Conversations";
+import { ConversationDetail, Conversations } from "./components/Conversations";
+import { ProjectTree } from "./components/ProjectTree";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { HealthPanel } from "./components/HealthPanel";
 import { SkillsPanel } from "./components/SkillsPanel";
@@ -20,7 +21,7 @@ import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
 
-type View = "task" | "open" | "history" | "conversations" | "client" | "night" | "settings" | "health" | "skills";
+type View = "task" | "open" | "history" | "conversations" | "conversation" | "client" | "night" | "settings" | "health" | "skills";
 
 export default function App() {
   const { t } = useTranslation();
@@ -30,12 +31,16 @@ export default function App() {
   const [view, setView] = useState<View>("task");
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [taskKey, setTaskKey] = useState(0);
+  const [openConv, setOpenConv] = useState<{ id: string; taskId: string | null } | null>(null);
+  // Bumped when conversations may have changed: the sidebar reads them again.
+  const [convReload, setConvReload] = useState(0);
   const [error, setError] = useState<unknown>(null);
 
   const refresh = useCallback(async () => {
     try {
       const s = await api.status();
       setStatus(s);
+      setConvReload((n) => n + 1);
       applyLanguage(s.settings.language);
       applyTheme(s.settings.theme ?? "auto");
     } catch (e) {
@@ -114,15 +119,22 @@ export default function App() {
       <aside className="sidebar">
         <nav aria-label={t("nav.projects")}>
           <h3>{t("nav.projects")}</h3>
-          <ul className="project-list">
-            {projects.map((p) => (
-              <li key={p.id}>
-                <button className={project?.project.id === p.id ? "active" : ""} onClick={() => openProject(p.path)} title={p.path}>
-                  {p.name}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ProjectTree
+            projects={projects}
+            currentId={project?.project.id ?? null}
+            openConvId={view === "conversation" ? (openConv?.id ?? null) : null}
+            reload={convReload}
+            onOpenProject={(p) => openProject(p.path)}
+            onOpenConversation={async (p, c) => {
+              if (project?.project.id !== p.id) await openProject(p.path);
+              setOpenConv({ id: c.id, taskId: c.task_id });
+              setView("conversation");
+            }}
+            onSeeAll={async (p) => {
+              if (project?.project.id !== p.id) await openProject(p.path);
+              setView("conversations");
+            }}
+          />
           <button className={`btn-ghost btn-block${view === "open" ? " active" : ""}`} onClick={() => setView("open")}>
             + {t("nav.openFolder")}
           </button>
@@ -141,9 +153,6 @@ export default function App() {
           </button>
           <button className={view === "history" ? "active" : ""} disabled={!project} onClick={() => setView("history")}>
             {t("nav.history")}
-          </button>
-          <button className={view === "conversations" ? "active" : ""} disabled={!project} onClick={() => setView("conversations")}>
-            {t("nav.conversations")}
           </button>
           <button className={view === "client" ? "active" : ""} disabled={!project} onClick={() => setView("client")}>
             {t("nav.client")}
@@ -193,6 +202,17 @@ export default function App() {
         ) : view === "conversations" ? (
           <Conversations
             project={project}
+            onOpen={(c) => {
+              setOpenConv({ id: c.id, taskId: c.task_id });
+              setView("conversation");
+            }}
+          />
+        ) : view === "conversation" && openConv ? (
+          <ConversationDetail
+            projectId={project.project.id}
+            id={openConv.id}
+            taskId={openConv.taskId}
+            onBack={() => setView("conversations")}
             onOpenTask={(id) => {
               setOpenTaskId(id);
               setView("task");

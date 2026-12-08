@@ -18,8 +18,7 @@
     "health": "Kesehatan",
     "skills": "Skill",
     "night": "Malam",
-    "client": "Klien",
-    "conversations": "Percakapan"
+    "client": "Klien"
   },
   "mode": {
     "beginner": "Pemula",
@@ -642,7 +641,6 @@
     "chat": "Obrolan",
     "plans": "Rencana",
     "files": "File",
-    "skipped": "Pesan lama yang tidak ditampilkan: {{count}}",
     "nothing": "Tidak ada yang bisa ditampilkan di percakapan ini.",
     "noPlan": "Tidak ada rencana di percakapan ini.",
     "noFile": "Tidak ada file yang ditulis di percakapan ini.",
@@ -654,6 +652,13 @@
     "close": "Tutup",
     "actions": "Tindakan: {{count}}",
     "you": "Kamu",
-    "plan": "Rencana"
+    "plan": "Rencana",
+    "compactions": "Diringkas: {{count}}",
+    "older": "Pesan lebih lama ({{count}})",
+    "compacted": "Claude Code meringkas percakapan di sini untuk mengosongkan ruang",
+    "compactedHelp": "Semua yang di atas tetap bisa dibaca. Berikut ringkasan yang dipakai Claude untuk melanjutkan.",
+    "seeAll": "Lihat semua ({{count}})",
+    "none": "Belum ada percakapan",
+    "unreadable": "Riwayat tidak bisa dibaca"
   }
 }

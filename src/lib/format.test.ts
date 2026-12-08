@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { direction, duration, minutes, moment, money, nextAt, percent, windowShare } from "./format";
+import { direction, duration, minutes, moment, money, nextAt, percent, shortDay, windowShare } from "./format";
 import type { Quote } from "./types";
 
 const eur = { currency: "eur" as const, usd_to_eur: 0.5 };
@@ -77,5 +77,15 @@ describe("moment", () => {
     expect(moment(tomorrow, "en", now)).toMatch(/^tomorrow /);
     expect(moment(tomorrow, "fr", now)).toMatch(/^demain /);
     expect(moment(new Date(2026, 11, 9, 9, 0).getTime() / 1000, "en", now)).toMatch(/Wed/);
+  });
+});
+
+describe("shortDay", () => {
+  it("shows the time today, the day this year, the full date before", () => {
+    const now = new Date(2026, 11, 8, 15, 0);
+    const at = (d: Date) => d.getTime() / 1000;
+    expect(shortDay(at(new Date(2026, 11, 8, 9, 5)), "en", now)).toMatch(/09:05|9:05/);
+    expect(shortDay(at(new Date(2026, 10, 2, 9, 5)), "en", now)).toBe("Nov 2");
+    expect(shortDay(at(new Date(2025, 10, 2, 9, 5)), "en", now)).toBe("Nov 2, 2025");
   });
 });

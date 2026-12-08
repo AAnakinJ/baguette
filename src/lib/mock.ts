@@ -102,9 +102,9 @@ const demoConversations: Conversation[] = [
   {
     id: "c0ffee01-demo",
     title: "Site pour ma boulangerie",
+    folder: "C:/Users/demo/Documents/bakery",
     started_at: Date.now() / 1000 - 3 * 86400,
     updated_at: Date.now() / 1000 - 3 * 86400 + 1800,
-    skipped: 0,
     files: [
       { path: demoPage, written: true, edits: 2, exists: true },
       { path: "C:/Users/demo/Documents/bakery/style.css", written: true, edits: 0, exists: true },
@@ -115,6 +115,7 @@ const demoConversations: Conversation[] = [
       { kind: "claude", text: "Je regarde d'abord le dossier, puis je te propose un plan.", at: Date.now() / 1000 - 3 * 86400 + 20 },
       { kind: "action", tool: "Bash", what: "List the files of the folder", at: Date.now() / 1000 - 3 * 86400 + 25 },
       { kind: "plan", text: "# Plan : site de la boulangerie\n\n## Pages\n1. **Accueil** : photo, horaires, adresse\n2. **Carte** : pains, viennoiseries, prix\n\n## Fichiers\n- `index.html`\n- `style.css`", at: Date.now() / 1000 - 3 * 86400 + 60 },
+      { kind: "compacted", text: "Résumé : le plan du site est approuvé (accueil + carte). Reste à écrire les pages.", at: Date.now() / 1000 - 3 * 86400 + 100 },
       { kind: "you", text: "Oui, vas-y", at: Date.now() / 1000 - 3 * 86400 + 120 },
       { kind: "steps", steps: [{ text: "Écrire la page d'accueil", status: "completed" }, { text: "Ajouter la carte", status: "completed" }, { text: "Vérifier sur téléphone", status: "in_progress" }], at: Date.now() / 1000 - 3 * 86400 + 130 },
       { kind: "action", tool: "Write", what: "index.html", at: Date.now() / 1000 - 3 * 86400 + 140 },
@@ -127,9 +128,9 @@ const demoConversations: Conversation[] = [
   {
     id: "c0ffee02-demo",
     title: "Corriger le menu sur téléphone",
+    folder: "C:/Users/demo/Documents/bakery",
     started_at: Date.now() / 1000 - 20 * 86400,
     updated_at: Date.now() / 1000 - 20 * 86400 + 600,
-    skipped: 0,
     files: [{ path: demoPage, written: false, edits: 1, exists: true }],
     entries: [
       { kind: "you", text: "Le menu dépasse sur mon téléphone", at: Date.now() / 1000 - 20 * 86400 },
@@ -137,13 +138,79 @@ const demoConversations: Conversation[] = [
       { kind: "claude", text: "Corrigé : le menu passe maintenant sur deux lignes.", at: Date.now() / 1000 - 20 * 86400 + 90 },
     ],
   },
+  {
+    id: "c0ffee10-demo",
+    title: "Site pour ma boulangerie",
+    folder: "C:/Users/demo/Documents/bakery",
+    started_at: Date.now() / 1000 - 1 * 86400,
+    updated_at: Date.now() / 1000 - 1 * 86400 + 900,
+    files: [],
+    entries: [
+      { kind: "you", text: "Ajoute les prix des viennoiseries", at: Date.now() / 1000 - 1 * 86400 },
+      { kind: "claude", text: "C'est fait.", at: Date.now() / 1000 - 1 * 86400 + 60 },
+    ],
+  },
+  {
+    id: "c0ffee11-demo",
+    title: "Site pour ma boulangerie",
+    folder: "C:/Users/demo/Documents/bakery",
+    started_at: Date.now() / 1000 - 2 * 86400,
+    updated_at: Date.now() / 1000 - 2 * 86400 + 900,
+    files: [],
+    entries: [
+      { kind: "you", text: "Mets la photo de la vitrine en haut", at: Date.now() / 1000 - 2 * 86400 },
+      { kind: "claude", text: "C'est fait.", at: Date.now() / 1000 - 2 * 86400 + 60 },
+    ],
+  },
+  {
+    id: "c0ffee12-demo",
+    title: "Site pour ma boulangerie",
+    folder: "C:/Users/demo/Documents/bakery",
+    started_at: Date.now() / 1000 - 6 * 86400,
+    updated_at: Date.now() / 1000 - 6 * 86400 + 900,
+    files: [],
+    entries: [
+      { kind: "you", text: "Le plan d'accès ne s'affiche pas", at: Date.now() / 1000 - 6 * 86400 },
+      { kind: "claude", text: "C'est fait.", at: Date.now() / 1000 - 6 * 86400 + 60 },
+    ],
+  },
+  {
+    id: "c0ffee13-demo",
+    title: "Site pour ma boulangerie",
+    folder: "C:/Users/demo/Documents/bakery",
+    started_at: Date.now() / 1000 - 9 * 86400,
+    updated_at: Date.now() / 1000 - 9 * 86400 + 900,
+    files: [],
+    entries: [
+      { kind: "you", text: "Change la couleur des boutons", at: Date.now() / 1000 - 9 * 86400 },
+      { kind: "claude", text: "C'est fait.", at: Date.now() / 1000 - 9 * 86400 + 60 },
+    ],
+  },
+  {
+    id: "c0ffee14-demo",
+    title: "Site pour ma boulangerie",
+    folder: "C:/Users/demo/Documents/bakery",
+    started_at: Date.now() / 1000 - 12 * 86400,
+    updated_at: Date.now() / 1000 - 12 * 86400 + 900,
+    files: [],
+    entries: [
+      { kind: "you", text: "Ajoute les horaires du dimanche", at: Date.now() / 1000 - 12 * 86400 },
+      { kind: "claude", text: "C'est fait.", at: Date.now() / 1000 - 12 * 86400 + 60 },
+    ],
+  },
 ];
 
 function conversationsView(projectId: string): ConversationsView {
-  const items = demoConversations.map(({ entries: _e, files: _f, skipped: _s, ...c }) => ({ ...c, size_bytes: 48_000, task_id: null as string | null }));
+  const items = demoConversations.map(({ entries, files: _f, ...c }) => ({
+    ...c,
+    subtitle: [...entries].reverse().find((e) => e.kind === "you")?.text ?? null,
+    compactions: entries.filter((e) => e.kind === "compacted").length,
+    size_bytes: 48_000,
+    task_id: null as string | null,
+  }));
   for (const t of tasks.values()) {
     if (t.project_id !== projectId) continue;
-    items.push({ id: `task-${t.id}`, title: t.request, started_at: t.created_at, updated_at: t.finished_at ?? t.created_at, size_bytes: 120_000, task_id: t.id });
+    items.push({ id: `task-${t.id}`, title: t.request, subtitle: null, started_at: t.created_at, updated_at: t.finished_at ?? t.created_at, size_bytes: 120_000, compactions: 0, folder: "", task_id: t.id });
   }
   items.sort((a, b) => b.updated_at - a.updated_at);
   return { items, keep_days: keepDays };
@@ -159,7 +226,7 @@ function conversationOf(id: string): Conversation {
     title: t.request,
     started_at: t.created_at,
     updated_at: t.finished_at ?? t.created_at,
-    skipped: 0,
+    folder: "",
     files: [],
     entries: [
       { kind: "you", text: t.prompt ?? t.request, at: t.created_at },
