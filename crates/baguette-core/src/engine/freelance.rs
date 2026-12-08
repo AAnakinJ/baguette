@@ -254,6 +254,7 @@ mod tests {
             calibrated: false,
             samples: 0,
             quota: None,
+            from_history: false,
         }
     }
 

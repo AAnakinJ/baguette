@@ -23,6 +23,24 @@ export interface Irreversible {
 }
 
 export type SkillPolicy = "strict" | "standard" | "open";
+/** Skills suggested for each kind of project: not at all, suggested, or installed by Baguette. */
+export type SkillSuggest = "off" | "suggest" | "auto";
+
+export interface SkillSuggestion {
+  id: string;
+  source: string;
+  license: string;
+  url: string;
+  installed: boolean;
+}
+
+export interface SkillOutcome {
+  id: string;
+  path: string | null;
+  report: ScanReport | null;
+  /** "skill_blocked_by_policy", "skill_exists", "download_failed"... */
+  error: string | null;
+}
 
 export type Theme = "auto" | "light" | "black";
 
@@ -39,6 +57,7 @@ export interface Settings {
   caps: Caps;
   irreversible: Irreversible;
   skill_policy: SkillPolicy;
+  skill_suggest?: SkillSuggest;
   screenshots: boolean;
   auto_retry: boolean;
   /** Express path for small precise requests in projects with tests. */
@@ -450,6 +469,8 @@ export interface Quote {
   calibrated: boolean;
   samples: number;
   quota: QuotaEstimate | null;
+  /** Calibrated on the person's Claude Code history, before Baguette measured tasks of its own. */
+  from_history?: boolean;
 }
 
 export type CapReason = "task_cap" | "day_cap" | "month_cap";

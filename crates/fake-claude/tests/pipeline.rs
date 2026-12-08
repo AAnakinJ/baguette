@@ -1163,6 +1163,36 @@ async fn continue_a_conversation_had_without_baguette() {
 }
 
 #[tokio::test]
+async fn the_first_quote_knows_what_the_history_costs() {
+    let scenario = json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}, "text": "Page created."}
+    });
+    let e = env(scenario);
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let prior = p.start(&project, "Add a footer", rx.clone()).await.unwrap().quote.unwrap();
+    assert!(!prior.calibrated && !prior.from_history);
+
+    // The person's conversations cost about half of the profile.
+    e.store.set_history_calibration(&[0.4, 0.5, 0.5, 0.6, 0.5]).unwrap();
+    let history = p.start(&project, "Add a footer", rx.clone()).await.unwrap().quote.unwrap();
+    assert!(history.calibrated && history.from_history);
+    assert!(history.likely_usd < prior.likely_usd);
+
+    // Tasks measured by Baguette itself come first.
+    for _ in 0..3 {
+        e.store.add_calibration("small", 2.0).unwrap();
+    }
+    let own = p.start(&project, "Add a footer", rx.clone()).await.unwrap().quote.unwrap();
+    assert!(own.calibrated && !own.from_history);
+    assert!(own.likely_usd > prior.likely_usd);
+}
+
+#[tokio::test]
 async fn start_fresh_from_a_summary() {
     let e = env(json!({
         "grill": {"ready": true, "questions": []},

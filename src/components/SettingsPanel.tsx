@@ -148,6 +148,20 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
         </label>
         <small className="muted">{t("settings.notifyHelp")}</small>
         <div className="field">
+          <span>{t("skills.suggest.mode")}</span>
+          <Segmented
+            label={t("skills.suggest.mode")}
+            value={draft.skill_suggest ?? "suggest"}
+            options={[
+              { value: "off", label: t("skills.suggest.off") },
+              { value: "suggest", label: t("skills.suggest.suggest") },
+              { value: "auto", label: t("skills.suggest.auto") },
+            ]}
+            onChange={(v) => set("skill_suggest", v)}
+          />
+          <small className="muted">{draft.skill_suggest === "auto" ? t("skills.suggest.autoHelp") : t("skills.suggest.settingHelp")}</small>
+        </div>
+        <div className="field">
           <span>{t("settings.autonomy")}</span>
           <div className="choice-grid three">
             {(["careful", "balanced", "autopilot"] as Autonomy[]).map((a) => (

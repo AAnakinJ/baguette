@@ -1,35 +1,6 @@
 // Calls into the Rust backend. Outside Tauri (plain browser preview, UI tests) a mock
 // backend answers instead, so every screen can be shown without Claude Code.
-import type {
-  Answer,
-  ApiError,
-  AppStatus,
-  DoctorItem,
-  ScanReport,
-  Snapshot,
-  LiveEvent,
-  ClientQuote,
-  Conversation,
-  ConversationsView,
-  ConvMeta,
-  SearchHit,
-  FreelanceProfile,
-  LicenceView,
-  RefreshRequest,
-  Statement,
-  MemoryItem,
-  NightOptions,
-  NightReport,
-  NightView,
-  PastProject,
-  Project,
-  ProjectView,
-  RouteOverrides,
-  Settings,
-  TaskRecord,
-  WaitWhen,
-  WaitingView,
-} from "./types";
+import type { Answer, ApiError, AppStatus, DoctorItem, ScanReport, Snapshot, LiveEvent, ClientQuote, Conversation, ConversationsView, ConvMeta, SearchHit, FreelanceProfile, LicenceView, RefreshRequest, Statement, MemoryItem, NightOptions, NightReport, NightView, PastProject, Project, ProjectView, RouteOverrides, Settings, TaskRecord, WaitWhen, WaitingView, SkillSuggestion, SkillOutcome } from "./types";
 import { mock } from "./mock";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -132,6 +103,8 @@ export const api = {
   timelineRestore: (projectId: string, snapshotId: string) => call<string>("timeline_restore", { projectId, snapshotId }),
   skillScan: (path: string) => call<ScanReport>("skill_scan", { path }),
   skillInstall: (path: string, projectId: string | null) => call<string>("skill_install", { path, projectId }),
+  skillsSuggested: (projectId: string) => call<SkillSuggestion[]>("skills_suggested", { projectId }),
+  skillsInstallSuggested: (projectId: string, ids: string[]) => call<SkillOutcome[]>("skills_install_suggested", { projectId, ids }),
   // Phase 4
   taskScreenshot: (path: string) => call<string>("task_screenshot", { path }),
   nightGet: () => call<NightView>("night_get"),

@@ -108,6 +108,7 @@
     "estimateNote": "Perkiraan berdasarkan ukuran tugas.",
     "estimateUnmeasured": "Kapasitas pasti langganan Anda belum diketahui: bagiannya adalah perkiraan.",
     "calibrated": "Disesuaikan dengan {{count}} tugas terakhir Anda.",
+    "calibratedHistory": "Disesuaikan dengan biaya awal {{count}} percakapan Claude Code terakhir Anda.",
     "capOk": "Masih dalam batas Anda. Tugas berhenti otomatis jika mencapai {{cap}}.",
     "capWarn": "Perkiraan bisa mencapai batas Anda ({{cap}}): tugas akan dihentikan.",
     "capBlocked": "Perkiraan ini melebihi sisa batas Anda ({{cap}}). Naikkan batas di Pengaturan atau perkecil permintaan.",
@@ -402,6 +403,45 @@
       "permissions": "Meminta izin yang luas",
       "hidden_text": "Karakter tak terlihat",
       "binary": "Berisi file yang dapat dieksekusi"
+    },
+    "suggest": {
+      "title": "Skill yang disarankan untuk proyek ini",
+      "intro": "Dipilih untuk jenis proyek ini, diambil dari repositori resmi pembuatnya (Anthropic, Unity) pada versi yang tetap. Antivirus membaca masing-masing sebelum dipasang di proyek; Claude Code hanya memuat skill saat sebuah permintaan membutuhkannya.",
+      "mode": "Skill yang disarankan",
+      "off": "Jangan sarankan",
+      "suggest": "Sarankan ke saya",
+      "auto": "Pasang otomatis",
+      "autoHelp": "Saat proyek dibuka, Baguette mengunduh dan memasang sendiri skill yang disarankan dan diterima antivirus.",
+      "none": "Belum ada skill yang disarankan untuk jenis proyek ini.",
+      "install": "Pasang",
+      "installAll": "Pasang semua ({{count}})",
+      "installing": "Mengunduh dan memeriksa…",
+      "installed": "Terpasang",
+      "read": "Baca",
+      "blocked": "Ditolak antivirus ({{score}}/100).",
+      "failed": "Tidak bisa mengunduh. Periksa koneksi internet Anda.",
+      "banner": "Skill yang disarankan untuk proyek ini: {{names}}.",
+      "bannerAuto": "Skill yang dipasang otomatis untuk proyek ini: {{count}}.",
+      "bannerRefused": "Ditolak antivirus: {{count}}.",
+      "see": "Lihat",
+      "later": "Nanti",
+      "settingHelp": "Skill yang sesuai dengan jenis setiap proyek (web, dokumen, Unity…), dari repositori resmi pembuatnya dan diperiksa antivirus."
+    },
+    "source": {
+      "anthropic": "Anthropic",
+      "unity": "Unity"
+    },
+    "catalog": {
+      "frontend-design": "Halaman web dengan desain yang rapi dan orisinal.",
+      "webapp-testing": "Menguji aplikasi web di browser sungguhan (Playwright).",
+      "docx": "Membuat dan mengedit dokumen Word.",
+      "pdf": "Membaca, mengisi, dan membuat file PDF.",
+      "xlsx": "Membuat dan mengedit spreadsheet Excel.",
+      "pptx": "Membuat dan mengedit presentasi PowerPoint.",
+      "unity-pipeline": "Mengendalikan editor Unity: kompilasi, menjalankan tes, mode Play, tangkapan layar.",
+      "project-auditor-fixes": "Mengaudit proyek Unity dan memperbaiki masalah sedikit demi sedikit.",
+      "fix-3d-physics-collisions": "Memperbaiki tabrakan, trigger, dan raycast 3D.",
+      "create-ui": "Membuat menu, HUD, dan jendela editor Unity."
     }
   },
   "night": {
