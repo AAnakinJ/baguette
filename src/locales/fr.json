@@ -277,7 +277,9 @@
     "theme": "Thème",
     "themeAuto": "Automatique",
     "themeLight": "Clair",
-    "themeBlack": "Noir"
+    "themeBlack": "Noir",
+    "notify": "Me prévenir quand une tâche finit ou qu'une demande en attente part",
+    "notifyHelp": "Une notification de ton système, seulement quand Baguette n'est pas devant toi."
   },
   "errors": {
     "claude_not_found": "Claude Code est introuvable sur cet ordinateur.",
@@ -659,6 +661,41 @@
     "compactedHelp": "Tout ce qui est au-dessus reste lisible. Voici le résumé à partir duquel Claude a continué.",
     "seeAll": "Tout voir ({{count}})",
     "none": "Pas encore de conversation",
-    "unreadable": "Impossible de lire l'historique"
+    "unreadable": "Impossible de lire l'historique",
+    "tokens": "{{tokens}} tokens",
+    "tokensHelp": "Tous les tokens des réponses de Claude, cache compris (ce qui compte dans tes limites d'utilisation), et ce qu'ils coûteraient au prix de l'API.",
+    "projectTotal": "Ce projet : {{tokens}} tokens · {{cost}} au prix de l'API",
+    "tokensDetail": "{{tokens}} tokens : {{input}} lus pour la première fois, {{output}} écrits par Claude, {{read}} relus depuis le cache, {{written}} mis en cache · {{cost}} au prix de l'API",
+    "menu": "Options",
+    "rename": "Renommer",
+    "renameSave": "OK",
+    "renameReset": "Nom d'origine",
+    "renameResetHelp": "Remet le nom que Claude Code lui avait donné",
+    "pin": "Épingler en haut",
+    "unpin": "Désépingler",
+    "pinned": "Épinglée",
+    "hide": "Masquer",
+    "unhide": "Afficher à nouveau",
+    "hiddenTag": "masquée",
+    "showHidden": "Montrer les masquées ({{count}})",
+    "searchAll": "Chercher dans les conversations…",
+    "searchResults": "Conversations qui parlent de « {{query}} »",
+    "searchShort": "Tape au moins 2 lettres.",
+    "searching": "Recherche dans toutes les conversations…",
+    "searchNone": "Rien trouvé dans les conversations de tes projets.",
+    "searchCount": "messages : {{count}}",
+    "continueTitle": "Continuer ici",
+    "continueHelp": "Écris la suite : Baguette reprend cette conversation là où elle s'est arrêtée (Claude se souvient de tout ce qui y a été dit), avec son devis et ses vérifications habituels. Plus la conversation est longue, plus la reprise coûte.",
+    "continuePlaceholder": "Ce que tu veux maintenant…",
+    "continueButton": "Préparer",
+    "continuePreparing": "Préparation…"
+  },
+  "notice": {
+    "task_done": "Tâche finie",
+    "task_failed": "Tâche pas tout à fait réussie",
+    "answered": "Réponse prête",
+    "waiting_sent": "Demande en attente envoyée",
+    "waiting_failed": "Une demande en attente n'a pas pu partir",
+    "night_done": "Travail de nuit terminé : {{count}} tâches"
   }
 }

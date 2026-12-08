@@ -277,7 +277,9 @@
     "theme": "Theme",
     "themeAuto": "Automatic",
     "themeLight": "Light",
-    "themeBlack": "Black"
+    "themeBlack": "Black",
+    "notify": "Tell me when a task finishes or a waiting request goes out",
+    "notifyHelp": "A notification from your system, only when Baguette is not in front of you."
   },
   "errors": {
     "claude_not_found": "Claude Code was not found on this computer.",
@@ -659,6 +661,41 @@
     "compactedHelp": "Everything above stays readable. Below is the summary Claude continued from.",
     "seeAll": "See all ({{count}})",
     "none": "No conversation yet",
-    "unreadable": "Could not read the history"
+    "unreadable": "Could not read the history",
+    "tokens": "{{tokens}} tokens",
+    "tokensHelp": "Every token of Claude's answers, cache included (what counts against your usage limits), and what they would cost at the API list price.",
+    "projectTotal": "This project: {{tokens}} tokens · {{cost}} at the API price",
+    "tokensDetail": "{{tokens}} tokens: {{input}} read new, {{output}} written by Claude, {{read}} re-read from cache, {{written}} put in cache · {{cost}} at the API price",
+    "menu": "Options",
+    "rename": "Rename",
+    "renameSave": "OK",
+    "renameReset": "Original name",
+    "renameResetHelp": "Gives back the name Claude Code gave it",
+    "pin": "Pin to the top",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "hide": "Hide",
+    "unhide": "Show again",
+    "hiddenTag": "hidden",
+    "showHidden": "Show the hidden ones ({{count}})",
+    "searchAll": "Search all conversations…",
+    "searchResults": "Conversations that say “{{query}}”",
+    "searchShort": "Type at least 2 letters.",
+    "searching": "Searching every conversation…",
+    "searchNone": "Nothing found in the conversations of your projects.",
+    "searchCount": "messages: {{count}}",
+    "continueTitle": "Continue here",
+    "continueHelp": "Write what comes next: Baguette picks this conversation up where it stopped (Claude remembers everything said in it), with its usual quote and checks. The longer the conversation, the more resuming it costs.",
+    "continuePlaceholder": "What you want now…",
+    "continueButton": "Prepare",
+    "continuePreparing": "Preparing…"
+  },
+  "notice": {
+    "task_done": "Task finished",
+    "task_failed": "Task not fully done",
+    "answered": "Answer ready",
+    "waiting_sent": "Waiting request sent",
+    "waiting_failed": "A waiting request could not go out",
+    "night_done": "Night work finished: {{count}} tasks"
   }
 }

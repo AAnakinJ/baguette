@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, applyTheme, openUrl, pickFolder } from "./lib/api";
+import { api, applyTheme, notifyDesktop, on, openUrl, pickFolder } from "./lib/api";
 import { feedbackUrl } from "./lib/feedback";
 import { syncLicence } from "./lib/licence";
-import type { AppStatus, Project, ProjectView, Settings } from "./lib/types";
+import type { AppStatus, Notice, Project, ProjectView, Settings } from "./lib/types";
 import { applyLanguage } from "./i18n";
 import { ErrorBanner, Spinner } from "./lib/ui";
 import { Header } from "./components/Header";
@@ -11,7 +11,7 @@ import { Onboarding } from "./components/Onboarding";
 import { ProjectPicker } from "./components/ProjectPicker";
 import { TaskFlow } from "./components/TaskFlow";
 import { History } from "./components/History";
-import { ConversationDetail, Conversations } from "./components/Conversations";
+import { ConversationDetail, Conversations, SearchResults } from "./components/Conversations";
 import { ProjectTree } from "./components/ProjectTree";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { HealthPanel } from "./components/HealthPanel";
@@ -21,7 +21,7 @@ import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
 
-type View = "task" | "open" | "history" | "conversations" | "conversation" | "client" | "night" | "settings" | "health" | "skills";
+type View = "task" | "open" | "history" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills";
 
 export default function App() {
   const { t } = useTranslation();
@@ -34,6 +34,9 @@ export default function App() {
   const [openConv, setOpenConv] = useState<{ id: string; taskId: string | null } | null>(null);
   // Bumped when conversations may have changed: the sidebar reads them again.
   const [convReload, setConvReload] = useState(0);
+  const bumpConvs = useCallback(() => setConvReload((n) => n + 1), []);
+  const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState("");
   const [error, setError] = useState<unknown>(null);
 
   const refresh = useCallback(async () => {
@@ -65,6 +68,25 @@ export default function App() {
       stale = true;
     };
   }, [refresh]);
+
+  // A task finished, a waiting request went out: a desktop notification when Baguette is not in
+  // front (the setting can turn it off).
+  const notifyOn = status?.settings.notify !== false;
+  useEffect(() => {
+    if (!notifyOn) return;
+    let off: (() => void) | undefined;
+    let gone = false;
+    void on<Notice>("notice", (n) => {
+      setConvReload((k) => k + 1);
+      if (document.hasFocus()) return;
+      const title = n.kind === "night_done" ? t("notice.night_done", { count: Number(n.title) }) : t(`notice.${n.kind}`);
+      void notifyDesktop(title, n.kind === "night_done" ? "Baguette" : n.title);
+    }).then((f) => (gone ? f() : (off = f)));
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, [notifyOn, t]);
 
   const saveSettings = useCallback(
     async (next: Settings) => {
@@ -119,11 +141,24 @@ export default function App() {
       <aside className="sidebar">
         <nav aria-label={t("nav.projects")}>
           <h3>{t("nav.projects")}</h3>
+          <form
+            className="sidebar-search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (search.trim().length < 2) return;
+              setSearched(search.trim());
+              setView("search");
+            }}
+          >
+            <input type="search" value={search} placeholder={t("conversations.searchAll")} aria-label={t("conversations.searchAll")} onChange={(e) => setSearch(e.target.value)} />
+          </form>
           <ProjectTree
             projects={projects}
             currentId={project?.project.id ?? null}
             openConvId={view === "conversation" ? (openConv?.id ?? null) : null}
             reload={convReload}
+            onChanged={bumpConvs}
             onOpenProject={(p) => openProject(p.path)}
             onOpenConversation={async (p, c) => {
               if (project?.project.id !== p.id) await openProject(p.path);
@@ -199,9 +234,23 @@ export default function App() {
           <ProjectPicker projects={projects} onPick={chooseFolder} onOpen={openProject} onHide={hideProject} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
+        ) : view === "search" ? (
+          <SearchResults
+            query={searched}
+            onOpen={async (hit) => {
+              if (project?.project.id !== hit.project_id) {
+                const p = projects.find((x) => x.id === hit.project_id);
+                if (p) await openProject(p.path);
+              }
+              setOpenConv({ id: hit.id, taskId: null });
+              setView("conversation");
+            }}
+          />
         ) : view === "conversations" ? (
           <Conversations
             project={project}
+            reload={convReload}
+            onChanged={bumpConvs}
             onOpen={(c) => {
               setOpenConv({ id: c.id, taskId: c.task_id });
               setView("conversation");

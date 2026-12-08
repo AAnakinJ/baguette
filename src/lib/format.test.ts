@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { direction, duration, minutes, moment, money, nextAt, percent, shortDay, windowShare } from "./format";
+import { compact, direction, dollars, duration, minutes, moment, money, nextAt, percent, shortDay, windowShare } from "./format";
 import type { Quote } from "./types";
 
 const eur = { currency: "eur" as const, usd_to_eur: 0.5 };
@@ -87,5 +87,15 @@ describe("shortDay", () => {
     expect(shortDay(at(new Date(2026, 11, 8, 9, 5)), "en", now)).toMatch(/09:05|9:05/);
     expect(shortDay(at(new Date(2026, 10, 2, 9, 5)), "en", now)).toBe("Nov 2");
     expect(shortDay(at(new Date(2025, 10, 2, 9, 5)), "en", now)).toBe("Nov 2, 2025");
+  });
+});
+
+describe("compact", () => {
+  it("writes big token counts short, in the user's language", () => {
+    expect(compact(950, "en")).toBe("950");
+    expect(compact(6_187_923_358, "en")).toBe("6.2B");
+    expect(compact(12_400, "fr").replace(/\s/g, " ")).toBe("12,4 k");
+    expect(dollars(0.4236, "en")).toBe("$0.42");
+    expect(dollars(2345.6, "en")).toBe("$2,346");
   });
 });

@@ -277,7 +277,9 @@
     "theme": "المظهر",
     "themeAuto": "تلقائي",
     "themeLight": "فاتح",
-    "themeBlack": "أسود"
+    "themeBlack": "أسود",
+    "notify": "أعلمني عندما تنتهي مهمة أو يُرسل طلب منتظر",
+    "notifyHelp": "إشعار من نظامك، فقط عندما لا يكون Baguette في الواجهة."
   },
   "errors": {
     "claude_not_found": "لم يتم العثور على Claude Code على هذا الجهاز.",
@@ -659,6 +661,41 @@
     "compactedHelp": "كل ما فوق يبقى قابلًا للقراءة. وفيما يلي الملخّص الذي تابع منه Claude.",
     "seeAll": "عرض الكل ({{count}})",
     "none": "لا توجد محادثات بعد",
-    "unreadable": "تعذّرت قراءة السجل"
+    "unreadable": "تعذّرت قراءة السجل",
+    "tokens": "{{tokens}} رمز",
+    "tokensHelp": "كل رموز إجابات Claude، بما فيها الذاكرة المؤقتة (ما يُحسب ضمن حدود استخدامك)، وكم ستكلّف بسعر واجهة API.",
+    "projectTotal": "هذا المشروع: {{tokens}} رمز · {{cost}} بسعر API",
+    "tokensDetail": "{{tokens}} رمز: {{input}} قُرئت لأول مرة، {{output}} كتبها Claude، {{read}} أُعيدت قراءتها من الذاكرة المؤقتة، {{written}} وُضعت فيها · {{cost}} بسعر API",
+    "menu": "خيارات",
+    "rename": "إعادة التسمية",
+    "renameSave": "موافق",
+    "renameReset": "الاسم الأصلي",
+    "renameResetHelp": "يعيد الاسم الذي أعطاه Claude Code",
+    "pin": "تثبيت في الأعلى",
+    "unpin": "إلغاء التثبيت",
+    "pinned": "مثبّتة",
+    "hide": "إخفاء",
+    "unhide": "إظهار من جديد",
+    "hiddenTag": "مخفية",
+    "showHidden": "عرض المخفية ({{count}})",
+    "searchAll": "البحث في المحادثات…",
+    "searchResults": "محادثات تذكر «{{query}}»",
+    "searchShort": "اكتب حرفين على الأقل.",
+    "searching": "جارٍ البحث في كل المحادثات…",
+    "searchNone": "لم يُعثر على شيء في محادثات مشاريعك.",
+    "searchCount": "الرسائل: {{count}}",
+    "continueTitle": "المتابعة هنا",
+    "continueHelp": "اكتب ما يلي: يستأنف Baguette هذه المحادثة من حيث توقفت (يتذكر Claude كل ما قيل فيها)، مع التقدير والفحوص المعتادة. كلما طالت المحادثة، زادت تكلفة استئنافها.",
+    "continuePlaceholder": "ما تريده الآن…",
+    "continueButton": "تحضير",
+    "continuePreparing": "جارٍ التحضير…"
+  },
+  "notice": {
+    "task_done": "انتهت المهمة",
+    "task_failed": "لم تكتمل المهمة تمامًا",
+    "answered": "الإجابة جاهزة",
+    "waiting_sent": "أُرسل الطلب المنتظر",
+    "waiting_failed": "تعذّر إرسال طلب منتظر",
+    "night_done": "انتهى العمل الليلي: {{count}} مهام"
   }
 }

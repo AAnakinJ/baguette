@@ -277,7 +277,9 @@
     "theme": "Tema",
     "themeAuto": "Otomatis",
     "themeLight": "Terang",
-    "themeBlack": "Hitam"
+    "themeBlack": "Hitam",
+    "notify": "Beri tahu saya saat tugas selesai atau permintaan yang menunggu dikirim",
+    "notifyHelp": "Notifikasi dari sistem Anda, hanya saat Baguette tidak sedang di depan."
   },
   "errors": {
     "claude_not_found": "Claude Code tidak ditemukan di komputer ini.",
@@ -659,6 +661,41 @@
     "compactedHelp": "Semua yang di atas tetap bisa dibaca. Berikut ringkasan yang dipakai Claude untuk melanjutkan.",
     "seeAll": "Lihat semua ({{count}})",
     "none": "Belum ada percakapan",
-    "unreadable": "Riwayat tidak bisa dibaca"
+    "unreadable": "Riwayat tidak bisa dibaca",
+    "tokens": "{{tokens}} token",
+    "tokensHelp": "Semua token jawaban Claude, termasuk cache (yang dihitung dalam batas pemakaian Anda), dan biayanya dengan harga daftar API.",
+    "projectTotal": "Proyek ini: {{tokens}} token · {{cost}} dengan harga API",
+    "tokensDetail": "{{tokens}} token: {{input}} dibaca pertama kali, {{output}} ditulis Claude, {{read}} dibaca ulang dari cache, {{written}} disimpan ke cache · {{cost}} dengan harga API",
+    "menu": "Opsi",
+    "rename": "Ganti nama",
+    "renameSave": "OK",
+    "renameReset": "Nama asli",
+    "renameResetHelp": "Mengembalikan nama dari Claude Code",
+    "pin": "Sematkan di atas",
+    "unpin": "Lepas sematan",
+    "pinned": "Disematkan",
+    "hide": "Sembunyikan",
+    "unhide": "Tampilkan lagi",
+    "hiddenTag": "disembunyikan",
+    "showHidden": "Tampilkan yang disembunyikan ({{count}})",
+    "searchAll": "Cari di percakapan…",
+    "searchResults": "Percakapan yang menyebut “{{query}}”",
+    "searchShort": "Ketik minimal 2 huruf.",
+    "searching": "Mencari di semua percakapan…",
+    "searchNone": "Tidak ditemukan di percakapan proyek Anda.",
+    "searchCount": "pesan: {{count}}",
+    "continueTitle": "Lanjutkan di sini",
+    "continueHelp": "Tulis lanjutannya: Baguette melanjutkan percakapan ini dari tempat berhentinya (Claude ingat semua yang dibicarakan di dalamnya), dengan perkiraan biaya dan pemeriksaan seperti biasa. Makin panjang percakapannya, makin mahal melanjutkannya.",
+    "continuePlaceholder": "Yang Anda inginkan sekarang…",
+    "continueButton": "Siapkan",
+    "continuePreparing": "Menyiapkan…"
+  },
+  "notice": {
+    "task_done": "Tugas selesai",
+    "task_failed": "Tugas belum sepenuhnya berhasil",
+    "answered": "Jawaban siap",
+    "waiting_sent": "Permintaan yang menunggu terkirim",
+    "waiting_failed": "Permintaan yang menunggu tidak bisa dikirim",
+    "night_done": "Kerja malam selesai: {{count}} tugas"
   }
 }

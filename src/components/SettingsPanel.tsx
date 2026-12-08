@@ -142,6 +142,11 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
             onChange={(v) => set("theme", v)}
           />
         </div>
+        <label className="toggle">
+          <input type="checkbox" checked={draft.notify ?? true} onChange={(e) => set("notify", e.target.checked)} />
+          <span>{t("settings.notify")}</span>
+        </label>
+        <small className="muted">{t("settings.notifyHelp")}</small>
         <div className="field">
           <span>{t("settings.autonomy")}</span>
           <div className="choice-grid three">

@@ -366,6 +366,15 @@ pub fn follow_up_context(parent: &super::task::TaskRecord) -> String {
     )
 }
 
+/// What the helper calls must know when a request continues a Claude Code conversation that
+/// Baguette did not run.
+pub fn conversation_context(title: &str) -> String {
+    format!(
+        "(This request continues an earlier Claude Code conversation in this project, \"{}\", in the same session: the agent remembers what was said and done in it.)",
+        title.chars().take(200).collect::<String>()
+    )
+}
+
 /// Sent in the same session after a usage limit or an outage cut the run short.
 pub fn resume_after_limit(lang: &str) -> String {
     format!(

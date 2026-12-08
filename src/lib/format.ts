@@ -103,3 +103,13 @@ export const RTL_LANGUAGES = new Set(["ar"]);
 export function direction(lang: string): "rtl" | "ltr" {
   return RTL_LANGUAGES.has(lang) ? "rtl" : "ltr";
 }
+
+/** A large count, short: "950", "12 k", "6,2 Md" (French), "6.2B" (English). */
+export function compact(n: number, lang: string): string {
+  return new Intl.NumberFormat(locale(lang), { notation: "compact", maximumFractionDigits: 1 }).format(n);
+}
+
+/** Dollars at the API list price, short: "$0.42", "$1,234". */
+export function dollars(usd: number, lang: string): string {
+  return new Intl.NumberFormat(locale(lang), { style: "currency", currency: "USD", maximumFractionDigits: usd < 10 ? 2 : 0 }).format(usd);
+}

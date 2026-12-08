@@ -277,7 +277,9 @@
     "theme": "थीम",
     "themeAuto": "स्वचालित",
     "themeLight": "हल्की",
-    "themeBlack": "काली"
+    "themeBlack": "काली",
+    "notify": "कोई काम पूरा होने या रुका अनुरोध भेजे जाने पर मुझे बताएँ",
+    "notifyHelp": "आपके सिस्टम की सूचना, सिर्फ़ तब जब Baguette सामने न हो।"
   },
   "errors": {
     "claude_not_found": "इस कंप्यूटर पर Claude Code नहीं मिला।",
@@ -659,6 +661,41 @@
     "compactedHelp": "ऊपर का सब कुछ पढ़ा जा सकता है। नीचे वह सारांश है जिससे Claude ने आगे काम किया।",
     "seeAll": "सभी देखें ({{count}})",
     "none": "अभी कोई बातचीत नहीं",
-    "unreadable": "इतिहास नहीं पढ़ा जा सका"
+    "unreadable": "इतिहास नहीं पढ़ा जा सका",
+    "tokens": "{{tokens}} टोकन",
+    "tokensHelp": "Claude के जवाबों के सभी टोकन, कैश समेत (जो आपकी उपयोग सीमा में गिने जाते हैं), और API की सूची कीमत पर उनका खर्च।",
+    "projectTotal": "यह प्रोजेक्ट: {{tokens}} टोकन · API कीमत पर {{cost}}",
+    "tokensDetail": "{{tokens}} टोकन: {{input}} पहली बार पढ़े, {{output}} Claude ने लिखे, {{read}} कैश से दोबारा पढ़े, {{written}} कैश में रखे · API कीमत पर {{cost}}",
+    "menu": "विकल्प",
+    "rename": "नाम बदलें",
+    "renameSave": "ठीक है",
+    "renameReset": "मूल नाम",
+    "renameResetHelp": "Claude Code का दिया नाम वापस लाता है",
+    "pin": "ऊपर पिन करें",
+    "unpin": "पिन हटाएँ",
+    "pinned": "पिन की गई",
+    "hide": "छिपाएँ",
+    "unhide": "फिर दिखाएँ",
+    "hiddenTag": "छिपी हुई",
+    "showHidden": "छिपी हुई दिखाएँ ({{count}})",
+    "searchAll": "बातचीत में खोजें…",
+    "searchResults": "“{{query}}” वाली बातचीत",
+    "searchShort": "कम से कम 2 अक्षर लिखें।",
+    "searching": "सभी बातचीत में खोज रहे हैं…",
+    "searchNone": "आपके प्रोजेक्ट की बातचीत में कुछ नहीं मिला।",
+    "searchCount": "संदेश: {{count}}",
+    "continueTitle": "यहीं जारी रखें",
+    "continueHelp": "आगे क्या करना है लिखें: Baguette यह बातचीत वहीं से फिर शुरू करता है जहाँ वह रुकी थी (Claude को उसमें कही गई हर बात याद है), सामान्य अनुमान और जाँच के साथ। बातचीत जितनी लंबी, उसे जारी रखना उतना महँगा।",
+    "continuePlaceholder": "अब आप क्या चाहते हैं…",
+    "continueButton": "तैयार करें",
+    "continuePreparing": "तैयार हो रहा है…"
+  },
+  "notice": {
+    "task_done": "काम पूरा हुआ",
+    "task_failed": "काम पूरी तरह नहीं हुआ",
+    "answered": "जवाब तैयार है",
+    "waiting_sent": "रुका अनुरोध भेजा गया",
+    "waiting_failed": "एक रुका अनुरोध नहीं भेजा जा सका",
+    "night_done": "रात का काम पूरा: {{count}} काम"
   }
 }

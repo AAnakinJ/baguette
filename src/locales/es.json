@@ -277,7 +277,9 @@
     "theme": "Tema",
     "themeAuto": "Automático",
     "themeLight": "Claro",
-    "themeBlack": "Negro"
+    "themeBlack": "Negro",
+    "notify": "Avisarme cuando una tarea termine o salga una solicitud en espera",
+    "notifyHelp": "Una notificación de tu sistema, solo cuando Baguette no está delante."
   },
   "errors": {
     "claude_not_found": "No se encontró Claude Code en este ordenador.",
@@ -659,6 +661,41 @@
     "compactedHelp": "Todo lo anterior sigue siendo legible. Este es el resumen con el que Claude continuó.",
     "seeAll": "Ver todo ({{count}})",
     "none": "Aún no hay conversaciones",
-    "unreadable": "No se pudo leer el historial"
+    "unreadable": "No se pudo leer el historial",
+    "tokens": "{{tokens}} tokens",
+    "tokensHelp": "Todos los tokens de las respuestas de Claude, caché incluida (lo que cuenta en tus límites de uso), y lo que costarían al precio de la API.",
+    "projectTotal": "Este proyecto: {{tokens}} tokens · {{cost}} al precio de la API",
+    "tokensDetail": "{{tokens}} tokens: {{input}} leídos por primera vez, {{output}} escritos por Claude, {{read}} releídos de la caché, {{written}} guardados en caché · {{cost}} al precio de la API",
+    "menu": "Opciones",
+    "rename": "Cambiar nombre",
+    "renameSave": "OK",
+    "renameReset": "Nombre original",
+    "renameResetHelp": "Devuelve el nombre que le dio Claude Code",
+    "pin": "Fijar arriba",
+    "unpin": "Dejar de fijar",
+    "pinned": "Fijada",
+    "hide": "Ocultar",
+    "unhide": "Mostrar de nuevo",
+    "hiddenTag": "oculta",
+    "showHidden": "Mostrar las ocultas ({{count}})",
+    "searchAll": "Buscar en las conversaciones…",
+    "searchResults": "Conversaciones que dicen «{{query}}»",
+    "searchShort": "Escribe al menos 2 letras.",
+    "searching": "Buscando en todas las conversaciones…",
+    "searchNone": "No se encontró nada en las conversaciones de tus proyectos.",
+    "searchCount": "mensajes: {{count}}",
+    "continueTitle": "Continuar aquí",
+    "continueHelp": "Escribe lo que sigue: Baguette retoma esta conversación donde se quedó (Claude recuerda todo lo que se dijo en ella), con su presupuesto y sus comprobaciones habituales. Cuanto más larga es la conversación, más cuesta retomarla.",
+    "continuePlaceholder": "Lo que quieres ahora…",
+    "continueButton": "Preparar",
+    "continuePreparing": "Preparando…"
+  },
+  "notice": {
+    "task_done": "Tarea terminada",
+    "task_failed": "Tarea no del todo lograda",
+    "answered": "Respuesta lista",
+    "waiting_sent": "Solicitud en espera enviada",
+    "waiting_failed": "Una solicitud en espera no pudo salir",
+    "night_done": "Trabajo nocturno terminado: {{count}} tareas"
   }
 }

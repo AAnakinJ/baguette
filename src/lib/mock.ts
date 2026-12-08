@@ -1,6 +1,6 @@
 // In-browser stand-in for the Rust backend: lets the whole interface run in a normal browser
 // (design work, screenshots, UI tests). It never talks to Claude.
-import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView, Conversation, ConversationsView } from "./types";
+import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView, Conversation, ConversationsView, ConversationSummary, ConvEntry, SearchHit } from "./types";
 
 type Handler = (payload: unknown) => void;
 const listeners = new Map<string, Set<Handler>>();
@@ -10,6 +10,7 @@ const settings: Settings = {
   language: (typeof navigator !== "undefined" ? navigator.language.slice(0, 2) : "en") || "en",
   ui_mode: "beginner",
   theme: "auto",
+  notify: true,
   autonomy: "balanced",
   connection_mode: "subscription",
   currency: "eur",
@@ -98,7 +99,8 @@ const tasks = new Map<string, TaskRecord>();
 // ---------- conversations kept by Claude Code ----------
 let keepDays = 30;
 const demoPage = "C:/Users/demo/Documents/bakery/index.html";
-const demoConversations: Conversation[] = [
+type DemoConversation = Omit<Conversation, "tokens" | "cost_usd">;
+const demoConversations: DemoConversation[] = [
   {
     id: "c0ffee01-demo",
     title: "Site pour ma boulangerie",
@@ -200,25 +202,72 @@ const demoConversations: Conversation[] = [
   },
 ];
 
+/** Renamed, pinned, hidden (Baguette's own marks). */
+const convMeta = new Map<string, { title?: string; pinned?: boolean; hidden?: boolean }>();
+
+function demoTokens(c: DemoConversation): Conversation["tokens"] {
+  const n = c.entries.length;
+  return { input_tokens: 900 * n, output_tokens: 1_400 * n, cache_creation_input_tokens: 9_000 * n, cache_read_input_tokens: 95_000 * n };
+}
+
+function demoCost(u: Conversation["tokens"]): number {
+  return (u.input_tokens * 3 + u.output_tokens * 15 + u.cache_creation_input_tokens * 3.75 + u.cache_read_input_tokens * 0.3) / 1e6;
+}
+
+function allTokens(u: Conversation["tokens"]): number {
+  return u.input_tokens + u.output_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
+}
+
 function conversationsView(projectId: string): ConversationsView {
-  const items = demoConversations.map(({ entries, files: _f, ...c }) => ({
-    ...c,
-    subtitle: [...entries].reverse().find((e) => e.kind === "you")?.text ?? null,
-    compactions: entries.filter((e) => e.kind === "compacted").length,
-    size_bytes: 48_000,
-    task_id: null as string | null,
-  }));
+  const items: ConversationSummary[] = demoConversations.map(({ entries, files: _f, ...c }) => {
+    const u = demoTokens({ ...c, entries, files: [] });
+    return {
+      ...c,
+      subtitle: [...entries].reverse().find((e) => e.kind === "you")?.text ?? null,
+      compactions: entries.filter((e) => e.kind === "compacted").length,
+      size_bytes: 48_000,
+      task_id: null as string | null,
+      tokens: allTokens(u),
+      cost_usd: demoCost(u),
+      pinned: false,
+      hidden: false,
+    };
+  });
   for (const t of tasks.values()) {
     if (t.project_id !== projectId) continue;
-    items.push({ id: `task-${t.id}`, title: t.request, subtitle: null, started_at: t.created_at, updated_at: t.finished_at ?? t.created_at, size_bytes: 120_000, compactions: 0, folder: "", task_id: t.id });
+    items.push({ id: `task-${t.id}`, title: t.request, subtitle: null, started_at: t.created_at, updated_at: t.finished_at ?? t.created_at, size_bytes: 120_000, compactions: 0, folder: "", task_id: t.id, tokens: Math.round(t.total_cost_usd * 400_000), cost_usd: t.total_cost_usd, pinned: false, hidden: false });
   }
-  items.sort((a, b) => b.updated_at - a.updated_at);
+  for (const c of items) {
+    const m = convMeta.get(c.id);
+    if (m?.title) c.title = m.title;
+    c.pinned = !!m?.pinned;
+    c.hidden = !!m?.hidden;
+  }
+  items.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at - a.updated_at);
   return { items, keep_days: keepDays };
+}
+
+function searchConversations(query: string): SearchHit[] {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const hits: SearchHit[] = [];
+  for (const c of demoConversations) {
+    const said = c.entries.filter((e): e is Extract<ConvEntry, { text: string }> => (e.kind === "you" || e.kind === "claude" || e.kind === "plan") && e.text.toLowerCase().includes(q));
+    if (said.length === 0) continue;
+    const text = said[0].text;
+    const at = text.toLowerCase().indexOf(q);
+    const snippet = (at > 60 ? "…" : "") + text.slice(Math.max(0, at - 60), at + q.length + 60) + (at + q.length + 60 < text.length ? "…" : "");
+    hits.push({ id: c.id, project: project.path, project_id: project.id, project_name: project.name, title: convMeta.get(c.id)?.title ?? c.title, snippet, count: said.length, updated_at: c.updated_at });
+  }
+  return hits.sort((a, b) => b.updated_at - a.updated_at);
 }
 
 function conversationOf(id: string): Conversation {
   const found = demoConversations.find((c) => c.id === id);
-  if (found) return found;
+  if (found) {
+    const tokens = demoTokens(found);
+    return { ...found, title: convMeta.get(id)?.title ?? found.title, tokens, cost_usd: demoCost(tokens) };
+  }
   const t = tasks.get(id.replace(/^task-/, ""));
   if (!t) throw { code: "not_found", message: "conversation" };
   return {
@@ -232,6 +281,8 @@ function conversationOf(id: string): Conversation {
       { kind: "you", text: t.prompt ?? t.request, at: t.created_at },
       { kind: "claude", text: t.report ? `${t.report.passed} ✓ · ${t.report.failed} ✗` : "…", at: t.finished_at ?? t.created_at },
     ],
+    tokens: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: Math.round(t.total_cost_usd * 400_000) },
+    cost_usd: t.total_cost_usd,
   };
 }
 let spent = 0.42;
@@ -442,6 +493,31 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       if (args.reveal) return r(null);
       const path = String(args.path);
       return r(path.endsWith(".css") ? "body {\n  font-family: Georgia, serif;\n  background: #fff8ef;\n}\n" : "<!doctype html>\n<html lang=\"fr\">\n<head><title>Boulangerie</title></head>\n<body>\n  <h1>Boulangerie du coin</h1>\n  <p>Ouvert de 7 h à 19 h</p>\n</body>\n</html>\n");
+    }
+    case "conversations_search":
+      await sleep(400);
+      return r(searchConversations(String(args.query ?? "")));
+    case "conversation_meta_set": {
+      const id = String(args.id);
+      const change = args.change as { title?: string; pinned?: boolean; hidden?: boolean };
+      const m = { ...convMeta.get(id) };
+      if (change.title !== undefined) m.title = change.title.trim() || undefined;
+      if (change.pinned !== undefined) m.pinned = change.pinned;
+      if (change.hidden !== undefined) m.hidden = change.hidden;
+      convMeta.set(id, m);
+      return r(undefined);
+    }
+    case "conversation_continue": {
+      checkDailyShare();
+      const c = conversationOf(String(args.id));
+      const t: TaskRecord = { ...baseTask(String(args.request ?? "")), questions: [], request: `${String(args.request ?? "")}` };
+      void c;
+      if (settings.express) {
+        Object.assign(t, expressPlan(t));
+        t.spec!.success_criteria = [{ id: "you", description: t.request, check: { kind: "manual" } }];
+      }
+      tasks.set(t.id, t);
+      return r(t);
     }
     case "claude_keep_days_set":
       keepDays = Number(args.days);
