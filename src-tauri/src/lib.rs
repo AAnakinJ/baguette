@@ -31,6 +31,8 @@ pub struct AppState {
     running: Mutex<HashMap<String, watch::Sender<bool>>>,
     /// Recomputed when a licence is installed or removed.
     entitlements: Mutex<Entitlements>,
+    /// Claude Code's conversations, indexed (loaded from the store on first use).
+    conv_index: Mutex<Option<Arc<conversations::Index>>>,
 }
 
 impl AppState {
@@ -196,15 +198,48 @@ fn list_projects(state: State<'_, AppState>) -> CmdResult<Vec<Project>> {
     state.store.list_projects().map_err(fail)
 }
 
-/// Folders the user worked in with Claude Code alone (read from its own history, never
-/// changed) and not yet in Baguette, newest first.
+/// Where Claude Code's history is indexed (one line per conversation, rebuilt for files that
+/// changed only).
+const CONV_INDEX_KEY: &str = "conversations.index";
+
+/// The paths of the projects in Baguette.
+fn project_paths(state: &AppState) -> CmdResult<Vec<String>> {
+    Ok(state.store.list_projects().map_err(fail)?.into_iter().map(|p| p.path).collect())
+}
+
+/// The index of Claude Code's conversations, brought up to date (read-only on its files).
+async fn conv_index(state: &AppState) -> CmdResult<Arc<conversations::Index>> {
+    let Some(dir) = history::projects_dir() else { return Ok(Arc::new(conversations::Index::default())) };
+    let old = {
+        let cached = state.conv_index.lock().expect("lock").clone();
+        match cached {
+            Some(i) => i,
+            None => Arc::new(state.store.get_value(CONV_INDEX_KEY).map_err(fail)?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()),
+        }
+    };
+    let known = project_paths(state)?;
+    let prev = old.clone();
+    let fresh = tauri::async_runtime::spawn_blocking(move || conversations::refresh(&dir, &prev, &history::Hide::usual(known))).await.map_err(blocking_failed)?;
+    let fresh = if fresh == *old {
+        old
+    } else {
+        if let Ok(json) = serde_json::to_string(&fresh) {
+            let _ = state.store.set_value(CONV_INDEX_KEY, &json);
+        }
+        Arc::new(fresh)
+    };
+    *state.conv_index.lock().expect("lock") = Some(fresh.clone());
+    Ok(fresh)
+}
+
+/// Folders the user worked in with Claude Code (read from its own history, never changed)
+/// that are not projects in Baguette yet, newest first. A conversation counts where it really
+/// worked, not where it started.
 #[tauri::command]
 async fn claude_code_projects(state: State<'_, AppState>) -> CmdResult<Vec<history::PastProject>> {
-    let known: Vec<String> = state.store.list_projects().map_err(fail)?.into_iter().map(|p| p.path).collect();
-    let Some(dir) = history::projects_dir() else { return Ok(Vec::new()) };
-    tauri::async_runtime::spawn_blocking(move || history::past_projects(&dir, &history::Hide::usual(known)))
-        .await
-        .map_err(|e| fail(Error::Io(std::io::Error::other(e.to_string()))))
+    let index = conv_index(&state).await?;
+    let known = project_paths(&state)?;
+    Ok(conversations::suggestions(&index, &known, &history::Hide::usual(known.clone())))
 }
 
 #[derive(Serialize)]
@@ -232,28 +267,30 @@ fn blocking_failed(e: impl ToString) -> ErrorPayload {
     fail(Error::Io(std::io::Error::other(e.to_string())))
 }
 
-/// Every conversation Claude Code kept for this project, with or without Baguette (read-only).
+/// Every conversation Claude Code kept for this project, with or without Baguette (read-only):
+/// those that worked in its folder, unless another project is closer.
 #[tauri::command]
 async fn conversations_list(state: State<'_, AppState>, project_id: String) -> CmdResult<ConversationsView> {
     let project = state.store.get_project(&project_id).map_err(fail)?;
     let tasks = task_sessions(&state, &project_id)?;
     let keep_days = conversations::config_dir().map_or(conversations::DEFAULT_KEEP_DAYS, |d| conversations::keep_days(&d));
-    let Some(dir) = history::projects_dir() else { return Ok(ConversationsView { items: Vec::new(), keep_days }) };
-    let items = tauri::async_runtime::spawn_blocking(move || conversations::list(&dir, &project.path, &tasks)).await.map_err(blocking_failed)?;
+    let index = conv_index(&state).await?;
+    let items = conversations::list(&index, &project.path, &project_paths(&state)?, &tasks);
     Ok(ConversationsView { items, keep_days })
 }
 
 async fn read_conversation(state: &AppState, project_id: &str, id: String) -> CmdResult<conversations::Conversation> {
-    let project = state.store.get_project(project_id).map_err(fail)?;
     let title = task_sessions(state, project_id)?.remove(&id).map(|(_, request)| request);
-    let dir = history::projects_dir().ok_or_else(|| fail(Error::NotFound("conversation".into())))?;
-    tauri::async_runtime::spawn_blocking(move || conversations::read(&dir, &project.path, &id, title))
+    let index = conv_index(state).await?;
+    let info = index.files.iter().find(|f| f.id == id).cloned().ok_or_else(|| fail(Error::NotFound("conversation".into())))?;
+    tauri::async_runtime::spawn_blocking(move || conversations::read(&info, title))
         .await
         .map_err(blocking_failed)?
         .ok_or_else(|| fail(Error::NotFound("conversation".into())))
 }
 
-/// One conversation in plain words: messages, plans, step lists, actions, files written.
+/// One conversation in plain words, from its first message to its last (compactions
+/// included): messages, plans, step lists, actions, files written.
 #[tauri::command]
 async fn conversation_get(state: State<'_, AppState>, project_id: String, id: String) -> CmdResult<conversations::Conversation> {
     read_conversation(&state, &project_id, id).await
@@ -962,6 +999,7 @@ pub fn run() {
                 secrets,
                 running: Mutex::new(HashMap::new()),
                 entitlements: Mutex::new(Entitlements::new(plan)),
+                conv_index: Mutex::new(None),
             });
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

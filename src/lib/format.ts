@@ -58,6 +58,14 @@ export function day(ts: number, lang: string): string {
   return new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium" }).format(new Date(ts * 1000));
 }
 
+/** Short past date for lists: "14:05" today, "8 déc." this year, "8 déc. 2025" before. */
+export function shortDay(ts: number, lang: string, now: Date = new Date()): string {
+  const d = new Date(ts * 1000);
+  if (d.toDateString() === now.toDateString()) return clock(ts, lang);
+  const opts: Intl.DateTimeFormatOptions = d.getFullYear() === now.getFullYear() ? { day: "numeric", month: "short" } : { dateStyle: "medium" };
+  return new Intl.DateTimeFormat(locale(lang), opts).format(d);
+}
+
 /** Clock time, e.g. "07:00". */
 export function clock(ts: number, lang: string): string {
   return new Intl.DateTimeFormat(locale(lang), { hour: "2-digit", minute: "2-digit" }).format(new Date(ts * 1000));

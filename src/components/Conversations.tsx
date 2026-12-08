@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
-import type { Conversation, ConversationsView, ConvEntry, ConvStep, ProjectView } from "../lib/types";
+import type { Conversation, ConversationSummary, ConversationsView, ConvEntry, ConvStep, ProjectView } from "../lib/types";
 import { date } from "../lib/format";
 import { Markdown } from "../lib/markdown";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
@@ -9,26 +9,29 @@ import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 type Source = "all" | "alone" | "baguette";
 type Tab = "chat" | "plans" | "files";
 
+/** Groups shown at first, and added by each "older" click, in a long conversation. */
+const PAGE = 250;
+
 /** Every conversation Claude Code kept for this project, with or without Baguette. */
-export function Conversations({ project, onOpenTask }: { project: ProjectView; onOpenTask: (taskId: string) => void }) {
+export function Conversations({ project, onOpen }: { project: ProjectView; onOpen: (c: ConversationSummary) => void }) {
   const { t, i18n } = useTranslation();
   const projectId = project.project.id;
   const [view, setView] = useState<ConversationsView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<Source>("all");
-  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     setView(null);
-    setOpenId(null);
     api.conversationsList(projectId).then(setView).catch(setError);
   }, [projectId]);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (view?.items ?? []).filter(
-      (c) => (source === "all" || (source === "baguette") === (c.task_id !== null)) && (!q || c.title.toLowerCase().includes(q)),
+      (c) =>
+        (source === "all" || (source === "baguette") === (c.task_id !== null)) &&
+        (!q || c.title.toLowerCase().includes(q) || (c.subtitle ?? "").toLowerCase().includes(q)),
     );
   }, [view, query, source]);
 
@@ -40,11 +43,6 @@ export function Conversations({ project, onOpenTask }: { project: ProjectView; o
       setError(e);
     }
   };
-
-  if (openId) {
-    const summary = view?.items.find((c) => c.id === openId);
-    return <ConversationDetail projectId={projectId} id={openId} taskId={summary?.task_id ?? null} onBack={() => setOpenId(null)} onOpenTask={onOpenTask} />;
-  }
 
   return (
     <Card title={`${t("conversations.title")} · ${project.project.name}`}>
@@ -79,10 +77,14 @@ export function Conversations({ project, onOpenTask }: { project: ProjectView; o
           <ul className="history">
             {items.map((c) => (
               <li key={c.id}>
-                <button className="link-row" onClick={() => setOpenId(c.id)}>
-                  <span className="grow">
+                <button className="link-row" onClick={() => onOpen(c)}>
+                  <span className="grow conv-row">
                     <strong>{c.title}</strong>
-                    <span className="muted small">{date(c.updated_at, i18n.language)}</span>
+                    {c.subtitle && <span className="conv-sub">{c.subtitle}</span>}
+                    <span className="muted small">
+                      {date(c.updated_at, i18n.language)}
+                      {c.compactions > 0 && ` · ${t("conversations.compactions", { count: c.compactions })}`}
+                    </span>
                   </span>
                   <span className={`tag ${c.task_id ? "tag-done" : ""}`}>{c.task_id ? "Baguette" : "Claude Code"}</span>
                 </button>
@@ -98,7 +100,7 @@ export function Conversations({ project, onOpenTask }: { project: ProjectView; o
 /** Consecutive actions shown as one foldable line. */
 type Shown = { kind: "entry"; entry: ConvEntry } | { kind: "actions"; actions: Extract<ConvEntry, { kind: "action" }>[] };
 
-function group(entries: ConvEntry[]): Shown[] {
+export function group(entries: ConvEntry[]): Shown[] {
   const out: Shown[] = [];
   for (const e of entries) {
     const last = out[out.length - 1];
@@ -114,19 +116,33 @@ function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }
 
-function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { projectId: string; id: string; taskId: string | null; onBack: () => void; onOpenTask: (taskId: string) => void }) {
+/** One conversation, from its first message to its last, compactions included. */
+export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { projectId: string; id: string; taskId: string | null; onBack: () => void; onOpenTask: (taskId: string) => void }) {
   const { t, i18n } = useTranslation();
   const [conv, setConv] = useState<Conversation | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [tab, setTab] = useState<Tab>("chat");
   const [shownFile, setShownFile] = useState<{ path: string; text: string } | null>(null);
+  const [count, setCount] = useState(PAGE);
+  const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setConv(null);
+    setError(null);
+    setTab("chat");
+    setShownFile(null);
+    setCount(PAGE);
     api.conversationGet(projectId, id).then(setConv).catch(setError);
   }, [projectId, id]);
 
   const plans = useMemo(() => (conv?.entries ?? []).filter((e): e is Extract<ConvEntry, { kind: "plan" }> => e.kind === "plan"), [conv]);
   const shown = useMemo(() => group(conv?.entries ?? []), [conv]);
+  const older = Math.max(0, shown.length - count);
+
+  // Like Claude Code: a conversation opens on its latest messages.
+  useEffect(() => {
+    if (conv) end.current?.scrollIntoView({ block: "end" });
+  }, [conv]);
 
   const openFile = async (path: string, reveal: boolean) => {
     try {
@@ -156,6 +172,7 @@ function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { pro
           <>
             <p className="muted small">
               {date(conv.started_at, i18n.language)} → {date(conv.updated_at, i18n.language)} · <span className="tag">{taskId ? "Baguette" : "Claude Code"}</span>
+              {conv.folder && <span className="mono"> · {conv.folder}</span>}
             </p>
             <Segmented
               label={t("conversations.title")}
@@ -169,9 +186,13 @@ function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { pro
             />
             {tab === "chat" && (
               <div className="conv">
-                {conv.skipped > 0 && <p className="muted small">{t("conversations.skipped", { count: conv.skipped })}</p>}
+                {older > 0 && (
+                  <button className="btn-ghost conv-older" onClick={() => setCount((c) => c + PAGE)}>
+                    ↑ {t("conversations.older", { count: older })}
+                  </button>
+                )}
                 {shown.length === 0 && <p className="muted">{t("conversations.nothing")}</p>}
-                {shown.map((s, i) => (s.kind === "actions" ? <Actions key={i} actions={s.actions} /> : <EntryView key={i} entry={s.entry} />))}
+                {shown.slice(older).map((s, i) => (s.kind === "actions" ? <Actions key={older + i} actions={s.actions} /> : <EntryView key={older + i} entry={s.entry} />))}
               </div>
             )}
             {tab === "plans" && (
@@ -226,6 +247,7 @@ function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { pro
             )}
           </>
         )}
+        <div ref={end} />
       </Card>
     </div>
   );
@@ -290,6 +312,17 @@ function EntryView({ entry }: { entry: ConvEntry }) {
       );
     case "steps":
       return <Steps steps={entry.steps} />;
+    case "compacted":
+      return (
+        <details className="conv-compacted">
+          <summary>
+            <span>{t("conversations.compacted")}</span>
+            <span className="muted small"> · {date(entry.at, i18n.language)}</span>
+          </summary>
+          <p className="muted small">{t("conversations.compactedHelp")}</p>
+          <Markdown text={entry.text} />
+        </details>
+      );
     default:
       return null;
   }

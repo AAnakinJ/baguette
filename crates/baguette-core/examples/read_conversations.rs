@@ -1,4 +1,4 @@
-//! Reads the real Claude Code history of a folder (read-only) and prints what Baguette shows.
+//! Indexes the real Claude Code history (read-only) and prints what Baguette shows for a folder.
 //! cargo run -p baguette-core --example read_conversations -- <folder> [conversation id]
 use baguette_core::claude::{conversations, history};
 use std::collections::HashMap;
@@ -8,28 +8,23 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let dir = history::projects_dir().expect("no home");
     let t = Instant::now();
-    let list = conversations::list(&dir, &args[0], &HashMap::new());
-    println!("{} conversations in {:?}", list.len(), t.elapsed());
-    for c in list.iter().take(8) {
-        println!("  {}  {:>9} B  {}", c.id, c.size_bytes, c.title);
-    }
-    let id = args.get(1).cloned().unwrap_or_else(|| list[0].id.clone());
+    let index = conversations::refresh(&dir, &conversations::Index::default(), &history::Hide::usual(Vec::new()));
+    println!("indexed {} conversations in {:?}", index.files.len(), t.elapsed());
     let t = Instant::now();
-    let c = conversations::read(&dir, &args[0], &id, None).expect("not found");
-    let json = serde_json::to_string(&c).unwrap();
-    println!("read {} in {:?}: {} entries ({} skipped), {} files, {} KB of JSON", id, t.elapsed(), c.entries.len(), c.skipped, c.files.len(), json.len() / 1024);
-    let mut kinds: HashMap<&str, usize> = HashMap::new();
-    for e in &c.entries {
-        let k = match e { conversations::Entry::You { .. } => "you", conversations::Entry::Claude { .. } => "claude", conversations::Entry::Plan { .. } => "plan", conversations::Entry::Steps { .. } => "steps", conversations::Entry::Action { .. } => "action" };
-        *kinds.entry(k).or_default() += 1;
+    let again = conversations::refresh(&dir, &index, &history::Hide::usual(Vec::new()));
+    println!("second pass (cache) in {:?}, same: {}", t.elapsed(), again == index);
+    let projects = vec![args[0].clone()];
+    let list = conversations::list(&index, &args[0], &projects, &HashMap::new());
+    println!("{} conversations in {}", list.len(), args[0]);
+    for c in list.iter().take(40) {
+        println!("  {}  {}  | {}", &c.id[..8], c.title, c.subtitle.as_deref().unwrap_or("").chars().take(60).collect::<String>());
     }
-    println!("{kinds:?}");
-    if std::env::var("SHOW_YOU").is_ok() {
-        for e in &c.entries {
-            if let conversations::Entry::You { text, .. } = e {
-                println!("  YOU: {}", text.chars().take(90).collect::<String>().replace(char::from(10), " "));
-            }
-        }
+    for s in conversations::suggestions(&index, &projects, &history::Hide::usual(Vec::new())).iter().take(12) {
+        println!("suggested: {} ({}) {}", s.path, s.conversations, s.title.as_deref().unwrap_or(""));
     }
-    println!("keep days: {}", conversations::keep_days(&conversations::config_dir().unwrap()));
+    if let Some(id) = args.get(1) {
+        let info = index.files.iter().find(|f| f.id.starts_with(id.as_str())).expect("not found");
+        let c = conversations::read(info, None).unwrap();
+        println!("read {}: {} entries, {} files, folder {}", c.id, c.entries.len(), c.files.len(), c.folder);
+    }
 }

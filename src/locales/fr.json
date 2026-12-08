@@ -18,8 +18,7 @@
     "health": "Santé",
     "skills": "Skills",
     "night": "Nuit",
-    "client": "Client",
-    "conversations": "Conversations"
+    "client": "Client"
   },
   "mode": {
     "beginner": "Débutant",
@@ -642,7 +641,6 @@
     "chat": "Chat",
     "plans": "Plans",
     "files": "Fichiers",
-    "skipped": "Messages plus anciens non affichés : {{count}}",
     "nothing": "Rien à montrer dans cette conversation.",
     "noPlan": "Pas de plan dans cette conversation.",
     "noFile": "Aucun fichier écrit dans cette conversation.",
@@ -654,6 +652,13 @@
     "close": "Fermer",
     "actions": "Actions : {{count}}",
     "you": "Toi",
-    "plan": "Plan"
+    "plan": "Plan",
+    "compactions": "Résumée : {{count}}",
+    "older": "Messages plus anciens ({{count}})",
+    "compacted": "Claude Code a résumé la conversation ici pour libérer de la place",
+    "compactedHelp": "Tout ce qui est au-dessus reste lisible. Voici le résumé à partir duquel Claude a continué.",
+    "seeAll": "Tout voir ({{count}})",
+    "none": "Pas encore de conversation",
+    "unreadable": "Impossible de lire l'historique"
   }
 }
