@@ -104,6 +104,9 @@ pub struct Settings {
     /// With a subscription: use at most this share of the weekly limit per day (percent).
     /// Reached, it stops new requests only; work already started goes on. None = off.
     pub daily_week_pct: Option<f64>,
+    /// A desktop notification when a task finishes or a waiting request goes out, while the
+    /// window is not in front.
+    pub notify: bool,
     pub onboarded: bool,
 }
 
@@ -126,6 +129,7 @@ impl Default for Settings {
             express: true,
             lean: true,
             daily_week_pct: None,
+            notify: true,
             onboarded: false,
         }
     }

@@ -14,10 +14,20 @@ fn main() {
     let again = conversations::refresh(&dir, &index, &history::Hide::usual(Vec::new()));
     println!("second pass (cache) in {:?}, same: {}", t.elapsed(), again == index);
     let projects = vec![args[0].clone()];
-    let list = conversations::list(&index, &args[0], &projects, &HashMap::new());
+    let list = conversations::list(&index, &args[0], &projects, &HashMap::new(), &HashMap::new());
     println!("{} conversations in {}", list.len(), args[0]);
     for c in list.iter().take(40) {
-        println!("  {}  {}  | {}", &c.id[..8], c.title, c.subtitle.as_deref().unwrap_or("").chars().take(60).collect::<String>());
+        println!("  {}  {}  {} tok ${:.2} | {}", &c.id[..8], c.title, c.tokens, c.cost_usd, c.subtitle.as_deref().unwrap_or("").chars().take(60).collect::<String>());
+    }
+    let total: u64 = list.iter().map(|c| c.tokens).sum();
+    println!("project total: {total} tokens");
+    if let Ok(q) = std::env::var("SEARCH") {
+        let t = Instant::now();
+        let hits = conversations::search(&index, &q, &projects, &HashMap::new());
+        println!("search {q:?}: {} hits in {:?}", hits.len(), t.elapsed());
+        for h in hits.iter().take(5) {
+            println!("  {} ({}) {}", h.title, h.count, h.snippet);
+        }
     }
     for s in conversations::suggestions(&index, &projects, &history::Hide::usual(Vec::new())).iter().take(12) {
         println!("suggested: {} ({}) {}", s.path, s.conversations, s.title.as_deref().unwrap_or(""));

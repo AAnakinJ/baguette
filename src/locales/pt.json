@@ -277,7 +277,9 @@
     "theme": "Tema",
     "themeAuto": "Automático",
     "themeLight": "Claro",
-    "themeBlack": "Preto"
+    "themeBlack": "Preto",
+    "notify": "Me avisar quando uma tarefa terminar ou um pedido em espera sair",
+    "notifyHelp": "Uma notificação do seu sistema, só quando o Baguette não estiver na frente."
   },
   "errors": {
     "claude_not_found": "O Claude Code não foi encontrado neste computador.",
@@ -659,6 +661,41 @@
     "compactedHelp": "Tudo acima continua legível. Este é o resumo a partir do qual o Claude continuou.",
     "seeAll": "Ver tudo ({{count}})",
     "none": "Nenhuma conversa ainda",
-    "unreadable": "Não foi possível ler o histórico"
+    "unreadable": "Não foi possível ler o histórico",
+    "tokens": "{{tokens}} tokens",
+    "tokensHelp": "Todos os tokens das respostas do Claude, cache incluído (o que conta nos seus limites de uso), e quanto custariam pelo preço da API.",
+    "projectTotal": "Este projeto: {{tokens}} tokens · {{cost}} pelo preço da API",
+    "tokensDetail": "{{tokens}} tokens: {{input}} lidos pela primeira vez, {{output}} escritos pelo Claude, {{read}} relidos do cache, {{written}} guardados no cache · {{cost}} pelo preço da API",
+    "menu": "Opções",
+    "rename": "Renomear",
+    "renameSave": "OK",
+    "renameReset": "Nome original",
+    "renameResetHelp": "Devolve o nome que o Claude Code deu",
+    "pin": "Fixar no topo",
+    "unpin": "Desafixar",
+    "pinned": "Fixada",
+    "hide": "Ocultar",
+    "unhide": "Mostrar de novo",
+    "hiddenTag": "oculta",
+    "showHidden": "Mostrar as ocultas ({{count}})",
+    "searchAll": "Buscar nas conversas…",
+    "searchResults": "Conversas que dizem “{{query}}”",
+    "searchShort": "Digite pelo menos 2 letras.",
+    "searching": "Buscando em todas as conversas…",
+    "searchNone": "Nada encontrado nas conversas dos seus projetos.",
+    "searchCount": "mensagens: {{count}}",
+    "continueTitle": "Continuar aqui",
+    "continueHelp": "Escreva o que vem a seguir: o Baguette retoma esta conversa de onde parou (o Claude lembra de tudo o que foi dito nela), com o orçamento e as verificações de sempre. Quanto mais longa a conversa, mais caro é retomá-la.",
+    "continuePlaceholder": "O que você quer agora…",
+    "continueButton": "Preparar",
+    "continuePreparing": "Preparando…"
+  },
+  "notice": {
+    "task_done": "Tarefa concluída",
+    "task_failed": "Tarefa não totalmente concluída",
+    "answered": "Resposta pronta",
+    "waiting_sent": "Pedido em espera enviado",
+    "waiting_failed": "Um pedido em espera não pôde sair",
+    "night_done": "Trabalho noturno concluído: {{count}} tarefas"
   }
 }

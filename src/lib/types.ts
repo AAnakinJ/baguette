@@ -30,6 +30,7 @@ export interface Settings {
   language: string;
   ui_mode: UiMode;
   theme: Theme;
+  notify?: boolean;
   autonomy: Autonomy;
   connection_mode: ConnectionMode;
   currency: Currency;
@@ -593,6 +594,40 @@ export interface ConversationSummary {
   folder: string;
   /** The Baguette task that ran it; null = Claude Code alone. */
   task_id: string | null;
+  /** Every token of its answers (cache included), and their API list price in dollars. */
+  tokens: number;
+  cost_usd: number;
+  /** The person's choices, kept by Baguette. */
+  pinned: boolean;
+  hidden: boolean;
+}
+
+/** Rename, pin or hide in Baguette (Claude Code's files are not changed). A field left out
+ * stays as it is; an empty title gives back Claude Code's. */
+export interface ConvMeta {
+  title?: string;
+  pinned?: boolean;
+  hidden?: boolean;
+}
+
+/** A conversation of any project that says what was searched for. */
+export interface SearchHit {
+  id: string;
+  project: string;
+  project_id: string;
+  project_name: string;
+  title: string;
+  snippet: string;
+  count: number;
+  updated_at: number;
+}
+
+/** "A task finished", "a waiting request went out": shown as a desktop notification. */
+export interface Notice {
+  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done";
+  title: string;
+  project_id: string | null;
+  task_id: string | null;
 }
 
 export interface ConversationsView {
@@ -629,4 +664,6 @@ export interface Conversation {
   folder: string;
   entries: ConvEntry[];
   files: FileTouched[];
+  tokens: TokenUsage;
+  cost_usd: number;
 }

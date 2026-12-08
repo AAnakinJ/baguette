@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import type { ConversationSummary, Project } from "../lib/types";
 import { shortDay } from "../lib/format";
+import { ConvMenu } from "./Conversations";
 
 /** Conversations shown under an open project; the rest are behind "See all". */
 const SHOWN = 6;
@@ -22,6 +23,7 @@ export function ProjectTree({
   currentId,
   openConvId,
   reload,
+  onChanged,
   onOpenProject,
   onOpenConversation,
   onSeeAll,
@@ -31,6 +33,8 @@ export function ProjectTree({
   openConvId: string | null;
   /** Changes when conversations may have changed (a task ran, a project opened). */
   reload: number;
+  /** A conversation was renamed, pinned or hidden. */
+  onChanged: () => void;
   onOpenProject: (p: Project) => void;
   onOpenConversation: (p: Project, c: ConversationSummary) => void;
   onSeeAll: (p: Project) => void;
@@ -74,7 +78,9 @@ export function ProjectTree({
     <ul className="project-tree">
       {projects.map((p) => {
         const unfolded = open.has(p.id);
-        const list = convs[p.id];
+        const all = convs[p.id];
+        // Hidden ones stay out of the sidebar ("See all" can show them again).
+        const list = Array.isArray(all) ? all.filter((c) => !c.hidden) : all;
         return (
           <li key={p.id}>
             <div className={`pt-row${currentId === p.id ? " active" : ""}`}>
@@ -92,20 +98,24 @@ export function ProjectTree({
                 {Array.isArray(list) && list.length === 0 && <li className="pt-note">{t("conversations.none")}</li>}
                 {Array.isArray(list) &&
                   list.slice(0, SHOWN).map((c) => (
-                    <li key={c.id}>
+                    <li key={c.id} className="pt-item">
                       <button className={`pt-conv${openConvId === c.id ? " active" : ""}`} onClick={() => onOpenConversation(p, c)} title={c.subtitle ? `${c.title}\n${c.subtitle}` : c.title}>
-                        <span className="pt-title">{c.title}</span>
+                        <span className="pt-title">
+                          {c.pinned && <span aria-label={t("conversations.pinned")}>📌 </span>}
+                          {c.title}
+                        </span>
                         <span className="pt-sub">
                           {shortDay(c.updated_at, i18n.language)}
                           {c.subtitle ? ` · ${c.subtitle}` : ""}
                         </span>
                       </button>
+                      <ConvMenu c={c} onChanged={onChanged} small />
                     </li>
                   ))}
-                {Array.isArray(list) && list.length > SHOWN && (
+                {Array.isArray(list) && Array.isArray(all) && (list.length > SHOWN || all.length > list.length) && (
                   <li>
                     <button className="pt-all" onClick={() => onSeeAll(p)}>
-                      {t("conversations.seeAll", { count: list.length })}
+                      {t("conversations.seeAll", { count: all.length })}
                     </button>
                   </li>
                 )}

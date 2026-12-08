@@ -277,7 +277,9 @@
     "theme": "Design",
     "themeAuto": "Automatisch",
     "themeLight": "Hell",
-    "themeBlack": "Schwarz"
+    "themeBlack": "Schwarz",
+    "notify": "Mir Bescheid geben, wenn eine Aufgabe fertig ist oder eine wartende Anfrage rausgeht",
+    "notifyHelp": "Eine Benachrichtigung deines Systems, nur wenn Baguette nicht im Vordergrund ist."
   },
   "errors": {
     "claude_not_found": "Claude Code wurde auf diesem Computer nicht gefunden.",
@@ -659,6 +661,41 @@
     "compactedHelp": "Alles darüber bleibt lesbar. Hier ist die Zusammenfassung, mit der Claude weitergemacht hat.",
     "seeAll": "Alle anzeigen ({{count}})",
     "none": "Noch keine Unterhaltung",
-    "unreadable": "Verlauf konnte nicht gelesen werden"
+    "unreadable": "Verlauf konnte nicht gelesen werden",
+    "tokens": "{{tokens}} Tokens",
+    "tokensHelp": "Alle Tokens der Antworten von Claude, Cache inklusive (das zählt für deine Nutzungslimits), und was sie zum API-Listenpreis kosten würden.",
+    "projectTotal": "Dieses Projekt: {{tokens}} Tokens · {{cost}} zum API-Preis",
+    "tokensDetail": "{{tokens}} Tokens: {{input}} neu gelesen, {{output}} von Claude geschrieben, {{read}} aus dem Cache gelesen, {{written}} in den Cache gelegt · {{cost}} zum API-Preis",
+    "menu": "Optionen",
+    "rename": "Umbenennen",
+    "renameSave": "OK",
+    "renameReset": "Ursprünglicher Name",
+    "renameResetHelp": "Gibt ihr den Namen zurück, den Claude Code ihr gegeben hat",
+    "pin": "Oben anheften",
+    "unpin": "Lösen",
+    "pinned": "Angeheftet",
+    "hide": "Ausblenden",
+    "unhide": "Wieder zeigen",
+    "hiddenTag": "ausgeblendet",
+    "showHidden": "Ausgeblendete zeigen ({{count}})",
+    "searchAll": "In allen Unterhaltungen suchen…",
+    "searchResults": "Unterhaltungen mit „{{query}}“",
+    "searchShort": "Gib mindestens 2 Buchstaben ein.",
+    "searching": "Suche in allen Unterhaltungen…",
+    "searchNone": "Nichts gefunden in den Unterhaltungen deiner Projekte.",
+    "searchCount": "Nachrichten: {{count}}",
+    "continueTitle": "Hier weitermachen",
+    "continueHelp": "Schreib, wie es weitergeht: Baguette nimmt diese Unterhaltung dort wieder auf, wo sie aufgehört hat (Claude erinnert sich an alles, was darin gesagt wurde), mit dem üblichen Angebot und den üblichen Prüfungen. Je länger die Unterhaltung, desto mehr kostet das Weitermachen.",
+    "continuePlaceholder": "Was du jetzt willst…",
+    "continueButton": "Vorbereiten",
+    "continuePreparing": "Wird vorbereitet…"
+  },
+  "notice": {
+    "task_done": "Aufgabe fertig",
+    "task_failed": "Aufgabe nicht ganz geschafft",
+    "answered": "Antwort bereit",
+    "waiting_sent": "Wartende Anfrage gesendet",
+    "waiting_failed": "Eine wartende Anfrage konnte nicht raus",
+    "night_done": "Nachtarbeit fertig: {{count}} Aufgaben"
   }
 }

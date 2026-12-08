@@ -1771,3 +1771,119 @@ ul.conv-files .mono {
 .conv-compacted p {
   text-align: start;
 }
+
+/* Conversations: rename / pin / hide menu, tokens, search, continue here */
+.conv-item,
+.pt-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.conv-item > .link-row,
+.pt-item > .pt-conv {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.conv-hidden {
+  opacity: 0.6;
+}
+.conv-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+.conv-menu-btn {
+  padding-inline: 0.45rem;
+  line-height: 1;
+}
+.conv-menu.small .conv-menu-btn {
+  padding: 0.1rem 0.3rem;
+  font-size: 0.8rem;
+}
+/* In the sidebar the "⋯" shows on hover or keyboard focus only. */
+.pt-item .conv-menu-btn {
+  opacity: 0;
+}
+.pt-item:hover .conv-menu-btn,
+.pt-item:focus-within .conv-menu-btn,
+.pt-item .conv-menu-btn[aria-expanded="true"] {
+  opacity: 1;
+}
+.conv-menu-pop {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 2px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+.conv-menu-pop > button {
+  text-align: start;
+  border: 0;
+  background: transparent;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.conv-menu-pop > button:hover,
+.conv-menu-pop > button:focus-visible {
+  background: var(--surface-2);
+}
+.conv-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding: 0.2rem;
+  min-width: 16rem;
+}
+.conv-rename input {
+  flex: 1 1 100%;
+}
+.conv-total {
+  color: var(--muted);
+  margin-block: 0.2rem 0.6rem;
+}
+.sidebar-search {
+  margin-block-end: 0.5rem;
+}
+.sidebar-search input {
+  width: 100%;
+}
+.conv-row mark {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding-inline: 1px;
+}
+.conv-continue {
+  margin-block-start: 1rem;
+  padding-block-start: 0.8rem;
+  border-block-start: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.conv-continue h4 {
+  margin: 0;
+}
+.conv-continue textarea {
+  width: 100%;
+  resize: vertical;
+}
+/* In the sidebar the "⋯" sits over the row's end, so titles keep the full width. */
+.pt-item > .conv-menu {
+  position: absolute;
+  inset-inline-end: 0.15rem;
+  inset-block-start: 0.2rem;
+}
+.pt-item .conv-menu-btn {
+  background: var(--surface-2);
+}

@@ -277,7 +277,9 @@
     "theme": "테마",
     "themeAuto": "자동",
     "themeLight": "라이트",
-    "themeBlack": "블랙"
+    "themeBlack": "블랙",
+    "notify": "작업이 끝나거나 대기 중인 요청이 보내지면 알려 주기",
+    "notifyHelp": "Baguette가 앞에 있지 않을 때만 시스템 알림으로 알려 줍니다."
   },
   "errors": {
     "claude_not_found": "이 컴퓨터에서 Claude Code를 찾을 수 없습니다.",
@@ -659,6 +661,41 @@
     "compactedHelp": "위의 내용은 모두 그대로 읽을 수 있습니다. 아래는 Claude가 이어서 사용한 요약입니다.",
     "seeAll": "모두 보기 ({{count}})",
     "none": "아직 대화가 없습니다",
-    "unreadable": "기록을 읽을 수 없습니다"
+    "unreadable": "기록을 읽을 수 없습니다",
+    "tokens": "토큰 {{tokens}}개",
+    "tokensHelp": "캐시를 포함한 Claude 답변의 모든 토큰(사용 한도에 계산되는 양)과 API 정가로 냈을 때의 금액입니다.",
+    "projectTotal": "이 프로젝트: 토큰 {{tokens}}개 · API 가격으로 {{cost}}",
+    "tokensDetail": "토큰 {{tokens}}개: 새로 읽은 {{input}}, Claude가 쓴 {{output}}, 캐시에서 다시 읽은 {{read}}, 캐시에 넣은 {{written}} · API 가격으로 {{cost}}",
+    "menu": "옵션",
+    "rename": "이름 바꾸기",
+    "renameSave": "확인",
+    "renameReset": "원래 이름",
+    "renameResetHelp": "Claude Code가 붙인 이름으로 되돌립니다",
+    "pin": "맨 위에 고정",
+    "unpin": "고정 해제",
+    "pinned": "고정됨",
+    "hide": "숨기기",
+    "unhide": "다시 보이기",
+    "hiddenTag": "숨김",
+    "showHidden": "숨긴 대화 보기 ({{count}})",
+    "searchAll": "대화 내용에서 찾기…",
+    "searchResults": "“{{query}}”가 나오는 대화",
+    "searchShort": "두 글자 이상 입력하세요.",
+    "searching": "모든 대화에서 찾는 중…",
+    "searchNone": "프로젝트의 대화에서 찾지 못했습니다.",
+    "searchCount": "메시지: {{count}}",
+    "continueTitle": "여기서 이어가기",
+    "continueHelp": "다음에 할 일을 쓰세요. Baguette가 이 대화를 멈춘 곳에서 다시 시작합니다(Claude는 그 안에서 나눈 말을 모두 기억합니다). 평소의 견적과 확인도 함께합니다. 대화가 길수록 이어가는 비용이 커집니다.",
+    "continuePlaceholder": "지금 원하는 것…",
+    "continueButton": "준비하기",
+    "continuePreparing": "준비 중…"
+  },
+  "notice": {
+    "task_done": "작업 완료",
+    "task_failed": "작업이 완전히 끝나지 않았습니다",
+    "answered": "답변 준비됨",
+    "waiting_sent": "대기 중인 요청을 보냈습니다",
+    "waiting_failed": "대기 중인 요청을 보내지 못했습니다",
+    "night_done": "밤 작업 완료: {{count}}건"
   }
 }

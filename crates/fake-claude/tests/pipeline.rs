@@ -1125,6 +1125,33 @@ async fn continue_a_task_in_the_same_session() {
 }
 
 #[tokio::test]
+async fn continue_a_conversation_had_without_baguette() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "The page exists", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}, "text": "Page created."}
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let history = tempfile::tempdir().unwrap();
+    let transcript = history.path().join("0b1d-session.jsonl");
+    assert!(matches!(p.continue_conversation(&project, &transcript, "Bakery site", "Add a footer", rx.clone()).await, Err(Error::NotFound(_))));
+    std::fs::write(&transcript, "{}\n").unwrap();
+
+    let t = p.continue_conversation(&project, &transcript, "Bakery site", "Add a footer", rx.clone()).await.unwrap();
+    assert_eq!(t.request, "Add a footer");
+    assert_eq!(t.resume_from.as_deref(), Some(transcript.to_string_lossy().as_ref()));
+    assert!(t.context.as_deref().unwrap().contains("Bakery site"));
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    assert_eq!(t.status, TaskStatus::Done, "still verified");
+    let run = log(e.dir.path()).into_iter().rev().find(|c| !args_of(c).iter().any(|a| a == "--json-schema")).unwrap();
+    let args = args_of(&run);
+    assert_eq!(args[args.iter().position(|a| a == "--resume").unwrap() + 1], transcript.to_string_lossy(), "resumed from its file");
+}
+
+#[tokio::test]
 async fn denied_irreversible_actions_are_reported() {
     let e = env(json!({
         "grill": {"ready": true, "questions": []},

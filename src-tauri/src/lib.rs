@@ -10,16 +10,16 @@ use baguette_core::engine::{freelance, night};
 use baguette_core::licence;
 use baguette_core::engine::project::{self, ProjectStats};
 use baguette_core::engine::routing::RouteOverrides;
-use baguette_core::engine::task::{LiveEvent, Pipeline, TaskRecord};
+use baguette_core::engine::task::{LiveEvent, Pipeline, TaskKind, TaskRecord, TaskStatus};
 use baguette_core::entitlements::{Entitlements, Plan};
 use baguette_core::error::ErrorPayload;
 use baguette_core::secrets::{self, KeyringStore, Secret, SecretStore};
 use baguette_core::settings::{Settings, SubscriptionPlan};
 use baguette_core::store::{MemoryItem, Project, Store};
 use baguette_core::{product, usage, Error};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -275,8 +275,87 @@ async fn conversations_list(state: State<'_, AppState>, project_id: String) -> C
     let tasks = task_sessions(&state, &project_id)?;
     let keep_days = conversations::config_dir().map_or(conversations::DEFAULT_KEEP_DAYS, |d| conversations::keep_days(&d));
     let index = conv_index(&state).await?;
-    let items = conversations::list(&index, &project.path, &project_paths(&state)?, &tasks);
+    let items = conversations::list(&index, &project.path, &project_paths(&state)?, &tasks, &conv_meta(&state)?);
     Ok(ConversationsView { items, keep_days })
+}
+
+/// Names, pins and hidden marks the person gave conversations (Baguette's own, by id).
+const CONV_META_KEY: &str = "conversations.meta";
+
+fn conv_meta(state: &AppState) -> CmdResult<HashMap<String, conversations::Meta>> {
+    Ok(state.store.get_value(CONV_META_KEY).map_err(fail)?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default())
+}
+
+/// What to change on a conversation; a field left out stays as it is. An empty name gives
+/// back the one Claude Code gave it.
+#[derive(Deserialize)]
+struct MetaChange {
+    title: Option<String>,
+    pinned: Option<bool>,
+    hidden: Option<bool>,
+}
+
+/// Renames, pins or hides a conversation in Baguette (Claude Code's files are not changed).
+#[tauri::command]
+fn conversation_meta_set(state: State<'_, AppState>, id: String, change: MetaChange) -> CmdResult<()> {
+    let mut all = conv_meta(&state)?;
+    let mut meta = all.remove(&id).unwrap_or_default();
+    if let Some(t) = change.title {
+        meta.title = Some(t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect::<String>()).filter(|t| !t.is_empty());
+    }
+    meta.pinned = change.pinned.unwrap_or(meta.pinned);
+    meta.hidden = change.hidden.unwrap_or(meta.hidden);
+    if !meta.is_empty() {
+        all.insert(id, meta);
+    }
+    let json = serde_json::to_string(&all).map_err(|e| fail(Error::Invalid(e.to_string())))?;
+    state.store.set_value(CONV_META_KEY, &json).map_err(fail)
+}
+
+#[derive(Serialize)]
+struct SearchHit {
+    #[serde(flatten)]
+    hit: conversations::Hit,
+    project_id: String,
+    project_name: String,
+}
+
+/// The conversations of every project whose messages, answers or plans say `query`.
+#[tauri::command]
+async fn conversations_search(state: State<'_, AppState>, query: String) -> CmdResult<Vec<SearchHit>> {
+    let projects = state.store.list_projects().map_err(fail)?;
+    let paths: Vec<String> = projects.iter().map(|p| p.path.clone()).collect();
+    let index = conv_index(&state).await?;
+    let meta = conv_meta(&state)?;
+    let hits = tauri::async_runtime::spawn_blocking(move || conversations::search(&index, &query, &paths, &meta)).await.map_err(blocking_failed)?;
+    Ok(hits
+        .into_iter()
+        .filter_map(|hit| {
+            let p = projects.iter().find(|p| p.path == hit.project)?;
+            Some(SearchHit { project_id: p.id.clone(), project_name: p.name.clone(), hit })
+        })
+        .collect())
+}
+
+/// "Continue here": prepares a new request in a conversation had with Claude Code alone.
+#[tauri::command]
+async fn conversation_continue(state: State<'_, AppState>, project_id: String, id: String, request: String) -> CmdResult<TaskRecord> {
+    if request.trim().is_empty() {
+        return Err(fail(Error::Invalid("empty request".into())));
+    }
+    let project = state.store.get_project(&project_id).map_err(fail)?;
+    let index = conv_index(&state).await?;
+    let info = index.files.iter().find(|f| f.id == id).cloned().ok_or_else(|| fail(Error::NotFound("conversation".into())))?;
+    let title = conv_meta(&state)?.remove(&id).and_then(|m| m.title).or(info.title.clone()).or(info.first_prompt.clone()).unwrap_or_default();
+    let settings = state.store.load_settings().map_err(fail)?;
+    check_daily_share(&state, &settings)?;
+    let runner = make_runner(&state, &settings).map_err(fail)?;
+    let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
+    let key = format!("draft:conv:{id}");
+    let rx = register_cancel(&state, &key);
+    let r = p.continue_conversation(&project, Path::new(&info.file), &title, &request, rx).await;
+    unregister_cancel(&state, &key);
+    r.map_err(fail)
 }
 
 async fn read_conversation(state: &AppState, project_id: &str, id: String) -> CmdResult<conversations::Conversation> {
@@ -452,15 +531,46 @@ fn emitter(app: AppHandle) -> impl FnMut(LiveEvent) + Send {
     }
 }
 
+/// Something finished that the person may be waiting for: the window shows a desktop
+/// notification (in their language) when it is not in front.
+#[derive(Serialize, Clone)]
+struct Notice {
+    /// "task_done", "task_failed", "answered", "waiting_sent", "waiting_failed", "night_done".
+    kind: &'static str,
+    /// The request, in the person's words.
+    title: String,
+    project_id: Option<String>,
+    task_id: Option<String>,
+}
+
+fn notify(app: &AppHandle, kind: &'static str, title: &str, project_id: Option<&str>, task_id: Option<&str>) {
+    let title: String = title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
+    let _ = app.emit("notice", Notice { kind, title, project_id: project_id.map(str::to_string), task_id: task_id.map(str::to_string) });
+}
+
+/// After a run: done, or failed (a stopped run was stopped by the person: nothing to say).
+fn notify_run(app: &AppHandle, r: &Result<TaskRecord, Error>) {
+    let Ok(t) = r else { return };
+    let kind = match (t.kind, t.status) {
+        (_, TaskStatus::Stopped) => return,
+        (TaskKind::Question, _) => "answered",
+        (_, TaskStatus::Failed) => "task_failed",
+        (_, TaskStatus::Done) => "task_done",
+        _ => return,
+    };
+    notify(app, kind, &t.request, Some(&t.project_id), Some(&t.id));
+}
+
 #[tauri::command]
 async fn task_run(app: AppHandle, state: State<'_, AppState>, task_id: String) -> CmdResult<TaskRecord> {
     let settings = state.store.load_settings().map_err(fail)?;
     let runner = make_runner(&state, &settings).map_err(fail)?;
     let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
     let rx = register_cancel(&state, &task_id);
-    let mut on_event = emitter(app);
+    let mut on_event = emitter(app.clone());
     let r = p.execute(&task_id, rx, &mut on_event).await;
     unregister_cancel(&state, &task_id);
+    notify_run(&app, &r);
     r.map_err(fail)
 }
 
@@ -470,9 +580,10 @@ async fn task_retry(app: AppHandle, state: State<'_, AppState>, task_id: String)
     let runner = make_runner(&state, &settings).map_err(fail)?;
     let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
     let rx = register_cancel(&state, &task_id);
-    let mut on_event = emitter(app);
+    let mut on_event = emitter(app.clone());
     let r = p.retry(&task_id, rx, &mut on_event).await;
     unregister_cancel(&state, &task_id);
+    notify_run(&app, &r);
     r.map_err(fail)
 }
 
@@ -491,9 +602,10 @@ async fn task_ask(app: AppHandle, state: State<'_, AppState>, project_id: String
     let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
     let key = format!("ask:{project_id}");
     let rx = register_cancel(&state, &key);
-    let mut on_event = emitter(app);
+    let mut on_event = emitter(app.clone());
     let r = p.ask(&project, &question, rx, &mut on_event).await;
     unregister_cancel(&state, &key);
+    notify_run(&app, &r);
     r.map_err(fail)
 }
 
@@ -599,7 +711,7 @@ async fn send_waiting(app: &AppHandle, state: &AppState, item: &usage::Waiting) 
     } else {
         match p.start(&project, &item.text, rx.clone()).await {
             // A clear request is planned at once, as when the user presses Prepare.
-            Ok(t) if t.questions.is_empty() && t.status == baguette_core::engine::task::TaskStatus::Draft => p.plan(&t.id, Vec::new(), rx).await,
+            Ok(t) if t.questions.is_empty() && t.status == TaskStatus::Draft => p.plan(&t.id, Vec::new(), rx).await,
             other => other,
         }
     };
@@ -607,9 +719,14 @@ async fn send_waiting(app: &AppHandle, state: &AppState, item: &usage::Waiting) 
     r
 }
 
-fn mark_sent(state: &AppState, id: &str, r: &Result<TaskRecord, Error>) {
+fn mark_sent(app: &AppHandle, state: &AppState, item: &usage::Waiting, r: &Result<TaskRecord, Error>) {
     let result = r.as_ref().map(|t| t.id.clone()).map_err(|e| e.code().to_string());
-    let _ = usage::mark_sent(&state.store, id, now_secs(), result);
+    let _ = usage::mark_sent(&state.store, &item.id, now_secs(), result);
+    match r {
+        Ok(t) if t.kind == TaskKind::Question => notify_run(app, r),
+        Ok(t) => notify(app, "waiting_sent", &item.text, Some(&item.project_id), Some(&t.id)),
+        Err(_) => notify(app, "waiting_failed", &item.text, Some(&item.project_id), None),
+    }
 }
 
 /// "Send now": the daily share still applies.
@@ -619,7 +736,7 @@ async fn waiting_send_now(app: AppHandle, state: State<'_, AppState>, id: String
     check_daily_share(&state, &settings)?;
     let item = usage::waiting(&state.store).map_err(fail)?.into_iter().find(|i| i.id == id).ok_or_else(|| fail(Error::NotFound(id.clone())))?;
     let r = send_waiting(&app, &state, &item).await;
-    mark_sent(&state, &id, &r);
+    mark_sent(&app, &state, &item, &r);
     let _ = app.emit("waiting-changed", ());
     r.map_err(fail)?;
     waiting_view(&state)
@@ -652,7 +769,7 @@ async fn waiting_tick(app: &AppHandle) {
         // Recomputed after each one: the one before may have used up today's share.
         let Some(item) = usage::due(&items, &v, now).into_iter().next() else { break };
         let r = send_waiting(app, &state, &item).await;
-        mark_sent(&state, &item.id, &r);
+        mark_sent(app, &state, &item, &r);
         let _ = app.emit("waiting-changed", ());
     }
     unregister_cancel(&state, WAITING_KEY);
@@ -795,11 +912,17 @@ async fn night_start(app: AppHandle, state: State<'_, AppState>, options: night:
     let rx = register_cancel(&state, NIGHT_KEY);
     let _awake = awake::KeepAwake::start();
     let mut on_task = emitter(app.clone());
+    let night_app = app.clone();
     let mut on_night = move |ev: night::NightEvent| {
-        let _ = app.emit("night-event", &ev);
+        let _ = night_app.emit("night-event", &ev);
     };
     let r = night::run(&p, &options, rx, &mut on_task, &mut on_night).await;
     unregister_cancel(&state, NIGHT_KEY);
+    if let Ok(report) = &r {
+        if !report.cancelled {
+            notify(&app, "night_done", &report.items.len().to_string(), None, None);
+        }
+    }
     r.map_err(fail)
 }
 
@@ -989,6 +1112,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             let store = Store::open(&dir.join("baguette.db"))?;
@@ -1013,6 +1137,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_status,
             conversations_list,
+            conversations_search,
+            conversation_meta_set,
+            conversation_continue,
             conversation_get,
             conversation_file,
             claude_keep_days_set,

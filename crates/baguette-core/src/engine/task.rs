@@ -765,6 +765,22 @@ impl<'a> Pipeline<'a> {
         Ok(t)
     }
 
+    /// "Continue here": a new request in a conversation Claude Code had without Baguette (or
+    /// before it), resumed from its file so it keeps everything said in it. The request gets
+    /// the usual brief, quote and proof.
+    pub async fn continue_conversation(&self, project: &Project, transcript: &Path, title: &str, request: &str, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
+        if !transcript.is_file() {
+            return Err(Error::NotFound("conversation".into()));
+        }
+        let context = prompts::conversation_context(title);
+        let mut t = self.start_with(project, request, Some(&context), cancel).await?;
+        // Claude Code finds a conversation by its id only from the folder it started in; the
+        // file itself works from anywhere.
+        t.resume_from = Some(transcript.to_string_lossy().into_owned());
+        self.save(&t)?;
+        Ok(t)
+    }
+
     /// Question mode: Claude Code reads the project and answers. It cannot change anything
     /// (only Read, Glob and Grep), there is no brief and no verification, and the usual caps apply.
     pub async fn ask(&self, project: &Project, question: &str, cancel: watch::Receiver<bool>, on_event: &mut (dyn FnMut(LiveEvent) + Send)) -> Result<TaskRecord> {

@@ -13,6 +13,8 @@
 //! wrote. Tool outputs, hidden reasoning and system notes are left out; secrets are hidden.
 
 use super::history::{encode, first_typed, home, modified, text, tidy, typed, Hide, PastProject};
+use super::runner::UsageTracker;
+use super::stream::TokenUsage;
 use crate::store::normalize_path;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -46,10 +48,24 @@ pub struct Indexed {
     pub started_at: i64,
     /// Times Claude Code summarised it to free room.
     pub compactions: u32,
+    /// The folder it started in: Claude Code finds it again (to continue it) from there only.
+    #[serde(default)]
+    pub start: Option<String>,
+    /// Tokens of every answer, its helper agents included (each answer counted once).
+    #[serde(default)]
+    pub tokens: TokenUsage,
+    /// The same tokens at the API list price, in dollars.
+    #[serde(default)]
+    pub cost_usd: f64,
 }
+
+/// Bumped when `Indexed` gains something read from the files: every file is read again.
+pub const INDEX_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Index {
+    #[serde(default)]
+    pub version: u32,
     pub files: Vec<Indexed>,
 }
 
@@ -78,6 +94,56 @@ fn string_after(line: &str, key: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// The JSON object that starts right after the LAST `key` in a line (`"usage":{` ends an
+/// answer's line, after its content).
+fn object_after_last<'a>(line: &'a str, key: &str) -> Option<&'a str> {
+    let start = line.rfind(key)? + key.len() - 1;
+    let bytes = line.as_bytes();
+    let (mut depth, mut i, mut quoted) = (0u32, start, false);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' if quoted => i += 1,
+            b'"' => quoted = !quoted,
+            b'{' if !quoted => depth += 1,
+            b'}' if !quoted => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(&line[start..=i]);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Counts the tokens of one answer line (a line per part, the same answer id on each).
+fn count_tokens(line: &str, tracker: &mut UsageTracker) {
+    if !line.contains("\"type\":\"assistant\"") {
+        return;
+    }
+    let Some(obj) = object_after_last(line, "\"usage\":{") else { return };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(obj) else { return };
+    let id = string_after(line, "\"id\":\"msg_").unwrap_or_default();
+    let model = string_after(line, "\"model\":\"");
+    tracker.record(&id, model.as_deref(), &TokenUsage::from_value(&v));
+}
+
+/// The tokens of a conversation's helper agents (`<id>/subagents/*.jsonl` next to it).
+fn helper_tokens(file: &Path, tracker: &mut UsageTracker) {
+    let Some(dir) = file.parent().zip(file.file_stem()).map(|(d, s)| d.join(s).join("subagents")) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for p in rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")) {
+        let Ok(f) = std::fs::File::open(&p) else { continue };
+        for line in BufReader::with_capacity(1 << 20, f).split(b'\n').map_while(Result::ok) {
+            if let Ok(line) = std::str::from_utf8(&line) {
+                count_tokens(line, tracker);
+            }
+        }
+    }
 }
 
 /// `key` is `top` or inside it (both compared forms).
@@ -178,7 +244,22 @@ fn unix(ts: &serde_json::Value) -> Option<i64> {
 
 /// Reads one conversation file whole (lines are only searched, few are parsed).
 fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut HashMap<String, Option<String>>) -> Indexed {
-    let mut out = Indexed { id: id.to_string(), file: file.to_string_lossy().into_owned(), size, mtime, folder: None, title: None, first_prompt: None, last_prompt: None, started_at: 0, compactions: 0 };
+    let mut out = Indexed {
+        id: id.to_string(),
+        file: file.to_string_lossy().into_owned(),
+        size,
+        mtime,
+        folder: None,
+        title: None,
+        first_prompt: None,
+        last_prompt: None,
+        started_at: 0,
+        compactions: 0,
+        start: None,
+        tokens: TokenUsage::default(),
+        cost_usd: 0.0,
+    };
+    let mut tracker = UsageTracker::default();
     let Ok(f) = std::fs::File::open(file) else { return out };
     let (mut cwds, mut edits, mut start) = (HashMap::<String, u64>::new(), HashMap::<String, u64>::new(), None);
     let (mut custom, mut ai, mut summary) = (None, None, None);
@@ -190,6 +271,7 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
             }
             *cwds.entry(cwd).or_default() += 1;
         }
+        count_tokens(line, &mut tracker);
         let writes = ["\"name\":\"Write\"", "\"name\":\"Edit\"", "\"name\":\"MultiEdit\"", "\"name\":\"NotebookEdit\""];
         if line.contains("\"type\":\"tool_use\"") && line.contains("\"type\":\"assistant\"") && writes.iter().any(|w| line.contains(w)) {
             if let Some(path) = string_after(line, "\"file_path\":\"").or_else(|| string_after(line, "\"notebook_path\":\"")) {
@@ -222,7 +304,11 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
             }
         }
     }
+    helper_tokens(file, &mut tracker);
+    out.tokens = tracker.total();
+    out.cost_usd = tracker.cost_usd(crate::engine::routing::DEFAULT_MODEL);
     out.folder = place_of_work(&cwds, start.as_deref(), &edits, hide, seen);
+    out.start = start.map(|s| native(&s));
     out.title = custom.or(ai).or(summary).as_deref().and_then(|t| text(&serde_json::Value::String(t.to_string())));
     out.first_prompt = out.first_prompt.map(|p| tidy(&p));
     out.last_prompt = out.last_prompt.map(|p| tidy(&p));
@@ -236,7 +322,7 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
 /// not change. History folders of hidden places (temporary folder, benchmarks) are skipped
 /// unread, as are sub-agent files.
 pub fn refresh(projects_dir: &Path, old: &Index, hide: &Hide) -> Index {
-    let known: HashMap<&str, &Indexed> = old.files.iter().map(|f| (f.file.as_str(), f)).collect();
+    let known: HashMap<&str, &Indexed> = old.files.iter().filter(|_| old.version == INDEX_VERSION).map(|f| (f.file.as_str(), f)).collect();
     let hidden_roots: Vec<String> = hide.roots.iter().map(|r| encode(r).to_lowercase()).collect();
     let mut files = Vec::new();
     let mut seen = HashMap::new();
@@ -265,7 +351,7 @@ pub fn refresh(projects_dir: &Path, old: &Index, hide: &Hide) -> Index {
         }
     }
     files.sort_by(|a, b| b.mtime.cmp(&a.mtime).then_with(|| a.id.cmp(&b.id)));
-    Index { files }
+    Index { version: INDEX_VERSION, files }
 }
 
 /// The project a conversation belongs to: the deepest of `projects` its place of work is in.
@@ -292,14 +378,43 @@ pub struct ConversationSummary {
     pub folder: String,
     /// The Baguette task that ran this conversation; None = Claude Code alone.
     pub task_id: Option<String>,
+    /// Every token of its answers (cache included), and their list price in dollars.
+    pub tokens: u64,
+    pub cost_usd: f64,
+    /// Kept on top of the list, or out of it (the person's choice, kept by Baguette).
+    pub pinned: bool,
+    pub hidden: bool,
+}
+
+/// What the person changed on a conversation in Baguette: its name, pinned, hidden. Kept by
+/// Baguette only; Claude Code's files are never changed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Meta {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+}
+
+impl Meta {
+    pub fn is_empty(&self) -> bool {
+        *self == Meta::default()
+    }
+}
+
+/// Every token of an answer, whatever kind (what counts against the usage limits).
+fn all_tokens(u: &TokenUsage) -> u64 {
+    u.input_tokens + u.output_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens
 }
 
 /// The conversations of `project` (newest first): those that worked in it or in one of its
 /// folders, unless another project in `projects` is closer. `tasks` maps a conversation id to
 /// the Baguette task that ran it and that task's request (its title here).
-pub fn list(index: &Index, project: &str, projects: &[String], tasks: &HashMap<String, (String, String)>) -> Vec<ConversationSummary> {
+pub fn list(index: &Index, project: &str, projects: &[String], tasks: &HashMap<String, (String, String)>, meta: &HashMap<String, Meta>) -> Vec<ConversationSummary> {
     let me = normalize_path(Path::new(project));
-    index
+    let mut items: Vec<ConversationSummary> = index
         .files
         .iter()
         .filter_map(|f| {
@@ -311,9 +426,14 @@ pub fn list(index: &Index, project: &str, projects: &[String], tasks: &HashMap<S
             if !mine && task.is_none() {
                 return None;
             }
-            let title = task.map(|(_, r)| r.clone()).or(f.title.clone()).or(f.first_prompt.clone()).or(f.last_prompt.clone())?;
+            let m = meta.get(&f.id).cloned().unwrap_or_default();
+            let title = m.title.clone().or(task.map(|(_, r)| r.clone())).or(f.title.clone()).or(f.first_prompt.clone()).or(f.last_prompt.clone())?;
             let subtitle = f.last_prompt.clone().or(f.first_prompt.clone()).filter(|s| *s != title);
             Some(ConversationSummary {
+                tokens: all_tokens(&f.tokens),
+                cost_usd: f.cost_usd,
+                pinned: m.pinned,
+                hidden: m.hidden,
                 id: f.id.clone(),
                 title: tidy(&title),
                 subtitle,
@@ -325,7 +445,147 @@ pub fn list(index: &Index, project: &str, projects: &[String], tasks: &HashMap<S
                 task_id: task.map(|(t, _)| t.clone()),
             })
         })
-        .collect()
+        .collect();
+    // Pinned first; otherwise newest first (the index order).
+    items.sort_by_key(|c| !c.pinned);
+    items
+}
+
+/// One conversation that says what was searched for.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Hit {
+    pub id: String,
+    /// The project it belongs to (its folder, as in `projects`).
+    pub project: String,
+    pub title: String,
+    /// A few words around the first place it says it.
+    pub snippet: String,
+    /// Messages that say it.
+    pub count: u32,
+    pub updated_at: i64,
+}
+
+/// Most conversations a search returns.
+pub const SEARCH_MAX: usize = 60;
+const SNIPPET_CHARS: usize = 70;
+
+/// What a person or Claude wrote in one line of a conversation (typed messages, answers, plans);
+/// None for tool outputs and notes.
+fn said(line: &str) -> Option<String> {
+    let is_user = line.contains("\"type\":\"user\"");
+    let is_claude = line.contains("\"type\":\"assistant\"");
+    let is_queued = line.contains("\"queued_command\"");
+    if !(is_user || is_claude || is_queued) || line.contains("\"isSidechain\":true") || line.contains("\"isMeta\":true") {
+        return None;
+    }
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    if let Some(text) = queued(&v) {
+        return Some(text);
+    }
+    let kind = v["type"].as_str()?;
+    if kind == "user" {
+        if v["isCompactSummary"].as_bool() == Some(true) {
+            return None;
+        }
+        return first_typed(&v["message"]);
+    }
+    if kind != "assistant" {
+        return None;
+    }
+    let mut out = String::new();
+    for part in v["message"]["content"].as_array()? {
+        let piece = match part["type"].as_str() {
+            Some("text") => part["text"].as_str().map(str::to_string),
+            Some("tool_use") if part["name"] == "ExitPlanMode" => part["input"]["plan"].as_str().map(str::to_string),
+            _ => None,
+        };
+        if let Some(p) = piece {
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            out.push_str(&p);
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// A message the person sent while Claude was still answering (Claude Code keeps it aside, then
+/// hands it over): what they typed.
+fn queued(v: &serde_json::Value) -> Option<String> {
+    let a = &v["attachment"];
+    if v["type"] != "attachment" || a["type"] != "queued_command" || a["commandMode"].as_str().is_some_and(|m| m != "prompt") {
+        return None;
+    }
+    if a["origin"]["kind"].as_str().is_some_and(|k| k != "human") {
+        return None;
+    }
+    a["prompt"].as_str().filter(|p| typed(p)).map(|p| p.trim().to_string())
+}
+
+/// A few words around `at` (a byte offset of `text`), on one line.
+fn snippet(text: &str, at: usize, len: usize) -> String {
+    let before: String = text[..at].chars().rev().take(SNIPPET_CHARS).collect::<Vec<_>>().into_iter().rev().collect();
+    let after: String = text[at..].chars().take(len + SNIPPET_CHARS).collect();
+    let mut s = format!("{}{}{}", if before.chars().count() == SNIPPET_CHARS { "…" } else { "" }, before, after);
+    if text[at..].chars().count() > len + SNIPPET_CHARS {
+        s.push('…');
+    }
+    crate::redact::redact(&s.split_whitespace().collect::<Vec<_>>().join(" ")).into_owned()
+}
+
+/// The offset of `needle` (already lowercase) in `text`, case ignored.
+fn find_ignoring_case(text: &str, needle: &str) -> Option<usize> {
+    let lower = text.to_lowercase();
+    // Lowercasing may change lengths (rare letters): map back through char positions.
+    let pos = lower.find(needle)?;
+    let n = lower[..pos].chars().count();
+    Some(text.char_indices().nth(n).map_or(0, |(i, _)| i))
+}
+
+/// The conversations of `projects` (each where it really worked, closest project first) whose
+/// messages, answers or plans say `query`, case ignored, newest first. Titles count too.
+pub fn search(index: &Index, query: &str, projects: &[String], meta: &HashMap<String, Meta>) -> Vec<Hit> {
+    let needle = query.trim().to_lowercase();
+    if needle.chars().count() < 2 {
+        return Vec::new();
+    }
+    // Quotes, backslashes and line breaks are escaped in the file: no cheap first look then.
+    let plain = !needle.contains(|c: char| c == '"' || c == char::from(92) || c.is_control());
+    let mut hits = Vec::new();
+    for f in &index.files {
+        if hits.len() >= SEARCH_MAX {
+            break;
+        }
+        let Some(project) = f.folder.as_deref().and_then(|d| owner(d, projects)) else { continue };
+        let m = meta.get(&f.id).cloned().unwrap_or_default();
+        let title = m.title.clone().or(f.title.clone()).or(f.first_prompt.clone()).or(f.last_prompt.clone()).unwrap_or_else(|| f.id.clone());
+        let mut hit = Hit { id: f.id.clone(), project: project.clone(), title: tidy(&title), snippet: String::new(), count: 0, updated_at: f.mtime };
+        let in_title = find_ignoring_case(&title, &needle).is_some();
+        let Ok(file) = std::fs::File::open(&f.file) else { continue };
+        for line in BufReader::with_capacity(1 << 20, file).split(b'\n').map_while(Result::ok) {
+            let Ok(line) = std::str::from_utf8(&line) else { continue };
+            // Cheap first look on the raw line (letters outside ASCII are written as is).
+            if plain && !line.to_lowercase().contains(&needle) {
+                continue;
+            }
+            let Some(text) = said(line) else { continue };
+            if let Some(at) = find_ignoring_case(&text, &needle) {
+                if hit.snippet.is_empty() {
+                    hit.snippet = snippet(&text, at, needle.len());
+                }
+                hit.count += 1;
+            }
+        }
+        // Found in its name only: the name is the snippet.
+        if hit.count == 0 && in_title {
+            hit.snippet = hit.title.clone();
+            hit.count = 1;
+        }
+        if hit.count > 0 {
+            hits.push(hit);
+        }
+    }
+    hits
 }
 
 /// Folders worked in with Claude Code that are not projects yet (nor inside one), still on the
@@ -418,6 +678,9 @@ pub struct Conversation {
     pub folder: String,
     pub entries: Vec<Entry>,
     pub files: Vec<FileTouched>,
+    /// Every token of its answers (cache included), and their list price in dollars.
+    pub tokens: TokenUsage,
+    pub cost_usd: f64,
 }
 
 /// Claude Code's own folder (`$CLAUDE_CONFIG_DIR`, else `~/.claude`).
@@ -526,7 +789,7 @@ pub fn read(info: &Indexed, title: Option<String>) -> Option<Conversation> {
     for line in BufReader::with_capacity(1 << 20, f).split(b'\n').map_while(Result::ok) {
         let Ok(line) = std::str::from_utf8(&line) else { continue };
         let user = line.contains("\"type\":\"user\"");
-        if !user && !line.contains("\"type\":\"assistant\"") {
+        if !user && !line.contains("\"type\":\"assistant\"") && !line.contains("\"queued_command\"") {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
@@ -534,6 +797,10 @@ pub fn read(info: &Indexed, title: Option<String>) -> Option<Conversation> {
             continue;
         }
         let at = unix(&v["timestamp"]).unwrap_or(0);
+        if let Some(text) = queued(&v) {
+            entries.push(Entry::You { text: clip(&text, TEXT_CHARS), at });
+            continue;
+        }
         if v["isCompactSummary"] == true {
             entries.push(Entry::Compacted { text: clip(&all_text(&v["message"]["content"]), TEXT_CHARS), at });
             continue;
@@ -608,6 +875,8 @@ pub fn read(info: &Indexed, title: Option<String>) -> Option<Conversation> {
         folder: info.folder.clone().unwrap_or_default(),
         entries,
         files,
+        tokens: info.tokens,
+        cost_usd: info.cost_usd,
     })
 }
 
@@ -750,13 +1019,13 @@ mod tests {
         assert_eq!(c1.folder.as_deref(), Some(game.to_string_lossy().as_ref()));
 
         let projects = vec![start.to_string_lossy().into_owned(), game.to_string_lossy().into_owned()];
-        let ids = |p: &Path| list(&index, &p.to_string_lossy(), &projects, &HashMap::new()).into_iter().map(|c| c.id).collect::<Vec<_>>();
+        let ids = |p: &Path| list(&index, &p.to_string_lossy(), &projects, &HashMap::new(), &HashMap::new()).into_iter().map(|c| c.id).collect::<Vec<_>>();
         assert_eq!(ids(&game), ["c-1"]);
         assert_eq!(ids(&start), ["p-2"]);
         // The closest project takes it: Game, not the folder around everything.
         let nested = vec![tmp.path().to_string_lossy().into_owned(), game.to_string_lossy().into_owned()];
-        assert!(list(&index, &tmp.path().to_string_lossy(), &nested, &HashMap::new()).iter().all(|c| c.id != "c-1"));
-        assert_eq!(list(&index, &game.to_string_lossy(), &nested, &HashMap::new())[0].id, "c-1");
+        assert!(list(&index, &tmp.path().to_string_lossy(), &nested, &HashMap::new(), &HashMap::new()).iter().all(|c| c.id != "c-1"));
+        assert_eq!(list(&index, &game.to_string_lossy(), &nested, &HashMap::new(), &HashMap::new())[0].id, "c-1");
 
         // Not a project yet: offered once, as the top folder.
         let offered = suggestions(&index, &[start.to_string_lossy().into_owned()], &no_hide());
@@ -835,7 +1104,7 @@ mod tests {
         let index = refresh(&history, &Index::default(), &no_hide());
         let tasks = HashMap::from([("t".to_string(), ("task-1".to_string(), "Add a contact page".to_string()))]);
         let projects = vec![p.to_string_lossy().into_owned()];
-        let l = list(&index, &p.to_string_lossy(), &projects, &tasks);
+        let l = list(&index, &p.to_string_lossy(), &projects, &tasks, &HashMap::new());
         let a = l.iter().find(|c| c.id == "a").unwrap();
         assert_eq!((a.title.as_str(), a.subtitle.as_deref()), ("my game", Some("add the paladins")));
         let t = l.iter().find(|c| c.id == "t").unwrap();
@@ -854,6 +1123,89 @@ mod tests {
         assert_eq!(refresh(&history, &old, &no_hide()).files[0].title.as_deref(), Some("kept from the cache"));
         std::fs::write(&f, format!("{}\n{}\n", user(&p, json!("first"), "2026-12-01T10:00:00Z"), json!({ "type": "ai-title", "aiTitle": "Site" }))).unwrap();
         assert_eq!(refresh(&history, &old, &no_hide()).files[0].title.as_deref(), Some("Site"));
+    }
+
+    fn answer(cwd: &Path, id: &str, text: &str, input: u64, output: u64, cache_read: u64) -> serde_json::Value {
+        json!({ "type": "assistant", "cwd": cwd.to_string_lossy(), "timestamp": "2026-12-01T10:00:00Z", "message": { "model": "claude-sonnet-5-5", "id": id, "role": "assistant", "content": [{ "type": "text", "text": text }], "usage": { "input_tokens": input, "output_tokens": output, "cache_read_input_tokens": cache_read, "cache_creation_input_tokens": 0, "server_tool_use": { "web_search_requests": 0 } } } })
+    }
+
+    #[test]
+    fn tokens_count_each_answer_once_helpers_included() {
+        let tmp = tempfile::tempdir().unwrap();
+        let history = tmp.path().join("history");
+        let p = tmp.path().join("site");
+        std::fs::create_dir_all(&p).unwrap();
+        // One answer written on two lines (a line per part): counted once, at its final count.
+        let f = write(&history, &p, "a", &[user(&p, json!("hi"), "2026-12-01T10:00:00Z"), answer(&p, "msg_1", "Hello", 10, 0, 100), answer(&p, "msg_1", "Hello again", 10, 50, 100), answer(&p, "msg_2", "Bye", 5, 20, 0)]);
+        let helpers = f.with_extension("").join("subagents");
+        std::fs::create_dir_all(&helpers).unwrap();
+        std::fs::write(helpers.join("agent-1.jsonl"), format!("{}\n", answer(&p, "msg_9", "helper", 1, 2, 3))).unwrap();
+        let index = refresh(&history, &Index::default(), &no_hide());
+        let t = index.files[0].tokens;
+        assert_eq!((t.input_tokens, t.output_tokens, t.cache_read_input_tokens), (16, 72, 103));
+        assert!(index.files[0].cost_usd > 0.0);
+        assert_eq!(index.files[0].start.as_deref(), Some(p.to_string_lossy().as_ref()));
+        let projects = vec![p.to_string_lossy().into_owned()];
+        assert_eq!(list(&index, &projects[0], &projects, &HashMap::new(), &HashMap::new())[0].tokens, 16 + 72 + 103);
+        // An index written by an older version is read again (it has no tokens).
+        let mut old = index.clone();
+        old.version = 1;
+        old.files[0].tokens = TokenUsage::default();
+        assert_eq!(refresh(&history, &old, &no_hide()).files[0].tokens, t);
+    }
+
+    #[test]
+    fn renamed_pinned_and_hidden_conversations() {
+        let tmp = tempfile::tempdir().unwrap();
+        let history = tmp.path().join("history");
+        let p = tmp.path().join("site");
+        std::fs::create_dir_all(&p).unwrap();
+        write(&history, &p, "old", &[user(&p, json!("first"), "2026-12-01T10:00:00Z")]);
+        let f = write(&history, &p, "new", &[user(&p, json!("second"), "2026-12-02T10:00:00Z")]);
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&f).unwrap().set_modified(later).unwrap();
+        let index = refresh(&history, &Index::default(), &no_hide());
+        let projects = vec![p.to_string_lossy().into_owned()];
+        let meta = HashMap::from([
+            ("old".to_string(), Meta { title: Some("Opening hours".into()), pinned: true, hidden: false }),
+            ("new".to_string(), Meta { hidden: true, ..Default::default() }),
+        ]);
+        let l = list(&index, &projects[0], &projects, &HashMap::new(), &meta);
+        assert_eq!((l[0].id.as_str(), l[0].title.as_str(), l[0].pinned), ("old", "Opening hours", true), "pinned first, renamed");
+        assert!(l[1].hidden);
+        assert!(Meta::default().is_empty() && !meta["new"].is_empty());
+    }
+
+    #[test]
+    fn search_reads_what_was_said_in_every_project() {
+        let tmp = tempfile::tempdir().unwrap();
+        let history = tmp.path().join("history");
+        let (a, b, other) = (tmp.path().join("site"), tmp.path().join("game"), tmp.path().join("elsewhere"));
+        for d in [&a, &b, &other] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        // A message sent while Claude was answering is kept aside by Claude Code: found too.
+        let aside = json!({ "type": "attachment", "cwd": a.to_string_lossy(), "timestamp": "2026-12-01T10:00:02Z", "attachment": { "type": "queued_command", "prompt": "and the opening hours on Sunday", "commandMode": "prompt", "origin": { "kind": "human" } } });
+        let f = write(&history, &a, "s1", &[user(&a, json!("Add the Opening Hours"), "2026-12-01T10:00:00Z"), answer(&a, "msg_1", "The opening hours are on the home page.", 1, 1, 0), aside]);
+        let info = Indexed { file: f.to_string_lossy().into_owned(), ..refresh(&history, &Index::default(), &no_hide()).files[0].clone() };
+        let read_back = read(&info, None).unwrap();
+        assert!(read_back.entries.iter().any(|e| matches!(e, Entry::You { text, .. } if text == "and the opening hours on Sunday")));
+        write(&history, &b, "g1", &[user(&b, json!("Add paladins"), "2026-12-01T10:00:00Z"), answer(&b, "msg_2", "Paladins added; opening HOURS unchanged.", 1, 1, 0)]);
+        // Said only in a tool output: not found. Outside every project: not found.
+        write(&history, &b, "g2", &[user(&b, json!("Run it"), "2026-12-01T10:00:00Z"), user(&b, json!([{ "type": "tool_result", "content": "opening hours" }]), "2026-12-01T10:00:01Z")]);
+        write(&history, &other, "x1", &[user(&other, json!("opening hours"), "2026-12-01T10:00:00Z")]);
+        let index = refresh(&history, &Index::default(), &no_hide());
+        let projects = vec![a.to_string_lossy().into_owned(), b.to_string_lossy().into_owned()];
+        let hits = search(&index, "opening hours", &projects, &HashMap::new());
+        let mut ids: Vec<&str> = hits.iter().map(|h| h.id.as_str()).collect();
+        ids.sort();
+        assert_eq!(ids, ["g1", "s1"]);
+        let s1 = hits.iter().find(|h| h.id == "s1").unwrap();
+        assert_eq!(s1.count, 3);
+        assert!(s1.snippet.contains("Opening Hours"), "{}", s1.snippet);
+        assert_eq!(s1.project, projects[0]);
+        assert!(search(&index, " o ", &projects, &HashMap::new()).is_empty(), "too short");
+        assert!(search(&index, "paladins", &projects, &HashMap::new()).iter().all(|h| h.id == "g1"));
     }
 
     #[test]

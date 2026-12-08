@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
-import type { Conversation, ConversationSummary, ConversationsView, ConvEntry, ConvStep, ProjectView } from "../lib/types";
-import { date } from "../lib/format";
+import type { Conversation, ConversationSummary, ConversationsView, ConvEntry, ConvMeta, ConvStep, ProjectView, SearchHit, TaskRecord } from "../lib/types";
+import { compact, date, dollars } from "../lib/format";
 import { Markdown } from "../lib/markdown";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 
@@ -13,27 +13,32 @@ type Tab = "chat" | "plans" | "files";
 const PAGE = 250;
 
 /** Every conversation Claude Code kept for this project, with or without Baguette. */
-export function Conversations({ project, onOpen }: { project: ProjectView; onOpen: (c: ConversationSummary) => void }) {
+export function Conversations({ project, reload, onOpen, onChanged }: { project: ProjectView; reload: number; onOpen: (c: ConversationSummary) => void; onChanged: () => void }) {
   const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const projectId = project.project.id;
   const [view, setView] = useState<ConversationsView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<Source>("all");
+  const [showHidden, setShowHidden] = useState(false);
 
   useEffect(() => {
-    setView(null);
     api.conversationsList(projectId).then(setView).catch(setError);
-  }, [projectId]);
+  }, [projectId, reload]);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (view?.items ?? []).filter(
       (c) =>
+        (showHidden || !c.hidden) &&
         (source === "all" || (source === "baguette") === (c.task_id !== null)) &&
         (!q || c.title.toLowerCase().includes(q) || (c.subtitle ?? "").toLowerCase().includes(q)),
     );
-  }, [view, query, source]);
+  }, [view, query, source, showHidden]);
+  const hiddenCount = (view?.items ?? []).filter((c) => c.hidden).length;
+  const totalTokens = (view?.items ?? []).reduce((n, c) => n + c.tokens, 0);
+  const totalCost = (view?.items ?? []).reduce((n, c) => n + c.cost_usd, 0);
 
   const keepLonger = async () => {
     try {
@@ -60,6 +65,11 @@ export function Conversations({ project, onOpen }: { project: ProjectView; onOpe
       {view && view.items.length === 0 && <p className="muted">{t("conversations.empty")}</p>}
       {view && view.items.length > 0 && (
         <>
+          {totalTokens > 0 && (
+            <p className="conv-total small" title={t("conversations.tokensHelp")}>
+              {t("conversations.projectTotal", { tokens: compact(totalTokens, lang), cost: dollars(totalCost, lang) })}
+            </p>
+          )}
           <div className="conv-filters">
             <input type="search" placeholder={t("conversations.search")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("conversations.search")} />
             <Segmented
@@ -73,27 +83,227 @@ export function Conversations({ project, onOpen }: { project: ProjectView; onOpe
               onChange={setSource}
             />
           </div>
+          {hiddenCount > 0 && (
+            <label className="toggle small">
+              <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
+              <span>{t("conversations.showHidden", { count: hiddenCount })}</span>
+            </label>
+          )}
           {items.length === 0 && <p className="muted">{t("conversations.noMatch")}</p>}
           <ul className="history">
             {items.map((c) => (
-              <li key={c.id}>
+              <li key={c.id} className={`conv-item${c.hidden ? " conv-hidden" : ""}`}>
                 <button className="link-row" onClick={() => onOpen(c)}>
                   <span className="grow conv-row">
-                    <strong>{c.title}</strong>
+                    <strong>
+                      {c.pinned && <span aria-label={t("conversations.pinned")}>📌 </span>}
+                      {c.title}
+                    </strong>
                     {c.subtitle && <span className="conv-sub">{c.subtitle}</span>}
                     <span className="muted small">
-                      {date(c.updated_at, i18n.language)}
+                      {date(c.updated_at, lang)}
+                      {c.tokens > 0 && ` · ${t("conversations.tokens", { tokens: compact(c.tokens, lang) })}`}
                       {c.compactions > 0 && ` · ${t("conversations.compactions", { count: c.compactions })}`}
+                      {c.hidden && ` · ${t("conversations.hiddenTag")}`}
                     </span>
                   </span>
                   <span className={`tag ${c.task_id ? "tag-done" : ""}`}>{c.task_id ? "Baguette" : "Claude Code"}</span>
                 </button>
+                <ConvMenu c={c} onChanged={onChanged} onError={setError} />
               </li>
             ))}
           </ul>
         </>
       )}
     </Card>
+  );
+}
+
+/** "⋯" next to a conversation: rename, pin, hide (kept by Baguette; Claude Code's files are not
+ * changed). */
+export function ConvMenu({ c, onChanged, onError, small }: { c: ConversationSummary; onChanged: () => void; onError?: (e: unknown) => void; small?: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(c.title);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setRenaming(false);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const change = async (meta: ConvMeta) => {
+    try {
+      await api.conversationMetaSet(c.id, meta);
+      setOpen(false);
+      setRenaming(false);
+      onChanged();
+    } catch (e) {
+      onError?.(e);
+    }
+  };
+
+  return (
+    <div className={`conv-menu${small ? " small" : ""}`} ref={box}>
+      <button
+        className="btn-ghost btn-small conv-menu-btn"
+        aria-label={t("conversations.menu")}
+        aria-expanded={open}
+        title={t("conversations.menu")}
+        onClick={(e) => {
+          e.stopPropagation();
+          setName(c.title);
+          setOpen((o) => !o);
+        }}
+      >
+        ⋯
+      </button>
+      {open && (
+        <div className="conv-menu-pop" role="menu">
+          {renaming ? (
+            <form
+              className="conv-rename"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void change({ title: name });
+              }}
+            >
+              <input autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} aria-label={t("conversations.rename")} />
+              <button type="submit" className="btn-small">
+                {t("conversations.renameSave")}
+              </button>
+              <button type="button" className="btn-ghost btn-small" onClick={() => void change({ title: "" })} title={t("conversations.renameResetHelp")}>
+                {t("conversations.renameReset")}
+              </button>
+            </form>
+          ) : (
+            <>
+              <button role="menuitem" onClick={() => setRenaming(true)}>
+                ✎ {t("conversations.rename")}
+              </button>
+              <button role="menuitem" onClick={() => void change({ pinned: !c.pinned })}>
+                📌 {c.pinned ? t("conversations.unpin") : t("conversations.pin")}
+              </button>
+              <button role="menuitem" onClick={() => void change({ hidden: !c.hidden })}>
+                {c.hidden ? `👁 ${t("conversations.unhide")}` : `🙈 ${t("conversations.hide")}`}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What was said in the conversations of every project. */
+export function SearchResults({ query, onOpen }: { query: string; onOpen: (hit: SearchHit) => void }) {
+  const { t, i18n } = useTranslation();
+  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    let stale = false;
+    setHits(null);
+    setError(null);
+    api
+      .conversationsSearch(query)
+      .then((h) => !stale && setHits(h))
+      .catch((e) => !stale && setError(e));
+    return () => {
+      stale = true;
+    };
+  }, [query]);
+
+  const words = query.trim();
+  return (
+    <Card title={t("conversations.searchResults", { query: words })}>
+      <ErrorBanner error={error} t={t} />
+      {words.length < 2 && <p className="muted">{t("conversations.searchShort")}</p>}
+      {words.length >= 2 && !hits && !error && <Spinner label={t("conversations.searching")} />}
+      {hits && hits.length === 0 && <p className="muted">{t("conversations.searchNone")}</p>}
+      {hits && hits.length > 0 && (
+        <ul className="history">
+          {hits.map((h) => (
+            <li key={h.id}>
+              <button className="link-row" onClick={() => onOpen(h)}>
+                <span className="grow conv-row">
+                  <strong>{h.title}</strong>
+                  <span className="conv-sub">
+                    <Highlight text={h.snippet} query={words} />
+                  </span>
+                  <span className="muted small">
+                    {h.project_name} · {date(h.updated_at, i18n.language)} · {t("conversations.searchCount", { count: h.count })}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** `text` with each place it says `query` marked (case ignored). */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const q = query.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  const lower = text.toLowerCase();
+  let from = 0;
+  for (let at = lower.indexOf(q); q && at !== -1; at = lower.indexOf(q, at + q.length)) {
+    parts.push(text.slice(from, at), <mark key={at}>{text.slice(at, at + q.length)}</mark>);
+    from = at + q.length;
+  }
+  parts.push(text.slice(from));
+  return <>{parts}</>;
+}
+
+/** "Continue here": a new request in this conversation, prepared like any other (quote, proof). */
+function ContinueHere({ projectId, id, onPrepared }: { projectId: string; id: string; onPrepared: (task: TaskRecord) => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onPrepared(await api.conversationContinue(projectId, id, text.trim()));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="conv-continue">
+      <h4>{t("conversations.continueTitle")}</h4>
+      <p className="muted small">{t("conversations.continueHelp")}</p>
+      <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      <textarea
+        rows={3}
+        value={text}
+        placeholder={t("conversations.continuePlaceholder")}
+        aria-label={t("conversations.continueTitle")}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && text.trim() && !busy) void send();
+        }}
+      />
+      <div className="row">
+        <button disabled={!text.trim() || busy} onClick={() => void send()}>
+          {busy ? t("conversations.continuePreparing") : t("conversations.continueButton")}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -118,6 +328,11 @@ function fileName(path: string): string {
 
 /** One conversation, from its first message to its last, compactions included. */
 export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { projectId: string; id: string; taskId: string | null; onBack: () => void; onOpenTask: (taskId: string) => void }) {
+  const tokenLine = (c: Conversation, lang: string) => {
+    const u = c.tokens;
+    const all = u.input_tokens + u.output_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
+    return { all, parts: [u.input_tokens, u.output_tokens, u.cache_read_input_tokens, u.cache_creation_input_tokens].map((n) => compact(n, lang)), cost: dollars(c.cost_usd, lang) };
+  };
   const { t, i18n } = useTranslation();
   const [conv, setConv] = useState<Conversation | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -174,6 +389,15 @@ export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }
               {date(conv.started_at, i18n.language)} → {date(conv.updated_at, i18n.language)} · <span className="tag">{taskId ? "Baguette" : "Claude Code"}</span>
               {conv.folder && <span className="mono"> · {conv.folder}</span>}
             </p>
+            {(() => {
+              const tk = tokenLine(conv, i18n.language);
+              if (tk.all === 0) return null;
+              return (
+                <p className="conv-total small" title={t("conversations.tokensHelp")}>
+                  {t("conversations.tokensDetail", { tokens: compact(tk.all, i18n.language), input: tk.parts[0], output: tk.parts[1], read: tk.parts[2], written: tk.parts[3], cost: tk.cost })}
+                </p>
+              );
+            })()}
             <Segmented
               label={t("conversations.title")}
               value={tab}
@@ -247,6 +471,7 @@ export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }
             )}
           </>
         )}
+        {conv && tab === "chat" && <ContinueHere projectId={projectId} id={id} onPrepared={(task) => onOpenTask(task.id)} />}
         <div ref={end} />
       </Card>
     </div>

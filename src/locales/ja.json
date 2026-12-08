@@ -277,7 +277,9 @@
     "theme": "テーマ",
     "themeAuto": "自動",
     "themeLight": "ライト",
-    "themeBlack": "ブラック"
+    "themeBlack": "ブラック",
+    "notify": "タスクが終わったときや待機中のリクエストが送られたときに知らせる",
+    "notifyHelp": "Baguette が前面にないときだけ、システムの通知で知らせます。"
   },
   "errors": {
     "claude_not_found": "このパソコンで Claude Code が見つかりません。",
@@ -659,6 +661,41 @@
     "compactedHelp": "上の内容はすべて読めます。以下は Claude が続きに使った要約です。",
     "seeAll": "すべて表示（{{count}}）",
     "none": "まだ会話はありません",
-    "unreadable": "履歴を読み込めませんでした"
+    "unreadable": "履歴を読み込めませんでした",
+    "tokens": "{{tokens}} トークン",
+    "tokensHelp": "Claude の回答のすべてのトークン（キャッシュを含む。使用上限に数えられるもの）と、API の定価で払った場合の金額です。",
+    "projectTotal": "このプロジェクト：{{tokens}} トークン · API 価格で {{cost}}",
+    "tokensDetail": "{{tokens}} トークン：新たに読んだ {{input}}、Claude が書いた {{output}}、キャッシュから読み直した {{read}}、キャッシュに入れた {{written}} · API 価格で {{cost}}",
+    "menu": "オプション",
+    "rename": "名前を変更",
+    "renameSave": "OK",
+    "renameReset": "元の名前",
+    "renameResetHelp": "Claude Code が付けた名前に戻します",
+    "pin": "上に固定",
+    "unpin": "固定を外す",
+    "pinned": "固定済み",
+    "hide": "非表示",
+    "unhide": "再表示",
+    "hiddenTag": "非表示",
+    "showHidden": "非表示の会話を見る（{{count}}）",
+    "searchAll": "会話の中を検索…",
+    "searchResults": "「{{query}}」を含む会話",
+    "searchShort": "2 文字以上入力してください。",
+    "searching": "すべての会話を検索中…",
+    "searchNone": "プロジェクトの会話には見つかりませんでした。",
+    "searchCount": "メッセージ：{{count}}",
+    "continueTitle": "ここで続ける",
+    "continueHelp": "続きを書いてください。Baguette はこの会話を止まったところから再開します（Claude はその中で話したことをすべて覚えています）。いつもの見積もりと確認も付きます。会話が長いほど、再開の費用は高くなります。",
+    "continuePlaceholder": "次にしてほしいこと…",
+    "continueButton": "準備する",
+    "continuePreparing": "準備中…"
+  },
+  "notice": {
+    "task_done": "タスクが終わりました",
+    "task_failed": "タスクは完全には終わりませんでした",
+    "answered": "回答の準備ができました",
+    "waiting_sent": "待機中のリクエストを送りました",
+    "waiting_failed": "待機中のリクエストを送れませんでした",
+    "night_done": "夜間の作業が終わりました：{{count}} 件"
   }
 }

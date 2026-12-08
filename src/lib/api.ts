@@ -11,6 +11,8 @@ import type {
   ClientQuote,
   Conversation,
   ConversationsView,
+  ConvMeta,
+  SearchHit,
   FreelanceProfile,
   LicenceView,
   RefreshRequest,
@@ -114,6 +116,9 @@ export const api = {
   conversationsList: (projectId: string) => call<ConversationsView>("conversations_list", { projectId }),
   conversationGet: (projectId: string, id: string) => call<Conversation>("conversation_get", { projectId, id }),
   conversationFile: (projectId: string, id: string, path: string, reveal: boolean) => call<string | null>("conversation_file", { projectId, id, path, reveal }),
+  conversationsSearch: (query: string) => call<SearchHit[]>("conversations_search", { query }),
+  conversationMetaSet: (id: string, change: ConvMeta) => call<void>("conversation_meta_set", { id, change }),
+  conversationContinue: (projectId: string, id: string, request: string) => call<TaskRecord>("conversation_continue", { projectId, id, request }),
   claudeKeepDaysSet: (days: number) => call<number>("claude_keep_days_set", { days }),
   waitingAdd: (projectId: string, text: string, question: boolean, when: WaitWhen) => call<WaitingView>("waiting_add", { projectId, text, question, when }),
   waitingRemove: (id: string) => call<WaitingView>("waiting_remove", { id }),
@@ -157,4 +162,18 @@ export function applyTheme(theme: "auto" | "light" | "black"): void {
   void import("@tauri-apps/api/window")
     .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(theme === "auto" ? null : theme === "light" ? "light" : "dark"))
     .catch(() => undefined);
+}
+
+/** A desktop notification (asks the system's permission the first time). In the browser preview,
+ * nothing. */
+export async function notifyDesktop(title: string, body: string): Promise<void> {
+  if (!inTauri) return;
+  try {
+    const n = await import("@tauri-apps/plugin-notification");
+    let granted = await n.isPermissionGranted();
+    if (!granted) granted = (await n.requestPermission()) === "granted";
+    if (granted) n.sendNotification({ title, body });
+  } catch {
+    // No notification service: the app still shows everything inside the window.
+  }
 }
