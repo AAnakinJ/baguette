@@ -61,10 +61,23 @@ pub struct Indexed {
     /// read again if it went on.
     #[serde(default)]
     pub context_tokens: u64,
+    /// What its first request cost: the person's first message and all the work until the next
+    /// one, in a new session like a task of Baguette. How much this person's work really costs,
+    /// before Baguette has run any task.
+    #[serde(default)]
+    pub first_request: Option<RequestCost>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RequestCost {
+    /// Model of its last answer.
+    pub model: String,
+    /// At the API list price.
+    pub usd: f64,
 }
 
 /// Bumped when `Indexed` gains something read from the files: every file is read again.
-pub const INDEX_VERSION: u32 = 3;
+pub const INDEX_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Index {
@@ -125,20 +138,48 @@ fn object_after_last<'a>(line: &'a str, key: &str) -> Option<&'a str> {
 }
 
 /// Counts the tokens of one answer line (a line per part, the same answer id on each).
-fn count_tokens(line: &str, tracker: &mut UsageTracker, last_context: &mut u64) {
+/// The usage of an answer line: (message id, model, tokens).
+fn answer_usage(line: &str) -> Option<(String, Option<String>, TokenUsage)> {
     if !line.contains("\"type\":\"assistant\"") {
-        return;
+        return None;
     }
-    let Some(obj) = object_after_last(line, "\"usage\":{") else { return };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(obj) else { return };
+    let obj = object_after_last(line, "\"usage\":{")?;
+    let v = serde_json::from_str::<serde_json::Value>(obj).ok()?;
     let id = string_after(line, "\"id\":\"msg_").unwrap_or_default();
-    let model = string_after(line, "\"model\":\"");
-    let u = TokenUsage::from_value(&v);
+    Some((id, string_after(line, "\"model\":\""), TokenUsage::from_value(&v)))
+}
+
+fn count_tokens(line: &str, tracker: &mut UsageTracker, last_context: &mut u64) {
+    let Some((id, model, u)) = answer_usage(line) else { return };
     let read = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens;
     if read > 0 {
         *last_context = read;
     }
     tracker.record(&id, model.as_deref(), &u);
+}
+
+/// A message the person typed, in the main conversation (not a tool result, a command's
+/// output or a helper agent).
+fn typed_request(line: &str) -> bool {
+    if !line.contains("\"type\":\"user\"") || line.contains("\"tool_use_id\"") || line.contains("\"isMeta\":true") || line.contains("\"isSidechain\":true") || line.contains("\"isCompactSummary\":true") {
+        return false;
+    }
+    serde_json::from_str::<serde_json::Value>(line).ok().is_some_and(|v| v["type"] == "user" && first_typed(&v["message"]).is_some())
+}
+
+/// One request: the person's message and the answers until the next one.
+#[derive(Default)]
+struct Request {
+    tracker: UsageTracker,
+    model: Option<String>,
+}
+
+impl Request {
+    fn cost(self) -> Option<RequestCost> {
+        let model = self.model.filter(|m| m.starts_with("claude-"))?;
+        let usd = self.tracker.cost_usd(&model);
+        (usd > 0.0).then_some(RequestCost { model, usd })
+    }
 }
 
 /// The tokens of a conversation's helper agents (`<id>/subagents/*.jsonl` next to it).
@@ -268,8 +309,10 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
         tokens: TokenUsage::default(),
         cost_usd: 0.0,
         context_tokens: 0,
+        first_request: None,
     };
     let mut tracker = UsageTracker::default();
+    let mut request = Some(Request::default());
     let Ok(f) = std::fs::File::open(file) else { return out };
     let (mut cwds, mut edits, mut start) = (HashMap::<String, u64>::new(), HashMap::<String, u64>::new(), None);
     let (mut custom, mut ai, mut summary) = (None, None, None);
@@ -286,6 +329,16 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
             count_tokens(line, &mut tracker, &mut out.context_tokens);
         } else {
             count_tokens(line, &mut tracker, &mut 0);
+        }
+        if let Some(first) = request.as_mut() {
+            if let Some((id, model, u)) = answer_usage(line) {
+                if model.is_some() {
+                    first.model = model.clone();
+                }
+                first.tracker.record(&id, model.as_deref(), &u);
+            } else if first.model.is_some() && typed_request(line) {
+                out.first_request = request.take().and_then(Request::cost);
+            }
         }
         let writes = ["\"name\":\"Write\"", "\"name\":\"Edit\"", "\"name\":\"MultiEdit\"", "\"name\":\"NotebookEdit\""];
         if line.contains("\"type\":\"tool_use\"") && line.contains("\"type\":\"assistant\"") && writes.iter().any(|w| line.contains(w)) {
@@ -318,6 +371,9 @@ fn scan(file: &Path, id: &str, size: u64, mtime: i64, hide: &Hide, seen: &mut Ha
                 out.first_prompt = first_typed(&v["message"]);
             }
         }
+    }
+    if let Some(first) = request.take() {
+        out.first_request = first.cost();
     }
     helper_tokens(file, &mut tracker);
     out.tokens = tracker.total();
@@ -778,6 +834,31 @@ pub fn handover(c: &Conversation) -> String {
     }
     out.push_str("\nRead the files themselves before changing them: they are the truth, this summary may be out of date.");
     crate::redact::redact(&out).into_owned()
+}
+
+/// Conversations read for the calibration: the latest ones, where the person works today.
+const HISTORY_REQUESTS: usize = 40;
+
+/// How this person's requests really cost compared with the quote's profile of a small task,
+/// from the first request of their latest Claude Code conversations (a new session, like a task
+/// of Baguette; later ones re-read the whole conversation): what the quote uses until Baguette
+/// has measured tasks of its own. Empty when there are too few.
+pub fn history_calibration(index: &Index) -> Vec<f64> {
+    let mut files: Vec<&Indexed> = index.files.iter().filter(|f| f.first_request.is_some()).collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.mtime));
+    let ratios: Vec<f64> = files
+        .iter()
+        .filter_map(|f| f.first_request.as_ref())
+        .filter_map(|r| {
+            let base = crate::quote::base_estimate_usd(crate::quote::TaskSize::Small, crate::claude::Effort::Medium, &r.model, 1.0);
+            (base > 0.0).then(|| r.usd / base).filter(|x| x.is_finite() && *x > 0.0)
+        })
+        .take(HISTORY_REQUESTS)
+        .collect();
+    if ratios.len() < 3 {
+        return Vec::new();
+    }
+    ratios
 }
 
 /// Where a conversation stands for going on in it: the model of its latest answer (Claude Code
@@ -1377,6 +1458,43 @@ mod tests {
         let g = write(&history, &p, "g", &more);
         assert_eq!(resume_point(&g), ResumePoint { model: Some("claude-sonnet-5-5".into()), context_tokens: 180_000 });
         assert_eq!(resume_point(&tmp.path().join("missing.jsonl")), ResumePoint::default());
+    }
+
+    #[test]
+    fn the_first_request_tells_what_a_new_task_costs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let history = tmp.path().join("history");
+        let p = tmp.path().join("game");
+        std::fs::create_dir_all(&p).unwrap();
+        // First request: two answers (one written on two lines); then the person goes on.
+        let lines = [
+            user(&p, json!("Add a pause menu"), "2026-12-01T10:00:00Z"),
+            answer(&p, "msg_1", "Reading", 10, 0, 50_000),
+            answer(&p, "msg_1", "Reading", 10, 100, 50_000),
+            json!({ "type": "user", "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "t1", "content": "ok" }] } }),
+            answer(&p, "msg_2", "Done", 20, 200, 60_000),
+            user(&p, json!("Now the options screen"), "2026-12-01T10:05:00Z"),
+            answer(&p, "msg_3", "Done too", 20, 300, 400_000),
+        ];
+        write(&history, &p, "first", &lines);
+        let index = refresh(&history, &Index::default(), &no_hide());
+        let first = index.files[0].first_request.clone().unwrap();
+        assert_eq!(first.model, "claude-sonnet-5-5");
+        let u = |input, output, read| TokenUsage { input_tokens: input, output_tokens: output, cache_read_input_tokens: read, ..Default::default() };
+        let expected = crate::pricing::request_cost_usd("claude-sonnet-5-5", &u(10, 100, 50_000)) + crate::pricing::request_cost_usd("claude-sonnet-5-5", &u(20, 200, 60_000));
+        assert!((first.usd - expected).abs() < 1e-12, "{} vs {expected}", first.usd);
+        assert!(first.usd < index.files[0].cost_usd, "the second request is not in it");
+
+        // Too few conversations: nothing to say yet. Then the latest ones are read.
+        assert!(history_calibration(&index).is_empty());
+        for i in 0..4 {
+            write(&history, &p, &format!("more{i}"), &lines);
+        }
+        let index = refresh(&history, &index, &no_hide());
+        let ratios = history_calibration(&index);
+        assert_eq!(ratios.len(), 5);
+        let base = crate::quote::base_estimate_usd(crate::quote::TaskSize::Small, crate::claude::Effort::Medium, "claude-sonnet-5-5", 1.0);
+        assert!(ratios.iter().all(|r| (r - first.usd / base).abs() < 1e-9));
     }
 
     #[test]

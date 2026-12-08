@@ -15,7 +15,7 @@ import { ConversationDetail, Conversations, ProjectThread, SearchResults } from 
 import { ProjectTree } from "./components/ProjectTree";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { HealthPanel } from "./components/HealthPanel";
-import { SkillsPanel } from "./components/SkillsPanel";
+import { SkillsBanner, SkillsPanel } from "./components/SkillsPanel";
 import { Moon } from "./components/Logo";
 import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
@@ -220,6 +220,7 @@ export default function App() {
       <main className="main">
         <UpdateBanner status={status} />
         <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+        {project && !["settings", "health", "skills", "night", "open"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
         {view === "settings" ? (
           <SettingsPanel status={status} save={saveSettings} refresh={refresh} />
         ) : view === "health" ? (

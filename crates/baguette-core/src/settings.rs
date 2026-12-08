@@ -92,6 +92,8 @@ pub struct Settings {
     pub irreversible: Irreversible,
     /// Minimum trust score to install a third-party skill.
     pub skill_policy: crate::skillscan::SkillPolicy,
+    /// Skills suggested for each kind of project: not at all, suggested, or installed by Baguette.
+    pub skill_suggest: crate::skillhub::SkillSuggest,
     /// Photograph web results (desktop + phone) during the verification (Pro).
     pub screenshots: bool,
     /// Fix failed criteria automatically once, in the same session (Pro).
@@ -124,6 +126,7 @@ impl Default for Settings {
             caps: Caps { per_task_usd: Some(3.0), per_day_usd: None, per_month_usd: None },
             irreversible: Irreversible::default(),
             skill_policy: crate::skillscan::SkillPolicy::Standard,
+            skill_suggest: crate::skillhub::SkillSuggest::Suggest,
             screenshots: true,
             auto_retry: true,
             express: true,

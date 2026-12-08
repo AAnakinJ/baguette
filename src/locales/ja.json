@@ -108,6 +108,7 @@
     "estimateNote": "タスクの規模にもとづく見積もりです。",
     "estimateUnmeasured": "サブスクリプションの正確な容量はまだ不明なため、割合は推定です。",
     "calibrated": "直近 {{count}} 件のタスクで調整済み。",
+    "calibratedHistory": "直近 {{count}} 件の Claude Code の会話の最初の依頼にかかったコストで調整済み。",
     "capOk": "上限内です。{{cap}} に達するとタスクは自動的に止まります。",
     "capWarn": "見積もりが上限（{{cap}}）に達する可能性があります。その場合タスクは止まります。",
     "capBlocked": "この見積もりは上限の残り（{{cap}}）を超えています。設定で上限を上げるか、リクエストを小さくしてください。",
@@ -402,6 +403,45 @@
       "permissions": "広い権限を要求する",
       "hidden_text": "不可視の文字",
       "binary": "実行ファイルを含む"
+    },
+    "suggest": {
+      "title": "このプロジェクトにおすすめのスキル",
+      "intro": "このタイプのプロジェクト向けに選び、作成元（Anthropic、Unity）の公式リポジトリから固定したバージョンで取得します。プロジェクトに入れる前にウイルス対策が一つずつ読みます。Claude Code は依頼に必要なときだけスキルを読み込みます。",
+      "mode": "おすすめのスキル",
+      "off": "提案しない",
+      "suggest": "提案する",
+      "auto": "自動でインストール",
+      "autoHelp": "プロジェクトを開くと、ウイルス対策が認めたおすすめスキルを Baguette が自動でダウンロードしてインストールします。",
+      "none": "このタイプのプロジェクトにおすすめのスキルはまだありません。",
+      "install": "インストール",
+      "installAll": "すべてインストール（{{count}}）",
+      "installing": "ダウンロードして確認中…",
+      "installed": "インストール済み",
+      "read": "読む",
+      "blocked": "ウイルス対策が拒否しました（{{score}}/100）。",
+      "failed": "ダウンロードできませんでした。インターネット接続を確認してください。",
+      "banner": "このプロジェクトにおすすめのスキル：{{names}}。",
+      "bannerAuto": "このプロジェクトに自動でインストールしたスキル：{{count}}。",
+      "bannerRefused": "ウイルス対策が拒否：{{count}}。",
+      "see": "見る",
+      "later": "あとで",
+      "settingHelp": "各プロジェクトのタイプ（Web、文書、Unity など）に合ったスキル。作成元の公式リポジトリから取得し、ウイルス対策で確認します。"
+    },
+    "source": {
+      "anthropic": "Anthropic",
+      "unity": "Unity"
+    },
+    "catalog": {
+      "frontend-design": "丁寧で独自性のあるデザインの Web ページ。",
+      "webapp-testing": "実際のブラウザで Web アプリをテストします（Playwright）。",
+      "docx": "Word 文書を作成・編集します。",
+      "pdf": "PDF を読み取り、記入し、作成します。",
+      "xlsx": "Excel のスプレッドシートを作成・編集します。",
+      "pptx": "PowerPoint のプレゼンテーションを作成・編集します。",
+      "unity-pipeline": "Unity エディターを操作：コンパイル、テスト実行、Play モード、スクリーンショット。",
+      "project-auditor-fixes": "Unity プロジェクトを監査し、問題を少しずつ修正します。",
+      "fix-3d-physics-collisions": "3D の衝突、トリガー、レイキャストを修正します。",
+      "create-ui": "Unity のメニュー、HUD、エディターウィンドウを作ります。"
     }
   },
   "night": {

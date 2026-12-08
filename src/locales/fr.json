@@ -108,6 +108,7 @@
     "estimateNote": "Estimation selon la taille de la tâche.",
     "estimateUnmeasured": "La capacité exacte de ton abonnement n'est pas encore connue : la part est estimée.",
     "calibrated": "Ajusté sur tes {{count}} dernières tâches.",
+    "calibratedHistory": "Ajusté sur ce qu'ont coûté les débuts de tes {{count}} dernières conversations Claude Code.",
     "capOk": "Dans ton plafond. La tâche s'arrête automatiquement si elle atteint {{cap}}.",
     "capWarn": "Le devis peut atteindre ton plafond ({{cap}}) : la tâche serait alors arrêtée.",
     "capBlocked": "Ce devis dépasse ce qu'il reste dans ton plafond ({{cap}}). Augmente le plafond dans les Réglages ou réduis la demande.",
@@ -402,6 +403,45 @@
       "permissions": "Demande des permissions larges",
       "hidden_text": "Caractères invisibles",
       "binary": "Contient des fichiers exécutables"
+    },
+    "suggest": {
+      "title": "Skills conseillés pour ce projet",
+      "intro": "Sélectionnés pour ce type de projet, pris dans les dépôts officiels de leurs auteurs (Anthropic, Unity), à une version fixée. L'antivirus lit chacun avant de l'installer dans le projet ; Claude Code ne charge un skill que quand une demande en a besoin.",
+      "mode": "Skills conseillés",
+      "off": "Ne rien proposer",
+      "suggest": "Me les proposer",
+      "auto": "Les installer tout seul",
+      "autoHelp": "À l'ouverture d'un projet, Baguette télécharge et installe tout seul les skills conseillés que l'antivirus accepte.",
+      "none": "Aucun skill conseillé pour ce type de projet pour l'instant.",
+      "install": "Installer",
+      "installAll": "Tout installer ({{count}})",
+      "installing": "Téléchargement et vérification…",
+      "installed": "Installé",
+      "read": "Lire",
+      "blocked": "Refusé par l'antivirus ({{score}}/100).",
+      "failed": "Téléchargement impossible. Vérifie ta connexion internet.",
+      "banner": "Skills conseillés pour ce projet : {{names}}.",
+      "bannerAuto": "Skills installés tout seuls pour ce projet : {{count}}.",
+      "bannerRefused": "Refusés par l'antivirus : {{count}}.",
+      "see": "Voir",
+      "later": "Plus tard",
+      "settingHelp": "Des skills adaptés au type de chaque projet (web, documents, Unity…), pris chez leurs auteurs officiels et vérifiés par l'antivirus."
+    },
+    "source": {
+      "anthropic": "Anthropic",
+      "unity": "Unity"
+    },
+    "catalog": {
+      "frontend-design": "Des pages web au design soigné et original.",
+      "webapp-testing": "Teste les applis web dans un vrai navigateur (Playwright).",
+      "docx": "Crée et modifie des documents Word.",
+      "pdf": "Lit, remplit et crée des PDF.",
+      "xlsx": "Crée et modifie des tableurs Excel.",
+      "pptx": "Crée et modifie des présentations PowerPoint.",
+      "unity-pipeline": "Pilote l'éditeur Unity : compiler, lancer les tests, mode Play, captures.",
+      "project-auditor-fixes": "Audite le projet Unity et corrige les problèmes par petits lots.",
+      "fix-3d-physics-collisions": "Répare les collisions, déclencheurs et raycasts 3D.",
+      "create-ui": "Crée les menus, HUD et fenêtres d'éditeur Unity."
     }
   },
   "night": {

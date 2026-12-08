@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, pickFolder } from "../lib/api";
-import type { AppStatus, ProjectView, ScanReport, Settings, SkillPolicy } from "../lib/types";
+import type { TFunction } from "i18next";
+import { api, openUrl, pickFolder } from "../lib/api";
+import type { AppStatus, ProjectView, ScanReport, Settings, SkillOutcome, SkillPolicy, SkillSuggest, SkillSuggestion } from "../lib/types";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 
 const MIN: Record<SkillPolicy, number> = { strict: 90, standard: 70, open: 40 };
@@ -45,6 +46,7 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
   return (
     <div className="stack narrow">
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      {project && <SuggestedSkills key={project.project.id} status={status} project={project} save={save} />}
       <Card title={t("skills.title")}>
         <p className="muted small">{t("skills.intro")}</p>
         <div className="field">
@@ -122,6 +124,178 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
           {done && <p className="ok-text small">✓ {done}</p>}
         </Card>
       )}
+    </div>
+  );
+}
+
+/** Projects whose suggested skills were already installed by themselves, or set aside, in this session. */
+const autoDone = new Set<string>();
+const setAside = new Set<string>();
+
+function outcomeText(o: SkillOutcome, t: TFunction): { ok: boolean; text: string } {
+  if (o.path || o.error === "skill_exists") return { ok: true, text: t("skills.suggest.installed") };
+  if (o.error === "skill_blocked_by_policy") return { ok: false, text: t("skills.suggest.blocked", { score: o.report?.score ?? 0 }) };
+  return { ok: false, text: t("skills.suggest.failed") };
+}
+
+/** The skills of the catalog that fit the project: read, install one or all. */
+function SuggestedSkills({ status, project, save }: { status: AppStatus; project: ProjectView; save: (s: Settings) => Promise<void> }) {
+  const { t } = useTranslation();
+  const s = status.settings;
+  const mode: SkillSuggest = s.skill_suggest ?? "suggest";
+  const [list, setList] = useState<SkillSuggestion[] | null>(null);
+  const [busy, setBusy] = useState<string[]>([]);
+  const [outcomes, setOutcomes] = useState<Record<string, SkillOutcome>>({});
+  const [error, setError] = useState<unknown>(null);
+  const projectId = project.project.id;
+
+  useEffect(() => {
+    if (mode === "off") return;
+    api.skillsSuggested(projectId).then(setList, setError);
+  }, [projectId, mode]);
+
+  async function install(ids: string[]) {
+    setBusy(ids);
+    try {
+      const done = await api.skillsInstallSuggested(projectId, ids);
+      setOutcomes((o) => ({ ...o, ...Object.fromEntries(done.map((d) => [d.id, d])) }));
+      setList(await api.skillsSuggested(projectId));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy([]);
+    }
+  }
+
+  const missing = (list ?? []).filter((x) => !x.installed).map((x) => x.id);
+  return (
+    <Card title={t("skills.suggest.title")}>
+      <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      <p className="muted small">{t("skills.suggest.intro")}</p>
+      <div className="field">
+        <span>{t("skills.suggest.mode")}</span>
+        <Segmented
+          label={t("skills.suggest.mode")}
+          value={mode}
+          options={[
+            { value: "off", label: t("skills.suggest.off") },
+            { value: "suggest", label: t("skills.suggest.suggest") },
+            { value: "auto", label: t("skills.suggest.auto") },
+          ]}
+          onChange={(v) => save({ ...s, skill_suggest: v })}
+        />
+        {mode === "auto" && <span className="muted small">{t("skills.suggest.autoHelp")}</span>}
+      </div>
+      {mode !== "off" && list === null && <Spinner label={t("skills.scanning")} />}
+      {mode !== "off" && list?.length === 0 && <p className="muted small">{t("skills.suggest.none")}</p>}
+      {mode !== "off" && !!list?.length && (
+        <ul className="skill-suggest">
+          {list.map((x) => {
+            const o = outcomes[x.id];
+            const shown = o ? outcomeText(o, t) : null;
+            return (
+              <li key={x.id} className="row between wrap">
+                <div className="grow">
+                  <div className="row wrap">
+                    <strong className="mono">{x.id}</strong>
+                    <span className="tag">{t(`skills.source.${x.source}`, { defaultValue: x.source })}</span>
+                  </div>
+                  <span className="muted small">{t(`skills.catalog.${x.id}`, { defaultValue: "" })}</span>
+                </div>
+                <div className="row">
+                  <button className="btn-ghost small" title={x.license} onClick={() => openUrl(x.url)}>
+                    {t("skills.suggest.read")}
+                  </button>
+                  {x.installed ? (
+                    <span className="ok-text small">✓ {t("skills.suggest.installed")}</span>
+                  ) : busy.includes(x.id) ? (
+                    <Spinner label={t("skills.suggest.installing")} />
+                  ) : (
+                    <button className="btn small" disabled={busy.length > 0} onClick={() => install([x.id])}>
+                      {t("skills.suggest.install")}
+                    </button>
+                  )}
+                </div>
+                {shown && !shown.ok && <p className="warn-text small full">{shown.text}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {mode !== "off" && missing.length > 1 && busy.length === 0 && (
+        <div className="row end">
+          <button className="btn" onClick={() => install(missing)}>
+            {t("skills.suggest.installAll", { count: missing.length })}
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * When a project opens: the skills suggested for it, or, in "install by itself" mode, those
+ * just installed. Shown once per project and session.
+ */
+export function SkillsBanner({ status, project, onSee }: { status: AppStatus; project: ProjectView; onSee: () => void }) {
+  const { t } = useTranslation();
+  const mode: SkillSuggest = status.settings.skill_suggest ?? "suggest";
+  const projectId = project.project.id;
+  const [missing, setMissing] = useState<string[]>([]);
+  const [done, setDone] = useState<SkillOutcome[] | null>(null);
+  const [hidden, setHidden] = useState(setAside.has(projectId));
+
+  useEffect(() => {
+    if (mode === "off" || setAside.has(projectId)) return;
+    let live = true;
+    (async () => {
+      try {
+        const ids = (await api.skillsSuggested(projectId)).filter((x) => !x.installed).map((x) => x.id);
+        if (!live || ids.length === 0) return;
+        if (mode === "auto" && !autoDone.has(projectId)) {
+          autoDone.add(projectId);
+          const out = await api.skillsInstallSuggested(projectId, ids);
+          if (live) setDone(out);
+        } else if (mode === "suggest") {
+          setMissing(ids);
+        }
+      } catch {
+        // Suggestions are a help: without the network, nothing is shown.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [projectId, mode]);
+
+  if (hidden || mode === "off" || (missing.length === 0 && !done)) return null;
+  const close = () => {
+    setAside.add(projectId);
+    setHidden(true);
+  };
+  const installed = done?.filter((o) => o.path).length ?? 0;
+  const refused = done ? done.length - installed : 0;
+  return (
+    <div className="skills-banner row between wrap" role="status">
+      <span>
+        {done
+          ? [installed > 0 && t("skills.suggest.bannerAuto", { count: installed }), refused > 0 && t("skills.suggest.bannerRefused", { count: refused })].filter(Boolean).join(" ")
+          : t("skills.suggest.banner", { count: missing.length, names: missing.join(", ") })}
+      </span>
+      <span className="row">
+        <button
+          className="btn small"
+          onClick={() => {
+            close();
+            onSee();
+          }}
+        >
+          {t("skills.suggest.see")}
+        </button>
+        <button className="btn-ghost small" onClick={close}>
+          {t("skills.suggest.later")}
+        </button>
+      </span>
     </div>
   );
 }

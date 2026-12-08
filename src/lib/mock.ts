@@ -19,6 +19,7 @@ const settings: Settings = {
   caps: { per_task_usd: 3, per_day_usd: null, per_month_usd: null },
   irreversible: { allow_git_push: false, allow_deploy: false, allow_publish: false, allow_destructive_delete: false },
   skill_policy: "standard",
+  skill_suggest: "suggest",
   screenshots: true,
   auto_retry: true,
   express: true,
@@ -93,6 +94,8 @@ ${cards.join("")}
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+/** Skills the demo installed in its project. */
+const demoSkills = new Set<string>();
 const project: Project = { id: "p1", path: "C:/Users/demo/Documents/bakery", name: "bakery", created_at: Date.now() / 1000 };
 const tasks = new Map<string, TaskRecord>();
 
@@ -430,7 +433,7 @@ function expressPlan(t: TaskRecord): Partial<TaskRecord> {
     },
     prompt: t.request,
     route: { model: "default", effort: null, permission_mode: "accept_edits", max_turns: 50, allowed_tools: [], disallowed_tools: ["Bash(git push *)"], plan_first: false },
-    quote: { size: "small", model: "claude-sonnet-5-5", effort: "medium", low_usd: 0.12, likely_usd: 0.25, high_usd: 0.6, overhead_usd: 0, tokens_likely: 420000, calibrated: false, samples: 0, quota: { low_pct: 1.2, likely_pct: 2.5, high_pct: 6, measured: false } },
+    quote: { size: "small", model: "claude-sonnet-5-5", effort: "medium", low_usd: 0.12, likely_usd: 0.25, high_usd: 0.6, overhead_usd: 0, tokens_likely: 420000, calibrated: true, samples: 40, from_history: true, quota: { low_pct: 1.2, likely_pct: 2.5, high_pct: 6, measured: false } },
     cap_check: { status: "ok", effective_cap_usd: 3 },
   };
 }
@@ -857,6 +860,27 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       });
     case "skill_install":
       throw { code: "invalid", message: "skill_blocked_by_policy" };
+    case "skills_suggested":
+      return r(
+        ["frontend-design", "webapp-testing"].map((id) => ({
+          id,
+          source: "anthropic",
+          license: "Apache-2.0",
+          url: `https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/${id}`,
+          installed: demoSkills.has(id),
+        })),
+      );
+    case "skills_install_suggested": {
+      const ids = args.ids as string[];
+      await new Promise((ok) => setTimeout(ok, 600));
+      return r(
+        ids.map((id) => {
+          demoSkills.add(id);
+          const report = { name: id, description: "", score: 100, verdict: "trusted", files: 2, findings: [], has_skill_md: true };
+          return { id, path: `C:/Users/demo/Documents/bakery/.claude/skills/${id}`, report, error: null };
+        }),
+      );
+    }
     default:
       throw { code: "invalid", message: `unknown command ${cmd}` };
   }

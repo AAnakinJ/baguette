@@ -108,6 +108,7 @@
     "estimateNote": "작업 규모에 따른 추정치입니다.",
     "estimateUnmeasured": "구독의 정확한 용량을 아직 모르므로 비율은 추정치입니다.",
     "calibrated": "최근 작업 {{count}}개를 바탕으로 조정했습니다.",
+    "calibratedHistory": "최근 Claude Code 대화 {{count}}개의 첫 요청 비용을 바탕으로 조정했습니다.",
     "capOk": "한도 안입니다. {{cap}}에 도달하면 작업이 자동으로 멈춥니다.",
     "capWarn": "견적이 한도({{cap}})에 도달할 수 있습니다. 그러면 작업이 멈춥니다.",
     "capBlocked": "이 견적은 남은 한도({{cap}})를 넘습니다. 설정에서 한도를 올리거나 요청을 줄이세요.",
@@ -402,6 +403,45 @@
       "permissions": "넓은 권한을 요청함",
       "hidden_text": "보이지 않는 문자",
       "binary": "실행 파일 포함"
+    },
+    "suggest": {
+      "title": "이 프로젝트에 추천하는 스킬",
+      "intro": "이 종류의 프로젝트에 맞춰 골랐고, 제작자(Anthropic, Unity)의 공식 저장소에서 고정된 버전으로 가져옵니다. 프로젝트에 설치하기 전에 백신이 하나씩 읽습니다. Claude Code는 요청에 필요할 때만 스킬을 불러옵니다.",
+      "mode": "추천 스킬",
+      "off": "추천하지 않기",
+      "suggest": "추천해 주기",
+      "auto": "알아서 설치하기",
+      "autoHelp": "프로젝트를 열면 백신이 허용한 추천 스킬을 Baguette가 알아서 내려받아 설치합니다.",
+      "none": "이 종류의 프로젝트에 추천하는 스킬이 아직 없습니다.",
+      "install": "설치",
+      "installAll": "모두 설치 ({{count}})",
+      "installing": "내려받고 확인하는 중…",
+      "installed": "설치됨",
+      "read": "읽기",
+      "blocked": "백신이 거부했습니다 ({{score}}/100).",
+      "failed": "내려받을 수 없습니다. 인터넷 연결을 확인하세요.",
+      "banner": "이 프로젝트에 추천하는 스킬: {{names}}.",
+      "bannerAuto": "이 프로젝트에 알아서 설치한 스킬: {{count}}개.",
+      "bannerRefused": "백신이 거부: {{count}}개.",
+      "see": "보기",
+      "later": "나중에",
+      "settingHelp": "각 프로젝트 종류(웹, 문서, Unity 등)에 맞는 스킬로, 제작자의 공식 저장소에서 가져와 백신으로 확인합니다."
+    },
+    "source": {
+      "anthropic": "Anthropic",
+      "unity": "Unity"
+    },
+    "catalog": {
+      "frontend-design": "세심하고 독창적인 디자인의 웹 페이지.",
+      "webapp-testing": "실제 브라우저에서 웹 앱을 테스트합니다 (Playwright).",
+      "docx": "Word 문서를 만들고 편집합니다.",
+      "pdf": "PDF를 읽고, 작성하고, 만듭니다.",
+      "xlsx": "Excel 스프레드시트를 만들고 편집합니다.",
+      "pptx": "PowerPoint 프레젠테이션을 만들고 편집합니다.",
+      "unity-pipeline": "Unity 에디터를 조작합니다: 컴파일, 테스트 실행, Play 모드, 스크린샷.",
+      "project-auditor-fixes": "Unity 프로젝트를 점검하고 문제를 조금씩 고칩니다.",
+      "fix-3d-physics-collisions": "3D 충돌, 트리거, 레이캐스트를 고칩니다.",
+      "create-ui": "Unity 메뉴, HUD, 에디터 창을 만듭니다."
     }
   },
   "night": {

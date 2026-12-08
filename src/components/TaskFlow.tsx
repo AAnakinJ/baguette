@@ -573,7 +573,13 @@ function QuoteStage({
             {sub && <span className="muted small">{t("task.quotaApi", { amount: money(q.likely_usd, s, lang) })}</span>}
           </div>
           <div className="quote-notes small muted">
-            <p>{q.calibrated ? t("task.calibrated", { count: q.samples }) : t("task.estimateNote")}</p>
+            <p>
+              {q.from_history
+                ? t("task.calibratedHistory", { count: q.samples })
+                : q.calibrated
+                  ? t("task.calibrated", { count: q.samples })
+                  : t("task.estimateNote")}
+            </p>
             {sub && !q.quota!.measured && <p>{t("task.estimateUnmeasured")}</p>}
           </div>
         </div>

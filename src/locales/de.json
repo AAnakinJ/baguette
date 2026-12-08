@@ -108,6 +108,7 @@
     "estimateNote": "Schätzung nach Größe der Aufgabe.",
     "estimateUnmeasured": "Die genaue Kapazität deines Abos ist noch unbekannt: Der Anteil ist geschätzt.",
     "calibrated": "Angepasst an deine letzten {{count}} Aufgaben.",
+    "calibratedHistory": "Angepasst an die Kosten des Anfangs deiner letzten {{count}} Claude-Code-Unterhaltungen.",
     "capOk": "Innerhalb deines Limits. Die Aufgabe stoppt automatisch bei {{cap}}.",
     "capWarn": "Das Angebot kann dein Limit ({{cap}}) erreichen: Die Aufgabe würde dann gestoppt.",
     "capBlocked": "Dieses Angebot liegt über dem, was von deinem Limit übrig ist ({{cap}}). Erhöhe das Limit in den Einstellungen oder verkleinere die Anfrage.",
@@ -402,6 +403,45 @@
       "permissions": "Verlangt weitreichende Rechte",
       "hidden_text": "Unsichtbare Zeichen",
       "binary": "Enthält ausführbare Dateien"
+    },
+    "suggest": {
+      "title": "Empfohlene Skills für dieses Projekt",
+      "intro": "Passend zu dieser Art von Projekt ausgewählt, aus den offiziellen Repositories ihrer Hersteller (Anthropic, Unity) in einer festen Version. Der Virenscanner liest jeden Skill, bevor er im Projekt installiert wird; Claude Code lädt einen Skill nur, wenn eine Anfrage ihn braucht.",
+      "mode": "Empfohlene Skills",
+      "off": "Nichts vorschlagen",
+      "suggest": "Mir vorschlagen",
+      "auto": "Selbst installieren",
+      "autoHelp": "Beim Öffnen eines Projekts lädt und installiert Baguette selbst die empfohlenen Skills, die der Virenscanner akzeptiert.",
+      "none": "Für diese Art von Projekt gibt es noch keine empfohlenen Skills.",
+      "install": "Installieren",
+      "installAll": "Alle installieren ({{count}})",
+      "installing": "Wird geladen und geprüft…",
+      "installed": "Installiert",
+      "read": "Lesen",
+      "blocked": "Vom Virenscanner abgelehnt ({{score}}/100).",
+      "failed": "Download nicht möglich. Prüfe deine Internetverbindung.",
+      "banner": "Empfohlene Skills für dieses Projekt: {{names}}.",
+      "bannerAuto": "Für dieses Projekt selbst installierte Skills: {{count}}.",
+      "bannerRefused": "Vom Virenscanner abgelehnt: {{count}}.",
+      "see": "Ansehen",
+      "later": "Später",
+      "settingHelp": "Skills passend zur Art jedes Projekts (Web, Dokumente, Unity…), aus den offiziellen Repositories ihrer Hersteller und vom Virenscanner geprüft."
+    },
+    "source": {
+      "anthropic": "Anthropic",
+      "unity": "Unity"
+    },
+    "catalog": {
+      "frontend-design": "Webseiten mit sorgfältigem, eigenständigem Design.",
+      "webapp-testing": "Testet Web-Apps in einem echten Browser (Playwright).",
+      "docx": "Erstellt und bearbeitet Word-Dokumente.",
+      "pdf": "Liest, füllt aus und erstellt PDF-Dateien.",
+      "xlsx": "Erstellt und bearbeitet Excel-Tabellen.",
+      "pptx": "Erstellt und bearbeitet PowerPoint-Präsentationen.",
+      "unity-pipeline": "Steuert den Unity-Editor: kompilieren, Tests ausführen, Play-Modus, Screenshots.",
+      "project-auditor-fixes": "Prüft das Unity-Projekt und behebt die Probleme in kleinen Schritten.",
+      "fix-3d-physics-collisions": "Behebt 3D-Kollisionen, Trigger und Raycasts.",
+      "create-ui": "Baut Unity-Menüs, HUDs und Editor-Fenster."
     }
   },
   "night": {

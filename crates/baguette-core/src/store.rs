@@ -83,6 +83,9 @@ fn project_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
     Ok(Project { id: r.get(0)?, path: on_disk(&stored), name: r.get(2)?, created_at: r.get(3)? })
 }
 
+/// Settings key of the calibration read from the Claude Code history.
+const HISTORY_CALIBRATION: &str = "calibration.history";
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(dir) = path.parent() {
@@ -318,6 +321,15 @@ impl Store {
         }
         self.with(|c| c.execute("INSERT INTO calibration (size, ratio, at) VALUES (?1, ?2, ?3)", params![size, ratio, now_ts()]))?;
         Ok(())
+    }
+
+    /// What the person's Claude Code history says (see `conversations::history_calibration`).
+    pub fn set_history_calibration(&self, ratios: &[f64]) -> Result<()> {
+        self.set_value(HISTORY_CALIBRATION, &serde_json::to_string(ratios).unwrap_or_else(|_| "[]".into()))
+    }
+
+    pub fn history_calibration(&self) -> Vec<f64> {
+        self.get_value(HISTORY_CALIBRATION).ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
     }
 
     /// Last 20 ratios for this size, or for all sizes when there are fewer than 3.

@@ -226,6 +226,7 @@ async fn conv_index(state: &AppState) -> CmdResult<Arc<conversations::Index>> {
         if let Ok(json) = serde_json::to_string(&fresh) {
             let _ = state.store.set_value(CONV_INDEX_KEY, &json);
         }
+        let _ = state.store.set_history_calibration(&conversations::history_calibration(&fresh));
         Arc::new(fresh)
     };
     *state.conv_index.lock().expect("lock") = Some(fresh.clone());
@@ -870,6 +871,31 @@ fn skill_install(state: State<'_, AppState>, path: String, project_id: Option<St
     baguette_core::skillscan::install(&src, &report, settings.skill_policy, &scope).map(|p| p.display().to_string()).map_err(fail)
 }
 
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+}
+
+/// Skills of the catalog that fit this project, installed or not.
+#[tauri::command]
+fn skills_suggested(state: State<'_, AppState>, project_id: String) -> CmdResult<Vec<baguette_core::skillhub::Suggestion>> {
+    let dir = PathBuf::from(state.store.get_project(&project_id).map_err(fail)?.path);
+    let stack = baguette_core::engine::project::scan(&dir).stack;
+    Ok(baguette_core::skillhub::suggestions(&dir, &stack, home_dir().as_deref()))
+}
+
+/// Downloads suggested skills from their official repository, has the antivirus read them and
+/// installs in the project those the security level allows.
+#[tauri::command]
+async fn skills_install_suggested(state: State<'_, AppState>, project_id: String, ids: Vec<String>) -> CmdResult<Vec<baguette_core::skillhub::Outcome>> {
+    let settings = state.store.load_settings().map_err(fail)?;
+    let dir = PathBuf::from(state.store.get_project(&project_id).map_err(fail)?.path);
+    let mut out = Vec::new();
+    for id in ids {
+        out.push(baguette_core::skillhub::install(&baguette_core::skillhub::Curl, &id, &dir, settings.skill_policy).await);
+    }
+    Ok(out)
+}
+
 // ---------- Phase 4: screenshots, night pilot, freelance ----------
 
 /// Returns a screenshot as a data URL. Only PNG files inside the app's screens folder.
@@ -1147,6 +1173,12 @@ pub fn run() {
                 entitlements: Mutex::new(Entitlements::new(plan)),
                 conv_index: Mutex::new(None),
             });
+            // The history is read once at start: the first quote already knows what work costs.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = handle.state::<AppState>();
+                let _ = conv_index(&state).await;
+            });
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {
@@ -1197,6 +1229,8 @@ pub fn run() {
             timeline_restore,
             skill_scan,
             skill_install,
+            skills_suggested,
+            skills_install_suggested,
             task_screenshot,
             night_get,
             night_enqueue,

@@ -149,6 +149,9 @@ pub struct Quote {
     pub calibrated: bool,
     pub samples: usize,
     pub quota: Option<QuotaEstimate>,
+    /// Calibrated on the person's Claude Code history, not on tasks of Baguette yet.
+    #[serde(default)]
+    pub from_history: bool,
 }
 
 fn quantile(sorted: &[f64], q: f64) -> f64 {
@@ -226,6 +229,7 @@ pub fn quote(i: QuoteInput<'_>) -> Quote {
         calibrated,
         samples: i.calibration.len(),
         quota,
+        from_history: false,
     }
 }
 

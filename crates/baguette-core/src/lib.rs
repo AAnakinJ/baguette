@@ -20,6 +20,7 @@ pub mod screens;
 pub mod secrets;
 pub mod settings;
 pub mod setup;
+pub mod skillhub;
 pub mod skillscan;
 pub mod store;
 pub mod timeline;

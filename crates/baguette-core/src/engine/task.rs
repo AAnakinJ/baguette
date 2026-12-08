@@ -520,13 +520,22 @@ impl<'a> Pipeline<'a> {
             route.lean = parent.lean;
         }
         let model_id = self.price_model(&route.model);
-        let calibration = self.store.calibration(spec.size.as_str())?;
+        // Until Baguette has measured tasks of its own, what the person's history says.
+        let mut calibration = self.store.calibration(spec.size.as_str())?;
+        let mut from_history = false;
+        if calibration.len() < 3 {
+            let history = self.store.history_calibration();
+            if history.len() >= 3 {
+                calibration = history;
+                from_history = true;
+            }
+        }
         let overhead = quote::overhead_from_history(
             &self.store.recent_kind_costs("grill", 10)?,
             &self.store.recent_kind_costs("brief", 10)?,
             &self.store.recent_kind_costs("verify", 10)?,
         );
-        let q = quote::quote(QuoteInput {
+        let mut q = quote::quote(QuoteInput {
             size: spec.size,
             effort: route.effort.unwrap_or(Effort::Medium),
             model: &model_id,
@@ -537,6 +546,7 @@ impl<'a> Pipeline<'a> {
             quota: self.quota_model(),
             context_tokens: if t.attempts.is_empty() { t.resume_context } else { 0 },
         });
+        q.from_history = from_history;
         let caps = self.settings.caps.for_entitlements(&self.entitlements);
         let spent = self.store.spent()?;
         // Grill and brief are already spent: only what is left counts against the cap.
