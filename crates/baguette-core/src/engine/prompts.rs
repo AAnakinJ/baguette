@@ -55,7 +55,7 @@ fn brief_rules(lang: &str, mode: UiMode) -> String {
 - constraints: concrete rules: technical choices, style, what must not be touched, accessibility, interface languages... (English).
 - deliverables: the files or features expected (English).
 - success_criteria: 3 to 8 criteria checked after the work. Prefer automatic checks:
-  - kind "command": one safe command that exits 0 on success (for example "npm test", "npm run build", "cargo test", "pytest"), only if the project has, or the task will create, what it needs. One command only, no "&&" or pipes.
+  - kind "command": one safe command that exits 0 on success (for example "npm test", "npm run build", "cargo test", "pytest", "dotnet build", "make test"), only if the project has, or the task will create, what it needs. One command only, no "&&" or pipes. For a Unity project (stack "unity"), "unity compile" checks that the scripts compile (the app opens the project in Unity without a window).
   - kind "file_exists" with a relative "path".
   - kind "file_contains" with a relative "path" and a regular expression "pattern": only for a short text that can be written in one single way (the name of a function, a reference to a file, one exact word). Whatever may be written, ordered or laid out differently (numbers, amounts, dates, contact details, sentences, several things at once) is "judge".
   - kind "judge": a reviewer will read the files and decide (for qualitative criteria). For web pages the reviewer also sees desktop and phone screenshots, so visual criteria ("looks good on a phone", "the title is centred") are "judge", not "manual".
@@ -371,6 +371,15 @@ pub fn follow_up_context(parent: &super::task::TaskRecord) -> String {
 pub fn conversation_context(title: &str) -> String {
     format!(
         "(This request continues an earlier Claude Code conversation in this project, \"{}\", in the same session: the agent remembers what was said and done in it.)",
+        title.chars().take(200).collect::<String>()
+    )
+}
+
+/// What the helper calls must know when a request carries on an earlier conversation in a new
+/// session, from its summary.
+pub fn fresh_context(title: &str) -> String {
+    format!(
+        "(This request carries on an earlier Claude Code conversation in this project, \"{}\", in a new session that gets a summary of it. Its start:)",
         title.chars().take(200).collect::<String>()
     )
 }

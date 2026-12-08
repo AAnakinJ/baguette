@@ -11,7 +11,7 @@ import { Onboarding } from "./components/Onboarding";
 import { ProjectPicker } from "./components/ProjectPicker";
 import { TaskFlow } from "./components/TaskFlow";
 import { History } from "./components/History";
-import { ConversationDetail, Conversations, SearchResults } from "./components/Conversations";
+import { ConversationDetail, Conversations, ProjectThread, SearchResults } from "./components/Conversations";
 import { ProjectTree } from "./components/ProjectTree";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { HealthPanel } from "./components/HealthPanel";
@@ -21,7 +21,7 @@ import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
 
-type View = "task" | "open" | "history" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills";
+type View = "task" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills";
 
 export default function App() {
   const { t } = useTranslation();
@@ -159,7 +159,14 @@ export default function App() {
             openConvId={view === "conversation" ? (openConv?.id ?? null) : null}
             reload={convReload}
             onChanged={bumpConvs}
-            onOpenProject={(p) => openProject(p.path)}
+            onOpenProject={async (p) => {
+              await openProject(p.path);
+              setView("thread");
+            }}
+            onOpenThread={async (p) => {
+              if (project?.project.id !== p.id) await openProject(p.path);
+              setView("thread");
+            }}
             onOpenConversation={async (p, c) => {
               if (project?.project.id !== p.id) await openProject(p.path);
               setOpenConv({ id: c.id, taskId: c.task_id });
@@ -234,6 +241,26 @@ export default function App() {
           <ProjectPicker projects={projects} onPick={chooseFolder} onOpen={openProject} onHide={hideProject} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
+        ) : view === "thread" ? (
+          <ProjectThread
+            key={project.project.id}
+            project={project}
+            reload={convReload}
+            onNewTask={() => {
+              setOpenTaskId(null);
+              setView("task");
+              setTaskKey((k) => k + 1);
+            }}
+            onOpenTask={(id) => {
+              setOpenTaskId(id);
+              setView("task");
+              setTaskKey((k) => k + 1);
+            }}
+            onOpenConversation={(c) => {
+              setOpenConv({ id: c.id, taskId: c.task_id });
+              setView("conversation");
+            }}
+          />
         ) : view === "search" ? (
           <SearchResults
             query={searched}

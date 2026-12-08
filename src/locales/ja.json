@@ -688,7 +688,11 @@
     "continueHelp": "続きを書いてください。Baguette はこの会話を止まったところから再開します（Claude はその中で話したことをすべて覚えています）。いつもの見積もりと確認も付きます。会話が長いほど、再開の費用は高くなります。",
     "continuePlaceholder": "次にしてほしいこと…",
     "continueButton": "準備する",
-    "continuePreparing": "準備中…"
+    "continuePreparing": "準備中…",
+    "heavy": "この会話は重くなっています。新しい回答のたびに約 {{tokens}} トークンを読み直します。要約から新しく始めるほうがずっと安く、大事なことは残ります。",
+    "restartButton": "要約から新しく始める",
+    "restartHelp": "新しいセッションは、回答のたびに全部を読み直す代わりに、この会話の要約（Claude Code の要約、最近のやり取り、書いたファイル）を受け取ります。",
+    "continueAnyway": "このまま続ける"
   },
   "notice": {
     "task_done": "タスクが終わりました",
@@ -697,5 +701,13 @@
     "waiting_sent": "待機中のリクエストを送りました",
     "waiting_failed": "待機中のリクエストを送れませんでした",
     "night_done": "夜間の作業が終わりました：{{count}} 件"
+  },
+  "thread": {
+    "title": "スレッド全体",
+    "sidebar": "スレッド全体",
+    "intro": "このプロジェクトのすべての会話を順番に並べ、続いていく 1 つの会話として読めます。セッション：{{count}}",
+    "olderSessions": "以前のセッション（{{count}}）",
+    "openAlone": "このセッションだけを開く",
+    "empty": "このプロジェクトにはまだ会話がありません。"
   }
 }

@@ -44,7 +44,46 @@ pub fn test_command(dir: &Path) -> Option<String> {
     if dir.join("deno.json").exists() || dir.join("deno.jsonc").exists() {
         return Some("deno test".into());
     }
+    // A game made with Unity: its scripts must compile (Unity opened without a window).
+    if super::unity::is_project(dir) {
+        return super::unity::editor(dir).map(|_| super::unity::COMPILE.to_string());
+    }
+    if super::project::has_ext(dir, &["sln", "slnx", "csproj", "fsproj"]) {
+        return Some(if dotnet_has_tests(dir) { "dotnet test" } else { "dotnet build" }.into());
+    }
+    if dir.join("Package.swift").exists() {
+        return Some("swift test".into());
+    }
+    if dir.join("pubspec.yaml").exists() && dir.join("test").is_dir() {
+        return Some("flutter test".into());
+    }
+    if dir.join("pom.xml").exists() {
+        return Some("mvn test".into());
+    }
+    if std::fs::read_to_string(dir.join("Makefile")).is_ok_and(|t| t.lines().any(|l| l.starts_with("test:"))) {
+        return Some("make test".into());
+    }
     None
+}
+
+/// A .NET solution with a test project (one that uses the test SDK).
+fn dotnet_has_tests(dir: &Path) -> bool {
+    let mut stack = vec![(dir.to_path_buf(), 0)];
+    while let Some((d, depth)) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if p.is_dir() {
+                if depth < 2 && !name.starts_with('.') && !["bin", "obj", "node_modules"].contains(&name.as_str()) {
+                    stack.push((p, depth + 1));
+                }
+            } else if name.ends_with("proj") && std::fs::read_to_string(&p).is_ok_and(|t| t.contains("Microsoft.NET.Test.Sdk")) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn has_python_tests(dir: &Path) -> bool {
@@ -170,6 +209,14 @@ mod tests {
         assert_eq!(test_command(project(&[("package.json", r#"{"name":"x"}"#)]).path()), None);
         assert_eq!(test_command(project(&[("Cargo.toml", "[package]")]).path()).as_deref(), Some("cargo test"));
         assert_eq!(test_command(project(&[("tests/test_api.py", "")]).path()).as_deref(), Some("pytest"));
+        assert_eq!(test_command(project(&[("App.sln", ""), ("App/App.csproj", "<Project/>")]).path()).as_deref(), Some("dotnet build"));
+        assert_eq!(test_command(project(&[("App.sln", ""), ("Tests/Tests.csproj", "<PackageReference Include=\"Microsoft.NET.Test.Sdk\" />")]).path()).as_deref(), Some("dotnet test"));
+        assert_eq!(test_command(project(&[("Package.swift", "")]).path()).as_deref(), Some("swift test"));
+        assert_eq!(test_command(project(&[("Makefile", "build:\n\tcc a.c\ntest:\n\t./run\n")]).path()).as_deref(), Some("make test"));
+        assert_eq!(test_command(project(&[("Makefile", "build:\n\tcc a.c\n")]).path()), None);
+        for c in ["dotnet build", "dotnet test", "swift test", "make test", "unity compile"] {
+            assert!(crate::engine::verify::is_safe_command(c), "{c}");
+        }
         assert_eq!(test_command(project(&[("index.html", "<h1>")]).path()), None);
     }
 

@@ -192,9 +192,23 @@ pub struct TaskRecord {
     /// Claude Code session the first run resumes (follow-ups), so the agent keeps its context.
     #[serde(default)]
     pub resume_from: Option<String>,
+    /// A fresh session that carries on an earlier conversation: its summary, put before the
+    /// prompt of the run (so nothing has to be read again).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handover: Option<String>,
+    /// Going on in a conversation had outside Baguette: the model of its latest answer (kept, so
+    /// its cache is not lost) and the tokens that answer read (the quote counts reading them again).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_model: Option<String>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub resume_context: u64,
     /// What the helper calls must know about the previous task (follow-ups).
     #[serde(default)]
     pub context: Option<String>,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 impl TaskRecord {
@@ -334,6 +348,9 @@ impl<'a> Pipeline<'a> {
             kind: TaskKind::Task,
             parent_id: None,
             resume_from: None,
+            handover: None,
+            resume_model: None,
+            resume_context: 0,
             context: context.map(str::to_string),
         }
     }
@@ -348,9 +365,14 @@ impl<'a> Pipeline<'a> {
         if request.is_empty() {
             return Err(Error::Invalid("empty request".into()));
         }
+        self.start_record(project, request, context, None, cancel).await
+    }
+
+    async fn start_record(&self, project: &Project, request: &str, context: Option<&str>, handover: Option<&str>, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
         let dir = PathBuf::from(&project.path);
         let stats = project::scan(&dir);
         let mut t = self.new_record(project, request, context);
+        t.handover = handover.map(str::to_string);
         // Express path: small precise request, project with tests. No model call at all.
         if self.settings.express {
             if let Some(spec) = express::plan(&t.request, &dir) {
@@ -423,7 +445,11 @@ impl<'a> Pipeline<'a> {
     }
 
     fn set_brief(&self, t: &mut TaskRecord, spec: TaskSpec, dir: &Path, stats: &ProjectStats) -> Result<()> {
-        t.prompt = Some(prompts::task(&spec, &t.request, &self.settings.language, self.settings.ui_mode, &dir.display().to_string()));
+        let prompt = prompts::task(&spec, &t.request, &self.settings.language, self.settings.ui_mode, &dir.display().to_string());
+        t.prompt = Some(match &t.handover {
+            Some(h) => format!("{h}\n\n---\n\n{prompt}"),
+            None => prompt,
+        });
         t.spec = Some(spec);
         self.reroute(t, &RouteOverrides::default(), stats)
     }
@@ -485,6 +511,10 @@ impl<'a> Pipeline<'a> {
     fn reroute(&self, t: &mut TaskRecord, overrides: &RouteOverrides, stats: &ProjectStats) -> Result<()> {
         let spec = t.spec.as_ref().ok_or_else(|| Error::Invalid("task has no brief yet".into()))?;
         let mut route = routing::route(spec, self.settings, overrides);
+        // Claude Code keeps the model of a conversation it goes on with: priced at that model.
+        if let (None, Some(m)) = (&overrides.model, &t.resume_model) {
+            route.model = m.clone();
+        }
         // A session keeps the tools it started with: changing them would throw its cache away.
         if let Some(parent) = t.parent_id.as_deref().and_then(|id| self.load(id).ok()).and_then(|p| p.route) {
             route.lean = parent.lean;
@@ -505,6 +535,7 @@ impl<'a> Pipeline<'a> {
             // Express: no grill, no brief call, no AI reviewer.
             overhead_usd: if spec.express { 0.0 } else { overhead },
             quota: self.quota_model(),
+            context_tokens: if t.attempts.is_empty() { t.resume_context } else { 0 },
         });
         let caps = self.settings.caps.for_entitlements(&self.entitlements);
         let spent = self.store.spent()?;
@@ -624,7 +655,12 @@ impl<'a> Pipeline<'a> {
         t.timings.run_ms += clock.elapsed().as_millis() as u64;
 
         let route_model = t.route.as_ref().map(|r| r.model.clone()).unwrap_or_default();
-        self.learn_model(&route_model, &outcome);
+        // A conversation had outside Baguette runs on its own model and reads its own past: it
+        // tells nothing about the default model nor about the cost of a new task.
+        let outside = t.resume_from.as_deref().is_some_and(|r| r.ends_with(".jsonl"));
+        if !outside {
+            self.learn_model(&route_model, &outcome);
+        }
         let cost = self.charge(t, &outcome, "run")?;
         let result = outcome.result.clone().unwrap_or_default();
 
@@ -666,7 +702,7 @@ impl<'a> Pipeline<'a> {
         });
 
         // Calibrate future quotes on finished first attempts only.
-        if outcome.stopped.is_none() && t.attempts.len() == 1 && cost > 0.0 {
+        if outcome.stopped.is_none() && t.attempts.len() == 1 && cost > 0.0 && !outside {
             if let (Some(spec), Some(route)) = (&t.spec, &t.route) {
                 let stats = project::scan(&dir);
                 let est = quote::base_estimate_usd(spec.size, route.effort.unwrap_or(Effort::Medium), &self.price_model(&route.model), stats.size_factor());
@@ -773,12 +809,33 @@ impl<'a> Pipeline<'a> {
             return Err(Error::NotFound("conversation".into()));
         }
         let context = prompts::conversation_context(title);
+        let point = crate::claude::conversations::resume_point(transcript);
         let mut t = self.start_with(project, request, Some(&context), cancel).await?;
         // Claude Code finds a conversation by its id only from the folder it started in; the
         // file itself works from anywhere.
         t.resume_from = Some(transcript.to_string_lossy().into_owned());
+        t.resume_model = point.model;
+        t.resume_context = point.context_tokens;
+        // Already quoted as a new task (express): quoted again as what it is.
+        if t.spec.is_some() {
+            let stats = project::scan(Path::new(&project.path));
+            self.reroute(&mut t, &RouteOverrides::default(), &stats)?;
+        }
         self.save(&t)?;
         Ok(t)
+    }
+
+    /// "Start fresh with a summary": the request goes on from an earlier conversation in a new
+    /// session that gets only its summary (`handover`), instead of reading the whole
+    /// conversation again at every answer.
+    pub async fn restart_with_summary(&self, project: &Project, handover: &str, title: &str, request: &str, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
+        let request = request.trim();
+        if request.is_empty() {
+            return Err(Error::Invalid("empty request".into()));
+        }
+        // The helpers get the start of the summary only: enough to know what was done.
+        let context = format!("{}\n{}", prompts::fresh_context(title), handover.chars().take(3000).collect::<String>());
+        self.start_record(project, request, Some(&context), Some(handover), cancel).await
     }
 
     /// Question mode: Claude Code reads the project and answers. It cannot change anything

@@ -688,7 +688,11 @@
     "continueHelp": "Write what comes next: Baguette picks this conversation up where it stopped (Claude remembers everything said in it), with its usual quote and checks. The longer the conversation, the more resuming it costs.",
     "continuePlaceholder": "What you want now…",
     "continueButton": "Prepare",
-    "continuePreparing": "Preparing…"
+    "continuePreparing": "Preparing…",
+    "heavy": "This conversation has become heavy: each new answer re-reads about {{tokens}} tokens. Starting fresh with a summary costs far less and keeps what matters.",
+    "restartButton": "Start fresh with a summary",
+    "restartHelp": "A new session gets a summary of this conversation (Claude Code's own summary, the latest exchanges and the files written) instead of re-reading all of it at every answer.",
+    "continueAnyway": "Continue anyway"
   },
   "notice": {
     "task_done": "Task finished",
@@ -697,5 +701,13 @@
     "waiting_sent": "Waiting request sent",
     "waiting_failed": "A waiting request could not go out",
     "night_done": "Night work finished: {{count}} tasks"
+  },
+  "thread": {
+    "title": "Whole thread",
+    "sidebar": "Whole thread",
+    "intro": "Every conversation of this project, one after the other, read as a single one that goes on. Sessions: {{count}}",
+    "olderSessions": "Earlier sessions ({{count}})",
+    "openAlone": "Open this session alone",
+    "empty": "No conversation in this project yet."
   }
 }

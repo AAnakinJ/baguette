@@ -688,7 +688,11 @@
     "continueHelp": "Schreib, wie es weitergeht: Baguette nimmt diese Unterhaltung dort wieder auf, wo sie aufgehört hat (Claude erinnert sich an alles, was darin gesagt wurde), mit dem üblichen Angebot und den üblichen Prüfungen. Je länger die Unterhaltung, desto mehr kostet das Weitermachen.",
     "continuePlaceholder": "Was du jetzt willst…",
     "continueButton": "Vorbereiten",
-    "continuePreparing": "Wird vorbereitet…"
+    "continuePreparing": "Wird vorbereitet…",
+    "heavy": "Diese Unterhaltung ist schwer geworden: Jede neue Antwort liest etwa {{tokens}} Tokens erneut. Mit einer Zusammenfassung neu anzufangen kostet viel weniger und behält das Wichtige.",
+    "restartButton": "Mit Zusammenfassung neu anfangen",
+    "restartHelp": "Eine neue Sitzung bekommt eine Zusammenfassung dieser Unterhaltung (die Zusammenfassung von Claude Code, die letzten Nachrichten und die geschriebenen Dateien), statt bei jeder Antwort alles neu zu lesen.",
+    "continueAnyway": "Trotzdem weitermachen"
   },
   "notice": {
     "task_done": "Aufgabe fertig",
@@ -697,5 +701,13 @@
     "waiting_sent": "Wartende Anfrage gesendet",
     "waiting_failed": "Eine wartende Anfrage konnte nicht raus",
     "night_done": "Nachtarbeit fertig: {{count}} Aufgaben"
+  },
+  "thread": {
+    "title": "Ganzer Verlauf",
+    "sidebar": "Ganzer Verlauf",
+    "intro": "Alle Unterhaltungen dieses Projekts nacheinander, gelesen als eine einzige, die weitergeht. Sitzungen: {{count}}",
+    "olderSessions": "Frühere Sitzungen ({{count}})",
+    "openAlone": "Diese Sitzung allein öffnen",
+    "empty": "Noch keine Unterhaltung in diesem Projekt."
   }
 }

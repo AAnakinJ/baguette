@@ -11,6 +11,7 @@ pub mod reprompt;
 pub mod routing;
 pub mod spec;
 pub mod task;
+pub mod unity;
 pub mod verify;
 
 /// Helper models (cheap and fast) used around the main run.
