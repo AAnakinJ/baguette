@@ -9,6 +9,8 @@ import type {
   Snapshot,
   LiveEvent,
   ClientQuote,
+  Conversation,
+  ConversationsView,
   FreelanceProfile,
   LicenceView,
   RefreshRequest,
@@ -109,6 +111,10 @@ export const api = {
     call<TaskRecord>("task_set_manual", { taskId, criterionId, passed }),
   // Daily share of the weekly limit and waiting line
   waitingGet: () => call<WaitingView>("waiting_get"),
+  conversationsList: (projectId: string) => call<ConversationsView>("conversations_list", { projectId }),
+  conversationGet: (projectId: string, id: string) => call<Conversation>("conversation_get", { projectId, id }),
+  conversationFile: (projectId: string, id: string, path: string, reveal: boolean) => call<string | null>("conversation_file", { projectId, id, path, reveal }),
+  claudeKeepDaysSet: (days: number) => call<number>("claude_keep_days_set", { days }),
   waitingAdd: (projectId: string, text: string, question: boolean, when: WaitWhen) => call<WaitingView>("waiting_add", { projectId, text, question, when }),
   waitingRemove: (id: string) => call<WaitingView>("waiting_remove", { id }),
   waitingSendNow: (id: string) => call<WaitingView>("waiting_send_now", { id }),
@@ -143,3 +149,12 @@ export const api = {
 };
 
 export type { LiveEvent };
+
+/** Colours of the page and of the window's title bar: "auto" follows the system. */
+export function applyTheme(theme: "auto" | "light" | "black"): void {
+  document.documentElement.dataset.theme = theme;
+  if (!inTauri) return;
+  void import("@tauri-apps/api/window")
+    .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(theme === "auto" ? null : theme === "light" ? "light" : "dark"))
+    .catch(() => undefined);
+}

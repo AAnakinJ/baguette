@@ -28,7 +28,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #09090b;
     --surface: #0f0f11;
     --surface-2: #18181b;
@@ -50,6 +50,29 @@
     --bad-soft: #200d0c;
     color-scheme: dark;
   }
+}
+
+:root[data-theme="black"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #222224;
+  --text: #ededed;
+  --muted: #a1a1aa;
+  --faint: #71717a;
+  --border: #1f1f21;
+  --border-strong: #2e2e31;
+  --primary: #ededed;
+  --primary-ink: #000000;
+  --accent: #4f8cff;
+  --accent-soft: #0c1428;
+  --ok: #3fb950;
+  --ok-soft: #0a170e;
+  --warn: #d29922;
+  --warn-soft: #1a1306;
+  --bad: #f85149;
+  --bad-soft: #1c0b0a;
+  color-scheme: dark;
 }
 
 * {
@@ -1457,4 +1480,181 @@ ul.waiting li > .row {
 }
 .field.short {
   max-width: 22rem;
+}
+
+/* ---------- conversations kept by Claude Code ---------- */
+.conv-keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  margin-block-end: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+}
+.conv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.6rem;
+}
+.conv-filters input[type="search"] {
+  flex: 1 1 14rem;
+}
+.conv {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-block-start: 0.8rem;
+}
+.conv-msg {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.conv-msg.you {
+  background: var(--accent-soft);
+  margin-inline-start: 12%;
+}
+.conv-msg.you p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.conv-who {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-block-end: 0.2rem;
+}
+.conv-actions {
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding-inline-start: 0.4rem;
+}
+.conv-actions summary {
+  cursor: pointer;
+}
+.conv-actions ul {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+}
+.conv-actions li {
+  padding: 0.1rem 0;
+  overflow-wrap: anywhere;
+}
+.conv-plan {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.conv-plan summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.conv-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-inline-start: 2px solid var(--border-strong);
+  font-size: 0.85rem;
+}
+.conv-steps .completed {
+  color: var(--muted);
+}
+.conv-steps .in_progress {
+  font-weight: 600;
+}
+ul.conv-files {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+}
+ul.conv-files li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-block-end: 1px solid var(--border);
+}
+ul.conv-files .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+ul.conv-files .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-file {
+  margin-block-start: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem;
+}
+.conv-file pre,
+.md pre {
+  margin: 0.4rem 0 0;
+  max-height: 28rem;
+  overflow: auto;
+  padding: 0.5rem;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  white-space: pre;
+}
+.md > :first-child {
+  margin-block-start: 0;
+}
+.md > :last-child {
+  margin-block-end: 0;
+}
+.md p,
+.md ul,
+.md ol {
+  margin: 0.4rem 0;
+}
+.md h4,
+.md h5 {
+  margin: 0.7rem 0 0.3rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+  font-weight: 600;
+}
+.md h4 {
+  font-size: 1rem;
+}
+.md h5 {
+  font-size: 0.9rem;
+}
+.md code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  background: var(--surface-2);
+  padding: 0 0.25em;
+  border-radius: var(--radius-sm);
+}
+.md-table {
+  overflow-x: auto;
+}
+.md table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin: 0.4rem 0;
+}
+.md th,
+.md td {
+  border: 1px solid var(--border);
+  padding: 0.2rem 0.45rem;
+  text-align: start;
 }

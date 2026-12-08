@@ -56,6 +56,16 @@ pub enum Currency {
     Usd,
 }
 
+/// Colours of the window: follow the system, always light, or always black.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    #[default]
+    Auto,
+    Light,
+    Black,
+}
+
 /// Irreversible actions are denied to the agent unless explicitly allowed here.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -71,6 +81,7 @@ pub struct Irreversible {
 pub struct Settings {
     pub language: String,
     pub ui_mode: UiMode,
+    pub theme: Theme,
     pub autonomy: Autonomy,
     pub connection_mode: ConnectionMode,
     pub currency: Currency,
@@ -101,6 +112,7 @@ impl Default for Settings {
         Settings {
             language: "en".into(),
             ui_mode: UiMode::Beginner,
+            theme: Theme::Auto,
             autonomy: Autonomy::Balanced,
             connection_mode: ConnectionMode::ApiKey,
             currency: Currency::Eur,

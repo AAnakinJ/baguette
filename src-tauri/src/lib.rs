@@ -2,7 +2,7 @@
 //! Errors cross the boundary as `{ code, message }` (message redacted, code translated by the UI).
 
 use baguette_core::budget::Spent;
-use baguette_core::claude::{auth, history, locate, AuthEnv, ConnectionMode, Event, RateLimitHook, Runner};
+use baguette_core::claude::{auth, conversations, history, locate, AuthEnv, ConnectionMode, Event, RateLimitHook, Runner};
 mod awake;
 
 use baguette_core::engine::grill::Answer;
@@ -205,6 +205,88 @@ async fn claude_code_projects(state: State<'_, AppState>) -> CmdResult<Vec<histo
     tauri::async_runtime::spawn_blocking(move || history::past_projects(&dir, &history::Hide::usual(known)))
         .await
         .map_err(|e| fail(Error::Io(std::io::Error::other(e.to_string()))))
+}
+
+#[derive(Serialize)]
+struct ConversationsView {
+    items: Vec<conversations::ConversationSummary>,
+    /// How many days Claude Code keeps its conversations before deleting them.
+    keep_days: u32,
+}
+
+/// Baguette's tasks of a project by the Claude Code conversation they ran in: (task, request).
+fn task_sessions(state: &AppState, project_id: &str) -> CmdResult<HashMap<String, (String, String)>> {
+    let tasks = sync_pipeline(state, |p| p.list(Some(project_id), 1000))?;
+    let mut map = HashMap::new();
+    for t in tasks {
+        for a in &t.attempts {
+            if let Some(s) = &a.session_id {
+                map.insert(s.clone(), (t.id.clone(), t.request.clone()));
+            }
+        }
+    }
+    Ok(map)
+}
+
+fn blocking_failed(e: impl ToString) -> ErrorPayload {
+    fail(Error::Io(std::io::Error::other(e.to_string())))
+}
+
+/// Every conversation Claude Code kept for this project, with or without Baguette (read-only).
+#[tauri::command]
+async fn conversations_list(state: State<'_, AppState>, project_id: String) -> CmdResult<ConversationsView> {
+    let project = state.store.get_project(&project_id).map_err(fail)?;
+    let tasks = task_sessions(&state, &project_id)?;
+    let keep_days = conversations::config_dir().map_or(conversations::DEFAULT_KEEP_DAYS, |d| conversations::keep_days(&d));
+    let Some(dir) = history::projects_dir() else { return Ok(ConversationsView { items: Vec::new(), keep_days }) };
+    let items = tauri::async_runtime::spawn_blocking(move || conversations::list(&dir, &project.path, &tasks)).await.map_err(blocking_failed)?;
+    Ok(ConversationsView { items, keep_days })
+}
+
+async fn read_conversation(state: &AppState, project_id: &str, id: String) -> CmdResult<conversations::Conversation> {
+    let project = state.store.get_project(project_id).map_err(fail)?;
+    let title = task_sessions(state, project_id)?.remove(&id).map(|(_, request)| request);
+    let dir = history::projects_dir().ok_or_else(|| fail(Error::NotFound("conversation".into())))?;
+    tauri::async_runtime::spawn_blocking(move || conversations::read(&dir, &project.path, &id, title))
+        .await
+        .map_err(blocking_failed)?
+        .ok_or_else(|| fail(Error::NotFound("conversation".into())))
+}
+
+/// One conversation in plain words: messages, plans, step lists, actions, files written.
+#[tauri::command]
+async fn conversation_get(state: State<'_, AppState>, project_id: String, id: String) -> CmdResult<conversations::Conversation> {
+    read_conversation(&state, &project_id, id).await
+}
+
+/// A file the conversation wrote, checked against its own list: the text (small text files
+/// only), or None after showing it in its folder.
+#[tauri::command]
+async fn conversation_file(state: State<'_, AppState>, project_id: String, id: String, path: String, reveal: bool) -> CmdResult<Option<String>> {
+    let c = read_conversation(&state, &project_id, id).await?;
+    if !c.files.iter().any(|f| f.path == path && f.exists) {
+        return Err(fail(Error::NotFound("file".into())));
+    }
+    if reveal {
+        tauri_plugin_opener::reveal_item_in_dir(&path).map_err(blocking_failed)?;
+        return Ok(None);
+    }
+    const MAX: u64 = 300 * 1024;
+    let size = std::fs::metadata(&path).map_err(|e| fail(e.into()))?.len();
+    if size > MAX {
+        return Err(fail(Error::Invalid("file_too_big".into())));
+    }
+    let bytes = std::fs::read(&path).map_err(|e| fail(e.into()))?;
+    let text = String::from_utf8(bytes).map_err(|_| fail(Error::Invalid("file_not_text".into())))?;
+    Ok(Some(baguette_core::redact::redact(&text).into_owned()))
+}
+
+/// Sets how many days Claude Code keeps its conversations (its own setting, nothing else).
+#[tauri::command]
+fn claude_keep_days_set(days: u32) -> CmdResult<u32> {
+    let dir = conversations::config_dir().ok_or_else(|| fail(Error::NotFound("claude_config".into())))?;
+    conversations::set_keep_days(&dir, days.clamp(1, 36_500)).map_err(fail)?;
+    Ok(conversations::keep_days(&dir))
 }
 
 /// Takes a project out of the list; nothing is deleted, and opening the folder brings it back.
@@ -892,6 +974,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_status,
+            conversations_list,
+            conversation_get,
+            conversation_file,
+            claude_keep_days_set,
             save_settings,
             set_api_key,
             clear_api_key,

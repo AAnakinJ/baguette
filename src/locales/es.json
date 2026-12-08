@@ -18,7 +18,8 @@
     "health": "Estado",
     "skills": "Skills",
     "night": "Noche",
-    "client": "Cliente"
+    "client": "Cliente",
+    "conversations": "Conversaciones"
   },
   "mode": {
     "beginner": "Principiante",
@@ -273,7 +274,11 @@
     "dailyShare": "Límite semanal",
     "dailyShareOn": "Repartir el límite semanal entre los días",
     "dailyShareHelp": "Cuando se usa esta parte del límite semanal en el día, las nuevas solicitudes esperan al día siguiente. Lo que está en marcha sigue y los presupuestos aún se pueden aprobar.",
-    "dailyShareLabel": "Como máximo por día (parte del límite semanal)"
+    "dailyShareLabel": "Como máximo por día (parte del límite semanal)",
+    "theme": "Tema",
+    "themeAuto": "Automático",
+    "themeLight": "Claro",
+    "themeBlack": "Negro"
   },
   "errors": {
     "claude_not_found": "No se encontró Claude Code en este ordenador.",
@@ -620,5 +625,35 @@
     "windowNoTime": "Ventana de 5 h: {{pct}}",
     "blocked": "La parte de hoy está usada ({{used}} de la semana, límite {{limit}}). Lo que está en marcha sigue y los presupuestos aún se pueden aprobar. Nuevas solicitudes: ponlas en espera o espera hasta {{time}}.",
     "blockedShort": "La parte de hoy del límite semanal está usada."
+  },
+  "conversations": {
+    "title": "Conversaciones",
+    "intro": "Todo lo que Claude Code guardó para esta carpeta, con o sin Baguette: tus mensajes, sus respuestas, los planes, los pasos y los archivos que escribió. Aquí no se cambia nada.",
+    "keepDays": "Claude Code borra sus conversaciones después de {{count}} días.",
+    "keepYear": "Guardarlas 1 año",
+    "empty": "Todavía no hay conversaciones con Claude Code en esta carpeta.",
+    "search": "Buscar por título",
+    "source": "Dónde se hizo",
+    "all": "Todas",
+    "alone": "Solo Claude Code",
+    "noMatch": "Ninguna conversación coincide.",
+    "back": "Todas las conversaciones",
+    "openTask": "Abrir la tarea de Baguette",
+    "chat": "Chat",
+    "plans": "Planes",
+    "files": "Archivos",
+    "skipped": "Mensajes anteriores no mostrados: {{count}}",
+    "nothing": "Nada que mostrar en esta conversación.",
+    "noPlan": "No hay plan en esta conversación.",
+    "noFile": "Ningún archivo escrito en esta conversación.",
+    "written": "Escrito",
+    "edited": "Modificado",
+    "view": "Ver",
+    "reveal": "Mostrar en la carpeta",
+    "gone": "Ya no existe",
+    "close": "Cerrar",
+    "actions": "Acciones: {{count}}",
+    "you": "Tú",
+    "plan": "Plan"
   }
 }
