@@ -132,6 +132,8 @@ async fn full_pipeline_success_and_memory() {
     let calls = log(e.dir.path());
     assert_eq!(calls.len(), 4);
     assert!(calls.iter().all(|c| c["has_api_key"] == json!(false) && c["has_auth_token"] == json!(false)));
+    // Baguette's runs and helpers go in one go: the 5-minute prompt cache, cheaper to fill.
+    assert!(calls.iter().all(|c| c["cache_ttl"] == json!("5m")), "{:?}", calls.iter().map(|c| &c["cache_ttl"]).collect::<Vec<_>>());
     // Irreversible actions are denied to the main run.
     let main_args = args_of(&calls[2]);
     assert!(denied(&main_args).iter().any(|a| a == "Bash(git push *)"));
@@ -1158,6 +1160,7 @@ async fn continue_a_conversation_had_without_baguette() {
     let run = log(e.dir.path()).into_iter().rev().find(|c| !args_of(c).iter().any(|a| a == "--json-schema")).unwrap();
     let args = args_of(&run);
     assert_eq!(args[args.iter().position(|a| a == "--resume").unwrap() + 1], transcript.to_string_lossy(), "resumed from its file");
+    assert_eq!(run["cache_ttl"], json!(null), "a conversation of the person's keeps Claude Code's own cache duration");
     assert_eq!(args[args.iter().position(|a| a == "--model").unwrap() + 1], "claude-haiku-5-5", "kept on its model");
     assert!(e.store.learned_model("default").is_none(), "says nothing about the default model");
 }

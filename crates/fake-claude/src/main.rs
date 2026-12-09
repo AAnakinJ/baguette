@@ -81,6 +81,7 @@ fn main() {
         "has_api_key": api_key.is_some(),
         "api_key_looks_valid": api_key.as_deref().map_or(false, |k| k.starts_with("sk-ant-")),
         "has_auth_token": std::env::var("ANTHROPIC_AUTH_TOKEN").is_ok(),
+        "cache_ttl": std::env::var("CLAUDE_CODE_PROMPT_CACHE_TTL").ok(),
         "prompt_len": prompt.len(),
         "prompt_head": prompt.chars().take(200).collect::<String>(),
         "prompt_tail": prompt_tail,

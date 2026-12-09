@@ -93,6 +93,11 @@ pub struct Invocation {
     pub resume_session: Option<String>,
     pub add_dirs: Vec<PathBuf>,
     pub persist_session: bool,
+    /// A run made in one go (Baguette's tasks, questions and helpers): Claude Code is asked for
+    /// the 5-minute prompt cache instead of the 1-hour one it uses on a subscription, unless the
+    /// person chose a duration themself (see `SHORT_CACHE_TTL`).
+    #[serde(default)]
+    pub short_cache: bool,
 }
 
 impl Invocation {
@@ -182,8 +187,44 @@ impl Invocation {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         apply_auth(&mut cmd, auth);
+        if self.short_cache && !chose_cache_ttl(&self.cwd) {
+            cmd.env(CACHE_TTL_VAR, SHORT_CACHE_TTL);
+        }
         cmd
     }
+}
+
+/// Claude Code keeps what it sends in a prompt cache: 1 hour on a subscription, 5 minutes with an
+/// API key. Writing to the 1-hour cache costs twice the input price, to the 5-minute one 1.25
+/// times. Baguette's runs go in one go, so the 1-hour cache is rarely read again: on a real
+/// history (2026-12-09), the 5-minute cache would have made Baguette's tasks 10 to 20 % cheaper,
+/// while it would have made conversations with pauses 11 % dearer. So only Baguette's own runs
+/// ask for it; a conversation of the person's continued here keeps Claude Code's choice.
+pub const SHORT_CACHE_TTL: &str = "5m";
+/// Claude Code's variable for the main conversation's cache duration ("5m" or "1h"; it wins over
+/// the `promptCacheTtl` setting).
+pub const CACHE_TTL_VAR: &str = "CLAUDE_CODE_PROMPT_CACHE_TTL";
+
+/// The person chose a cache duration themself: in the environment, or in a Claude Code settings
+/// file (theirs or the project's). Baguette then leaves it as it is.
+fn chose_cache_ttl(cwd: &Path) -> bool {
+    if std::env::var_os(CACHE_TTL_VAR).is_some_and(|v| !v.is_empty()) {
+        return true;
+    }
+    let mut files = vec![cwd.join(".claude").join("settings.json"), cwd.join(".claude").join("settings.local.json")];
+    let config = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|d| !d.is_empty()).map(PathBuf::from).or_else(|| crate::claude::history::home().map(|h| h.join(".claude")));
+    if let Some(dir) = config {
+        files.push(dir.join("settings.json"));
+    }
+    files.iter().any(|f| std::fs::read_to_string(f).is_ok_and(|t| sets_cache_ttl(&t)))
+}
+
+/// A Claude Code settings file that sets the cache duration (`promptCacheTtl`, or the variable in
+/// its `env` block).
+fn sets_cache_ttl(settings: &str) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(settings) else { return false };
+    let set = |x: Option<&serde_json::Value>| x.is_some_and(|x| !x.is_null());
+    set(v.get("promptCacheTtl")) || set(v.get("env").and_then(|e| e.get(CACHE_TTL_VAR)))
 }
 
 /// Builds a command for the Claude Code binary without opening a console window on Windows.
@@ -225,6 +266,23 @@ mod tests {
 
     fn pos(a: &[String], flag: &str) -> usize {
         a.iter().position(|x| x == flag).unwrap_or_else(|| panic!("missing {flag}"))
+    }
+
+    #[test]
+    fn a_cache_duration_chosen_in_claude_code_settings_is_left_alone() {
+        assert!(sets_cache_ttl(r#"{"promptCacheTtl": "1h"}"#));
+        assert!(sets_cache_ttl(r#"{"env": {"CLAUDE_CODE_PROMPT_CACHE_TTL": "1h"}}"#));
+        assert!(!sets_cache_ttl(r#"{"model": "opus", "env": {"OTHER": "1"}}"#));
+        assert!(!sets_cache_ttl("not json"));
+        // A project that sets it: chosen, whatever the rest of the machine says.
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join(".claude")).unwrap();
+        std::fs::write(d.path().join(".claude").join("settings.local.json"), r#"{"promptCacheTtl": "1h"}"#).unwrap();
+        assert!(chose_cache_ttl(d.path()));
+        let mut inv = Invocation::new("hi", d.path());
+        inv.short_cache = true;
+        let cmd = inv.command(Path::new("claude"), &AuthEnv::Subscription);
+        assert!(!cmd.as_std().get_envs().any(|(k, _)| k == CACHE_TTL_VAR));
     }
 
     #[test]

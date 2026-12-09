@@ -124,6 +124,44 @@ check("express path in the real app, without any model call", ex.ok?.spec?.expre
 const full = await invoke("task_prepare_full", { taskId: "no-such-task" });
 check("task_prepare_full refuses an unknown task", full.err?.code === "not_found", JSON.stringify(full.err ?? full.ok).slice(0, 90));
 
+// The first quote, before Baguette has measured tasks of its own, is set on what Claude Code's
+// own history cost (read at start, in the background: it may take some seconds).
+let histQuote = ex.ok?.quote;
+for (let i = 0; i < 20 && histQuote && !histQuote.from_history; i++) {
+  await new Promise((r) => setTimeout(r, 1000));
+  const again = await invoke("task_start", { projectId: proj2.ok?.project?.id, request: "Add an exported function done(todos, id), with tests." });
+  histQuote = again.ok?.quote;
+}
+check("first quote set on Claude Code's history", histQuote?.from_history === true && histQuote?.calibrated === true, `from_history=${histQuote?.from_history} samples=${histQuote?.samples} likely=$${histQuote?.likely_usd?.toFixed?.(3)}`);
+
+// Suggested skills: the web test project gets the web ones. Installing downloads them from their
+// pinned commit on GitHub (E2E_NETWORK=0 skips it), has the antivirus read them, then installs.
+const sugg = await invoke("skills_suggested", { projectId: pid });
+const ids = (sugg.ok ?? []).map((s) => s.id);
+check("skills_suggested for a web project", ids.includes("frontend-design") && ids.includes("webapp-testing") && sugg.ok.every((s) => !s.installed), sugg.err ? JSON.stringify(sugg.err) : ids.join(" "));
+if (process.env.E2E_NETWORK !== "0") {
+  const inst = await invoke("skills_install_suggested", { projectId: pid, ids: ["frontend-design"] });
+  const o = inst.ok?.[0];
+  check("skills_install_suggested downloads, scans and installs", !!o && !o.error && existsSync(join(dir, ".claude", "skills", "frontend-design", "SKILL.md")), inst.err ? JSON.stringify(inst.err) : `error=${o?.error} score=${o?.report?.score}`);
+  const after = await invoke("skills_suggested", { projectId: pid });
+  check("an installed skill shows as installed", after.ok?.find((s) => s.id === "frontend-design")?.installed === true);
+}
+
+// The waiting line: a request put aside gets a time to go out, and can be taken back.
+const wAdd = await invoke("waiting_add", { projectId: proj2.ok?.project?.id, text: "Add a README.", question: false, when: "next_day" });
+const wItem = wAdd.ok?.items?.find((r) => r.text === "Add a README.");
+check("waiting_add", !!wItem && typeof wItem.due_at === "number" && wItem.due_at * 1000 > Date.now(), wAdd.err ? JSON.stringify(wAdd.err) : `due in ${wItem ? Math.round((wItem.due_at * 1000 - Date.now()) / 3600000) : "?"} h`);
+const wDel = wItem ? await invoke("waiting_remove", { id: wItem.id }) : { err: "nothing to remove" };
+check("waiting_remove", Array.isArray(wDel.ok?.items) && !wDel.ok.items.some((r) => r.id === wItem?.id), wDel.err ? JSON.stringify(wDel.err) : "");
+
+// Desktop notifications: the plugin answers and the system has a permission state for the app.
+const perm = await js("window.__TAURI_INTERNALS__.invoke('plugin:notification|is_permission_granted').then(v => ({ ok: v }), e => ({ err: String(e) }))");
+check("notification plugin answers", perm && perm.err === undefined, perm?.err ?? `granted=${perm?.ok}`);
+if (process.env.E2E_NOTIFY === "1") {
+  const sent = await js("window.__TAURI_INTERNALS__.invoke('plugin:notification|notify', { options: { title: 'Baguette', body: 'Test notification (e2e)' } }).then(() => ({ ok: true }), e => ({ err: String(e) }))");
+  check("notification sent", sent?.ok === true, sent?.err ?? "look at the corner of the screen");
+}
+
 // The test projects leave the list once checked: gone from it, nothing deleted.
 const hid = await invoke("hide_project", { projectId: pid });
 if (proj2.ok) await invoke("hide_project", { projectId: proj2.ok.project.id });
@@ -133,11 +171,11 @@ check("hide_project", Array.isArray(hid.ok) && !hid.ok.some((p) => p.id === pid)
 await js("location.reload()");
 // The first screen waits for Claude Code to answer: up to some seconds on a busy computer.
 let text = "";
-for (let i = 0; i < 40 && !/New task|Projects|Early access/.test(text); i++) {
+for (let i = 0; i < 40 && !/New task|Projects|Early access|Choose a project folder|Claude Code ready/i.test(text); i++) {
   await new Promise((r) => setTimeout(r, 500));
   text = (await js("document.body ? document.body.innerText.slice(0, 400) : ''")) ?? "";
 }
-check("interface renders in English", /New task|Projects|Early access/.test(text), (text ?? "").replace(/\s+/g, " ").slice(0, 120));
+check("interface renders in English", /New task|Projects|Early access|Choose a project folder|Claude Code ready/i.test(text), (text ?? "").replace(/\s+/g, " ").slice(0, 120));
 if (shotPath) {
   const shot = await cdp("Page.captureScreenshot", { format: "png" });
   if (shot.result?.data) writeFileSync(shotPath, Buffer.from(shot.result.data, "base64"));

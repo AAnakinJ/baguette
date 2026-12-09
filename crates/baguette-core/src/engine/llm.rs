@@ -51,6 +51,7 @@ pub fn invocation(call: &StructuredCall<'_>) -> Invocation {
     inv.effort = Some(call.effort);
     inv.json_schema = Some(call.schema.clone());
     inv.persist_session = false;
+    inv.short_cache = true;
     inv.max_turns = Some(call.max_turns);
     inv.permission_mode = Some(PermissionMode::DontAsk);
     inv.safe_mode = true;

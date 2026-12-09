@@ -58,6 +58,12 @@ impl UsageTracker {
     pub fn cost_usd(&self, default_model: &str) -> f64 {
         self.entries().map(|(m, u)| pricing::request_cost_usd(m.as_deref().unwrap_or(default_model), u)).sum()
     }
+    /// The same, had every cache write gone to the 5-minute cache Baguette's own runs use.
+    pub fn cost_usd_short_cache(&self, default_model: &str) -> f64 {
+        self.entries()
+            .map(|(m, u)| pricing::request_cost_usd(m.as_deref().unwrap_or(default_model), &TokenUsage { cache_creation_1h_input_tokens: 0, ..*u }))
+            .sum()
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
