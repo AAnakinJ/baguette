@@ -593,6 +593,8 @@ impl<'a> Pipeline<'a> {
         inv.allowed_tools = route.allowed_tools.clone();
         inv.disallowed_tools = route.disallowed_tools.clone();
         inv.max_budget_usd = cap.map(budget::cli_budget);
+        // A conversation of the person's, continued here, keeps Claude Code's own cache duration.
+        inv.short_cache = !resume.as_deref().is_some_and(|r| r.ends_with(".jsonl"));
         inv.resume_session = resume;
         inv.partial_messages = true;
         if route.lean {
@@ -870,6 +872,7 @@ impl<'a> Pipeline<'a> {
         inv.tools = Some(read_only.clone());
         inv.allowed_tools = read_only;
         inv.permission_mode = Some(crate::claude::PermissionMode::DontAsk);
+        inv.short_cache = true;
         // Without ToolSearch, Claude Code loads every connector of the user in full (160,000 to
         // 190,000 tokens per question, 2026-11-30). A question only reads the project: none needed.
         inv.no_connectors = true;

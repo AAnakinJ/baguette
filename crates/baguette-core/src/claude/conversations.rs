@@ -77,7 +77,7 @@ pub struct RequestCost {
 }
 
 /// Bumped when `Indexed` gains something read from the files: every file is read again.
-pub const INDEX_VERSION: u32 = 4;
+pub const INDEX_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Index {
@@ -177,7 +177,8 @@ struct Request {
 impl Request {
     fn cost(self) -> Option<RequestCost> {
         let model = self.model.filter(|m| m.starts_with("claude-"))?;
-        let usd = self.tracker.cost_usd(&model);
+        // Priced as Baguette's own runs will be: with the 5-minute cache (see SHORT_CACHE_TTL).
+        let usd = self.tracker.cost_usd_short_cache(&model);
         (usd > 0.0).then_some(RequestCost { model, usd })
     }
 }
