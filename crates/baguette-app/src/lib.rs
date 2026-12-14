@@ -1127,8 +1127,14 @@ fn dev_plan_override() -> Option<Plan> {
     }
 }
 
+/// A secret of the licence. A computer without a keychain (Linux without a desktop, over SSH) has
+/// none: the same as no licence, not an error that takes features away.
+fn licence_secret(secrets: &dyn SecretStore, name: &str) -> Option<Secret> {
+    secrets.get(name).ok().flatten()
+}
+
 fn licence_status_of(store: &Store, secrets: &dyn SecretStore) -> Result<licence::Status, Error> {
-    let has_key = secrets.get(licence::KEY_SECRET)?.is_some();
+    let has_key = licence_secret(secrets, licence::KEY_SECRET).is_some();
     // Early access: everything is free and the trial clock does not start, so a full 14-day
     // trial is still there when paid plans open.
     if product::EARLY_ACCESS {
@@ -1136,7 +1142,7 @@ fn licence_status_of(store: &Store, secrets: &dyn SecretStore) -> Result<licence
     }
     let key = verifying_key()?;
     let device = licence::device_id(store)?;
-    let token = secrets.get(licence::TOKEN_SECRET)?;
+    let token = licence_secret(secrets, licence::TOKEN_SECRET);
     licence::status(store, token.as_ref().map(|t| t.expose()), has_key, &key, &device, now_secs())
 }
 
@@ -1160,7 +1166,7 @@ fn licence_view(state: &AppState) -> CmdResult<LicenceView> {
     let status = licence_status_of(&state.store, state.secrets.as_ref()).map_err(fail)?;
     let plan = dev_plan_override().unwrap_or(status.plan);
     *state.entitlements.lock().expect("lock") = Entitlements::new(plan);
-    let key_masked = state.secrets.get(licence::KEY_SECRET).map_err(fail)?.map(|k| licence::mask_key(k.expose()));
+    let key_masked = licence_secret(&*state.secrets, licence::KEY_SECRET).map(|k| licence::mask_key(k.expose()));
     Ok(LicenceView {
         status: licence::Status { plan, ..status },
         early_access: product::EARLY_ACCESS,
@@ -1352,4 +1358,32 @@ commands! {
     now waiting_add(project_id, text, question, when);
     now waiting_remove(id);
     wait waiting_send_now(id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct NoKeychain;
+    impl SecretStore for NoKeychain {
+        fn get(&self, _: &str) -> Result<Option<Secret>, Error> {
+            Err(Error::Secret("no keychain".into()))
+        }
+        fn set(&self, _: &str, _: &Secret) -> Result<(), Error> {
+            Err(Error::Secret("no keychain".into()))
+        }
+        fn delete(&self, _: &str) -> Result<(), Error> {
+            Err(Error::Secret("no keychain".into()))
+        }
+    }
+
+    #[test]
+    fn a_computer_without_a_keychain_keeps_every_feature() {
+        let store = Store::open_in_memory().unwrap();
+        let with = licence_status_of(&store, &secrets::MemoryStore::default()).unwrap();
+        let without = licence_status_of(&store, &NoKeychain).unwrap();
+        assert_eq!(without.plan, with.plan);
+        assert_ne!(without.plan, Plan::Community);
+        assert!(!without.has_key);
+    }
 }
