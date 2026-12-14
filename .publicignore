@@ -15,3 +15,4 @@ server/stripe-prices.test.json
 # The public repository is in English only; the French README stays private.
 README.fr.md
 bench/calibration/
+scripts/rewrite-public-messages.py

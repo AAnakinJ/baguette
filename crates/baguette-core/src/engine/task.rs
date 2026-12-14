@@ -269,11 +269,12 @@ impl<'a> Pipeline<'a> {
         let model = outcome.model.clone().unwrap_or_default();
         let cli = outcome.result.as_ref().map_or(0.0, |r| r.total_cost_usd);
         // Main runs stream their full usage: the only ones that teach the price scale.
-        if matches!(kind, "run" | "question") && outcome.stopped.is_none() && cli > 0.0 && outcome.streamed_cost_usd > 0.0 {
+        if matches!(kind, "run" | "question") && !outcome.resumed && outcome.stopped.is_none() && cli > 0.0 && outcome.streamed_cost_usd > 0.0 {
             self.store.learn_price_scale(&model, cli, outcome.streamed_cost_usd)?;
         }
-        // A stopped run has no total from the CLI: estimated from what it streamed, at its prices.
-        let usd = if cli > 0.0 { cli } else { outcome.streamed_cost_usd * self.store.price_scale(&model) };
+        // A stopped run has no total from the CLI, and a resumed one has the total of its whole
+        // session: estimated from what it streamed, at the CLI's prices.
+        let usd = outcome.cost_at(self.store.price_scale(&model));
         t.total_cost_usd += usd;
         t.saved_usd += outcome.saved_usd;
         t.usage.add(&outcome.total_usage());

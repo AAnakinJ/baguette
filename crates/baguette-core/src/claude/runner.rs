@@ -84,6 +84,9 @@ pub struct RunOutcome {
     pub first_cache_read: u64,
     /// Estimate from streamed usage (the CLI's own `total_cost_usd` is preferred when present).
     pub streamed_cost_usd: f64,
+    /// The run went on in an existing session. Since Claude Code 2.1.277 its `total_cost_usd` is
+    /// then the total of the whole session, earlier runs included.
+    pub resumed: bool,
     pub api_error: Option<String>,
     /// Last subscription rate-limit state seen during the run.
     pub rate_limit: Option<RateLimitInfo>,
@@ -94,11 +97,17 @@ pub struct RunOutcome {
 }
 
 impl RunOutcome {
-    /// Best available cost figure for this run.
+    /// Best available cost figure for this run alone.
     pub fn cost_usd(&self) -> f64 {
+        self.cost_at(1.0)
+    }
+    /// The same, with what the estimates must be multiplied by to speak the CLI's prices.
+    pub fn cost_at(&self, scale: f64) -> f64 {
+        let streamed = self.streamed_cost_usd * scale;
         match &self.result {
+            Some(r) if r.total_cost_usd > 0.0 && self.resumed && streamed > 0.0 => r.total_cost_usd.min(streamed),
             Some(r) if r.total_cost_usd > 0.0 => r.total_cost_usd,
-            _ => self.streamed_cost_usd,
+            _ => streamed,
         }
     }
     /// Tokens of the whole run: the CLI's total when it finished, else what was streamed.
@@ -121,6 +130,7 @@ impl RunOutcome {
             None => self.streamed_cost_usd = usd,
         }
         self.usage = usage;
+        self.resumed = false;
         // The second try reads what the first one has just written: only the first can profit
         // from an older cache.
         if earlier.usage.total() > 0 {
@@ -204,7 +214,7 @@ pub async fn run(
     mut cancel: watch::Receiver<bool>,
     mut on_event: impl FnMut(&Event) -> Control,
 ) -> Result<RunOutcome> {
-    let mut outcome = RunOutcome::default();
+    let mut outcome = RunOutcome { resumed: inv.resume_session.is_some(), ..Default::default() };
     if *cancel.borrow() {
         outcome.stopped = Some(StopReason::Cancelled);
         return Ok(outcome);
@@ -318,6 +328,18 @@ fn complete_usage(ev: Event, streaming: &mut HashMap<Option<String>, (String, Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_resumed_run_does_not_pay_for_the_earlier_ones() {
+        // Seen on 2026-12-14 (Claude Code 2.1.335): a correction of $0.051 announced at $0.268.
+        let result = |usd| Some(RunResult { total_cost_usd: usd, ..Default::default() });
+        let resumed = RunOutcome { result: result(0.268), streamed_cost_usd: 0.051, resumed: true, ..Default::default() };
+        assert_eq!(resumed.cost_usd(), 0.051);
+        assert_eq!(RunOutcome { resumed: false, ..resumed.clone() }.cost_usd(), 0.268);
+        // Older versions announce the run alone; an estimate never goes above what is announced.
+        assert_eq!(RunOutcome { result: result(0.05), ..resumed.clone() }.cost_usd(), 0.05);
+        assert_eq!(RunOutcome { streamed_cost_usd: 0.0, ..resumed }.cost_usd(), 0.268);
+    }
 
     #[test]
     fn streamed_output_is_counted_once_per_message() {

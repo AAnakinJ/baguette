@@ -160,6 +160,8 @@ pub fn route(spec: &TaskSpec, settings: &Settings, overrides: &RouteOverrides) -
 
 /// Share of the cap from which the rest can go to a cheaper model.
 const NEAR_CAP: f64 = 0.75;
+/// Never before this share, however long the conversation is.
+const EARLIEST: f64 = 0.5;
 
 /// Alias of the next model down, if there is one.
 pub fn cheaper_model(model: &str) -> Option<&'static str> {
@@ -174,9 +176,13 @@ pub fn cheaper_model(model: &str) -> Option<&'static str> {
 }
 
 /// The moment to change model. The new one has to read the whole conversation again (its cache is
-/// its own): not worth it when that alone would take more than half of what is left.
+/// its own): not worth it when that alone would take more than half of what is left. Under a small
+/// cap that is already so at `NEAR_CAP` (first real try, 2026-12-14: 80,000 tokens to read, $0.20,
+/// under a $1.20 cap), so the change comes sooner, while it still is worth it.
 pub fn switch_now(spent: f64, cap: f64, reading_again: f64) -> bool {
-    spent >= cap * NEAR_CAP && spent < cap && reading_again <= (cap - spent) / 2.0
+    let left = cap - spent;
+    let soon_too_late = spent >= cap * EARLIEST && reading_again * 3.0 > left;
+    left > 0.0 && (spent >= cap * NEAR_CAP || soon_too_late) && reading_again * 2.0 <= left
 }
 
 #[cfg(test)]
@@ -194,6 +200,10 @@ mod tests {
         assert!(switch_now(3.1, 4.0, 0.4));
         assert!(!switch_now(3.1, 4.0, 0.5), "reading again would take most of what is left");
         assert!(!switch_now(4.0, 4.0, 0.0), "the cap itself stops");
+        // A small cap and a long conversation: sooner, or never.
+        assert!(switch_now(0.6, 1.1, 0.2));
+        assert!(!switch_now(0.5, 1.1, 0.2), "not in the first half");
+        assert!(!switch_now(0.8, 1.1, 0.2));
     }
 
     fn spec(size: TaskSize) -> TaskSpec {

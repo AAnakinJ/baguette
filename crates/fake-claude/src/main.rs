@@ -209,13 +209,18 @@ fn main() {
         .and_then(Value::as_array)
         .map(|a| a.iter().map(|c| json!({"tool_name": "Bash", "tool_use_id": "x", "tool_input": {"command": c}})).collect())
         .unwrap_or_default();
+    // Like Claude Code since 2.1.277: a resumed session announces its whole cost.
+    let ledger = cwd.join(format!(".fake-claude-cost-{}", session.replace(|c: char| !c.is_ascii_alphanumeric() && c != '-', "_").chars().rev().take(60).collect::<String>()));
+    let earlier = std::fs::read_to_string(&ledger).ok().and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+    let total = earlier + task.get("cost").and_then(Value::as_f64).unwrap_or(0.05);
+    let _ = std::fs::write(&ledger, total.to_string());
     let is_error = task.get("error").and_then(Value::as_bool).unwrap_or(false);
     emit(json!({
         "type": "result",
         "subtype": if is_error { "error_during_execution" } else { "success" },
         "is_error": is_error,
         "result": task.get("text").and_then(Value::as_str).unwrap_or("Done."),
-        "total_cost_usd": task.get("cost").and_then(Value::as_f64).unwrap_or(0.05),
+        "total_cost_usd": total,
         "num_turns": steps + 1,
         "session_id": session,
         "duration_ms": 1234,
