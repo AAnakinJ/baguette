@@ -191,6 +191,10 @@ pub enum Event {
     Result {
         result: RunResult,
     },
+    /// Added by Baguette: close to the cap, the run goes on with a cheaper model.
+    ModelSwitched {
+        model: String,
+    },
     Other {
         raw_type: String,
     },

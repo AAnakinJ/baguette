@@ -62,7 +62,12 @@ export function Report({
             </span>
           </div>
         )}
-        {attempt?.stopped === "budget" && <p className="warn-text">{t("task.stoppedBudget")}</p>}
+        {attempt?.stopped === "budget" && (
+          <p className="warn-text">
+            {t("task.stoppedBudget")} {!s.cheaper_near_cap && t("task.stoppedBudgetHint")}
+          </p>
+        )}
+        {attempt?.finished_with && <p className="muted">{t("task.finishedWith", { model: attempt.finished_with })}</p>}
         {attempt?.stopped === "cancelled" && <p className="warn-text">{t("task.stoppedUser")}</p>}
         {attempt?.stopped === "retry_limit" && <p className="warn-text">{t("task.stoppedRetryLimit")}</p>}
         {!report && !attempt?.stopped && <p className="bad-text">{t("task.failedRun")}</p>}
@@ -79,6 +84,7 @@ export function Report({
               {task.quote && ` (${t("task.quoted", { amount: money(task.quote.likely_usd, s, lang) })})`}
             </span>
           )}
+          {!!task.saved_usd && <span>{t("batch.saved", { amount: money(task.saved_usd, s, lang) })}</span>}
           {attempt && attempt.duration_ms > 0 && <span>{t("task.duration", { value: duration(attempt.duration_ms, lang) })}</span>}
         </div>
         {s.ui_mode === "expert" && task.timings && task.timings.run_ms > 0 && (

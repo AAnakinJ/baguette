@@ -1,0 +1,30 @@
+[package]
+name = "baguette-cli"
+description = "Baguette in the terminal: every feature of the desktop app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "baguette"
+path = "src/main.rs"
+
+[dependencies]
+baguette-core.workspace = true
+baguette-app.workspace = true
+base64.workspace = true
+minisign-verify = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

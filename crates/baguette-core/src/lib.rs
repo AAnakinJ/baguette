@@ -2,7 +2,9 @@
 //!
 //! Pipeline: GRILL -> REPROMPT -> ROUTING -> EXECUTION -> VERIFICATION.
 //! Claude is always driven through the official, unmodified `claude` CLI started as a
-//! subprocess, in both connection modes (API key or the user's own subscription).
+//! subprocess, in both connection modes (API key or the user's own subscription). One
+//! exception, off by default and with an API key only: the requests the person defers to pay
+//! half the price (`claude::batch`).
 
 pub mod budget;
 pub mod claude;

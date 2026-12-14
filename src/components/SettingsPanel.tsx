@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api, applyTheme } from "../lib/api";
 import type { AppStatus, Autonomy, Caps, Currency, Settings, SubscriptionPlan } from "../lib/types";
 import { applyLanguage, LANGUAGES } from "../i18n";
-import { Card, ErrorBanner, Segmented } from "../lib/ui";
+import { Card, ErrorBanner, Explained, Segmented, settingName } from "../lib/ui";
 import { ConnectionChooser } from "./Onboarding";
 import { LicenceCard } from "./LicenceCard";
 import { UpdateCard } from "./Updates";
@@ -57,6 +57,7 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
     setDraft((d) => mergeSaved(d, base, status.settings));
     setBase(status.settings);
   }, [status.settings]);
+  const name = (key: string) => settingName(t, draft.ui_mode === "expert", key);
   const community = status.plan === "community";
   // The theme shows at once while chosen; leaving without saving brings the saved one back.
   const savedTheme = useRef(status.settings.theme ?? "auto");
@@ -98,106 +99,130 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
         }
       >
         <div className="grid-2">
-          <label className="field">
-            <span>{t("settings.language")}</span>
-            <select value={draft.language} onChange={(e) => set("language", e.target.value)}>
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>{t("settings.currency")}</span>
-            <select value={draft.currency} onChange={(e) => set("currency", e.target.value as Currency)}>
-              <option value="eur">EUR (€)</option>
-              <option value="usd">USD ($)</option>
-            </select>
-          </label>
+          <Explained t={t} name={t("settings.language")} help={t("settings.help.language")}>
+            <label className="field">
+              <span>{t("settings.language")}</span>
+              <select value={draft.language} onChange={(e) => set("language", e.target.value)}>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </Explained>
+          <Explained t={t} name={t("settings.currency")} help={t("settings.help.currency")}>
+            <label className="field">
+              <span>{t("settings.currency")}</span>
+              <select value={draft.currency} onChange={(e) => set("currency", e.target.value as Currency)}>
+                <option value="eur">EUR (€)</option>
+                <option value="usd">USD ($)</option>
+              </select>
+            </label>
+          </Explained>
         </div>
-        <div className="field">
-          <span>{t("settings.mode")}</span>
-          <Segmented
-            label={t("settings.mode")}
-            value={draft.ui_mode}
-            options={[
-              { value: "beginner", label: t("mode.beginner") },
-              { value: "expert", label: t("mode.expert") },
-            ]}
-            onChange={(v) => set("ui_mode", v)}
-          />
-          <small className="muted">{t("settings.modeHelp")}</small>
-        </div>
-        <div className="field">
-          <span>{t("settings.theme")}</span>
-          <Segmented
-            label={t("settings.theme")}
-            value={draft.theme ?? "auto"}
-            options={[
-              { value: "auto", label: t("settings.themeAuto") },
-              { value: "light", label: t("settings.themeLight") },
-              { value: "black", label: t("settings.themeBlack") },
-            ]}
-            onChange={(v) => set("theme", v)}
-          />
-        </div>
-        <label className="toggle">
-          <input type="checkbox" checked={draft.notify ?? true} onChange={(e) => set("notify", e.target.checked)} />
-          <span>{t("settings.notify")}</span>
-        </label>
-        <small className="muted">{t("settings.notifyHelp")}</small>
-        <div className="field">
-          <span>{t("skills.suggest.mode")}</span>
-          <Segmented
-            label={t("skills.suggest.mode")}
-            value={draft.skill_suggest ?? "suggest"}
-            options={[
-              { value: "off", label: t("skills.suggest.off") },
-              { value: "suggest", label: t("skills.suggest.suggest") },
-              { value: "auto", label: t("skills.suggest.auto") },
-            ]}
-            onChange={(v) => set("skill_suggest", v)}
-          />
-          <small className="muted">{draft.skill_suggest === "auto" ? t("skills.suggest.autoHelp") : t("skills.suggest.settingHelp")}</small>
-        </div>
-        <div className="field">
-          <span>{t("settings.autonomy")}</span>
-          <div className="choice-grid three">
-            {(["careful", "balanced", "autopilot"] as Autonomy[]).map((a) => (
-              <button key={a} className={`choice ${draft.autonomy === a ? "on" : ""}`} onClick={() => set("autonomy", a)}>
-                <strong>{t(`settings.${a}`)}</strong>
-                <span>{t(`settings.${a}Desc`)}</span>
-              </button>
-            ))}
+        <Explained t={t} name={t("settings.mode")} help={t("settings.modeHelp")}>
+          <div className="field">
+            <span>{t("settings.mode")}</span>
+            <Segmented
+              label={t("settings.mode")}
+              value={draft.ui_mode}
+              options={[
+                { value: "beginner", label: t("mode.beginner") },
+                { value: "expert", label: t("mode.expert") },
+              ]}
+              onChange={(v) => set("ui_mode", v)}
+            />
           </div>
-        </div>
+        </Explained>
+        <Explained t={t} name={t("settings.theme")} help={t("settings.help.theme")}>
+          <div className="field">
+            <span>{t("settings.theme")}</span>
+            <Segmented
+              label={t("settings.theme")}
+              value={draft.theme ?? "auto"}
+              options={[
+                { value: "auto", label: t("settings.themeAuto") },
+                { value: "light", label: t("settings.themeLight") },
+                { value: "black", label: t("settings.themeBlack") },
+              ]}
+              onChange={(v) => set("theme", v)}
+            />
+          </div>
+        </Explained>
+        <Explained t={t} name={name("settings.notify")} help={t("settings.notifyHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.notify ?? true} onChange={(e) => set("notify", e.target.checked)} />
+            <span>{name("settings.notify")}</span>
+          </label>
+        </Explained>
+        <Explained t={t} name={name("skills.suggest.mode")} help={draft.skill_suggest === "auto" ? t("skills.suggest.autoHelp") : t("skills.suggest.settingHelp")}>
+          <div className="field">
+            <span>{name("skills.suggest.mode")}</span>
+            <Segmented
+              label={name("skills.suggest.mode")}
+              value={draft.skill_suggest ?? "suggest"}
+              options={[
+                { value: "off", label: t("skills.suggest.off") },
+                { value: "suggest", label: t("skills.suggest.suggest") },
+                { value: "auto", label: t("skills.suggest.auto") },
+              ]}
+              onChange={(v) => set("skill_suggest", v)}
+            />
+          </div>
+        </Explained>
+        <Explained t={t} name={name("settings.autonomy")} help={t("settings.help.autonomy")}>
+          <div className="field">
+            <span>{name("settings.autonomy")}</span>
+            <div className="choice-grid three">
+              {(["careful", "balanced", "autopilot"] as Autonomy[]).map((a) => (
+                <button key={a} className={`choice ${draft.autonomy === a ? "on" : ""}`} onClick={() => set("autonomy", a)}>
+                  <strong>{t(`settings.${a}`)}</strong>
+                  <span>{t(`settings.${a}Desc`)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </Explained>
       </Card>
 
       <LicenceCard onChanged={refresh} />
 
       <UpdateCard status={status} />
 
-      <Card title={t("settings.caps")}>
+      <Card title={name("settings.caps")}>
         <p className="muted small">{t("settings.capsHelp")}</p>
         {sub && <p className="muted small">{t("settings.capsSubscription")}</p>}
         <div className="grid-3">
-          <CapInput label={t("settings.perTask")} value={draft.caps.per_task_usd} onChange={(v) => setCap("per_task_usd", v)} locked={false} rate={draft.usd_to_eur} currency={draft.currency} />
-          <CapInput label={t("settings.perDay")} value={draft.caps.per_day_usd} onChange={(v) => setCap("per_day_usd", v)} locked={community} rate={draft.usd_to_eur} currency={draft.currency} />
-          <CapInput label={t("settings.perMonth")} value={draft.caps.per_month_usd} onChange={(v) => setCap("per_month_usd", v)} locked={community} rate={draft.usd_to_eur} currency={draft.currency} />
+          <Explained t={t} name={name("settings.perTask")} help={t("settings.help.perTask")}>
+            <CapInput label={name("settings.perTask")} value={draft.caps.per_task_usd} onChange={(v) => setCap("per_task_usd", v)} locked={false} rate={draft.usd_to_eur} currency={draft.currency} />
+          </Explained>
+          <Explained t={t} name={name("settings.perDay")} help={t("settings.help.perDay")}>
+            <CapInput label={name("settings.perDay")} value={draft.caps.per_day_usd} onChange={(v) => setCap("per_day_usd", v)} locked={community} rate={draft.usd_to_eur} currency={draft.currency} />
+          </Explained>
+          <Explained t={t} name={name("settings.perMonth")} help={t("settings.help.perMonth")}>
+            <CapInput label={name("settings.perMonth")} value={draft.caps.per_month_usd} onChange={(v) => setCap("per_month_usd", v)} locked={community} rate={draft.usd_to_eur} currency={draft.currency} />
+          </Explained>
         </div>
+        <Explained t={t} name={name("settings.cheaperNearCap")} help={t("settings.cheaperNearCapHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={!!draft.cheaper_near_cap} onChange={(e) => set("cheaper_near_cap", e.target.checked)} />
+            <span>{name("settings.cheaperNearCap")}</span>
+          </label>
+        </Explained>
       </Card>
 
       {sub && (
-        <Card title={t("settings.dailyShare")}>
-          <label className="toggle">
-            <input type="checkbox" checked={draft.daily_week_pct !== null} onChange={(e) => set("daily_week_pct", e.target.checked ? 15 : null)} />
-            <span>{t("settings.dailyShareOn")}</span>
-          </label>
-          <small className="muted">{t("settings.dailyShareHelp")}</small>
+        <Card title={name("settings.dailyShare")}>
+          <Explained t={t} name={name("settings.dailyShareOn")} help={t("settings.dailyShareHelp")}>
+            <label className="toggle">
+              <input type="checkbox" checked={draft.daily_week_pct !== null} onChange={(e) => set("daily_week_pct", e.target.checked ? 15 : null)} />
+              <span>{name("settings.dailyShareOn")}</span>
+            </label>
+          </Explained>
           {draft.daily_week_pct !== null && (
             <label className="field short">
-              <span>{t("settings.dailyShareLabel")}</span>
+              <span>{name("settings.dailyShareLabel")}</span>
               <div className="row">
                 <input
                   type="number"
@@ -217,32 +242,47 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
         </Card>
       )}
 
-      <Card title={t("settings.proof")}>
-        <label className="toggle">
-          <input type="checkbox" disabled={community} checked={draft.screenshots && !community} onChange={(e) => set("screenshots", e.target.checked)} />
-          <span>
-            {t("settings.screenshots")} {community && <em className="badge">{t("settings.proOnly")}</em>}
-          </span>
-        </label>
-        <small className="muted">{t("settings.screenshotsHelp")}</small>
-        <label className="toggle">
-          <input type="checkbox" disabled={community} checked={draft.auto_retry && !community} onChange={(e) => set("auto_retry", e.target.checked)} />
-          <span>{t("settings.autoRetry")}</span>
-        </label>
-        <small className="muted">{t("settings.autoRetryHelp")}</small>
-        <label className="toggle">
-          <input type="checkbox" checked={draft.express} onChange={(e) => set("express", e.target.checked)} />
-          <span>{t("settings.express")}</span>
-        </label>
-        <small className="muted">{t("settings.expressHelp")}</small>
-        <label className="toggle">
-          <input type="checkbox" checked={draft.lean} onChange={(e) => set("lean", e.target.checked)} />
-          <span>{t("settings.lean")}</span>
-        </label>
-        <small className="muted">{t("settings.leanHelp")}</small>
+      <Card title={name("batch.title")}>
+        <Explained t={t} name={name("batch.setting")} help={t("batch.settingMore")}>
+          <label className="toggle">
+            <input type="checkbox" disabled={sub} checked={!!draft.batch && !sub} onChange={(e) => set("batch", e.target.checked)} />
+            <span>{name("batch.setting")}</span>
+          </label>
+        </Explained>
+        <small className="muted">{t("batch.settingHelp")}</small>
+        {sub && <p className="muted small">{t("batch.needsKey")}</p>}
       </Card>
 
-      <Card title={t("settings.irreversible")}>
+      <Card title={name("settings.proof")}>
+        <Explained t={t} name={name("settings.screenshots")} help={t("settings.screenshotsHelp")}>
+          <label className="toggle">
+            <input type="checkbox" disabled={community} checked={draft.screenshots && !community} onChange={(e) => set("screenshots", e.target.checked)} />
+            <span>
+              {name("settings.screenshots")} {community && <em className="badge">{t("settings.proOnly")}</em>}
+            </span>
+          </label>
+        </Explained>
+        <Explained t={t} name={name("settings.autoRetry")} help={t("settings.autoRetryHelp")}>
+          <label className="toggle">
+            <input type="checkbox" disabled={community} checked={draft.auto_retry && !community} onChange={(e) => set("auto_retry", e.target.checked)} />
+            <span>{name("settings.autoRetry")}</span>
+          </label>
+        </Explained>
+        <Explained t={t} name={name("settings.express")} help={t("settings.expressHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.express} onChange={(e) => set("express", e.target.checked)} />
+            <span>{name("settings.express")}</span>
+          </label>
+        </Explained>
+        <Explained t={t} name={name("settings.lean")} help={t("settings.leanHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.lean} onChange={(e) => set("lean", e.target.checked)} />
+            <span>{name("settings.lean")}</span>
+          </label>
+        </Explained>
+      </Card>
+
+      <Card title={name("settings.irreversible")}>
         <p className="muted small">{t("settings.irreversibleHelp")}</p>
         {(
           [
@@ -252,26 +292,32 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
             ["allow_destructive_delete", "allowDelete"],
           ] as const
         ).map(([k, label]) => (
-          <label key={k} className="toggle">
-            <input type="checkbox" checked={draft.irreversible[k]} onChange={(e) => setIrr(k, e.target.checked)} />
-            <span>{t(`settings.${label}`)}</span>
-          </label>
+          <Explained key={k} t={t} name={name(`settings.${label}`)} help={t(`settings.help.${label}`)}>
+            <label className="toggle">
+              <input type="checkbox" checked={draft.irreversible[k]} onChange={(e) => setIrr(k, e.target.checked)} />
+              <span>{name(`settings.${label}`)}</span>
+            </label>
+          </Explained>
         ))}
       </Card>
 
-      <Card title={t("settings.connection")}>
-        <ConnectionChooser status={status} save={save} refresh={refresh} />
+      <Card title={name("settings.connection")}>
+        <Explained t={t} name={name("settings.connection")} help={t("settings.help.connection")}>
+          <ConnectionChooser status={status} save={save} refresh={refresh} />
+        </Explained>
         {status.settings.connection_mode === "subscription" && (
-          <label className="field">
-            <span>{t("settings.plan")}</span>
-            <select value={draft.plan} onChange={(e) => set("plan", e.target.value as SubscriptionPlan)}>
-              {["pro", "max5x", "max20x", "ultra", "team"].map((p) => (
-                <option key={p} value={p}>
-                  {p.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Explained t={t} name={name("settings.plan")} help={t("settings.help.plan")}>
+            <label className="field">
+              <span>{name("settings.plan")}</span>
+              <select value={draft.plan} onChange={(e) => set("plan", e.target.value as SubscriptionPlan)}>
+                {["pro", "max5x", "max20x", "ultra", "team"].map((p) => (
+                  <option key={p} value={p}>
+                    {p.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </Explained>
         )}
         {status.settings.connection_mode === "api_key" && status.api_key_set && (
           <button

@@ -143,6 +143,8 @@
     "denialsTitle": "Bloqué pour ta sécurité",
     "denialsText": "Ces actions irréversibles ont été refusées. Tu peux les autoriser dans les Réglages.",
     "stoppedBudget": "Arrêtée : le plafond a été atteint.",
+    "stoppedBudgetHint": "Dans les réglages, tu peux laisser un modèle moins cher finir au lieu d'arrêter.",
+    "finishedWith": "Le plafond était proche : un modèle moins cher ({{model}}) a fini le travail.",
     "stoppedUser": "Arrêtée à ta demande.",
     "failedRun": "Claude Code n'a pas pu terminer la tâche.",
     "newTask": "Nouvelle tâche",
@@ -207,7 +209,8 @@
     "TodoWrite": "Mise à jour du plan",
     "other": "Utilisation de {{name}}",
     "rateLimited": "Limite d'utilisation atteinte ; elle se recharge à {{time}}.",
-    "retrying": "Souci de connexion, nouvel essai…"
+    "retrying": "Souci de connexion, nouvel essai…",
+    "modelSwitched": "Plafond proche : {{model}} finit le travail."
   },
   "history": {
     "title": "Historique",
@@ -265,6 +268,8 @@
     "screenshotsHelp": "Pendant la vérification, la page est ouverte dans un navigateur invisible et photographiée. Le relecteur s'en sert pour les critères visuels. Les images restent sur ton ordinateur.",
     "autoRetry": "Si un critère échoue, corriger automatiquement une fois",
     "autoRetryHelp": "Claude Code reprend dans la même session, seulement pour les défauts certains : une remarque sans preuve est d'abord vérifiée une deuxième fois. La correction ne coûte jamais plus que le travail, et tes plafonds s'appliquent toujours.",
+    "cheaperNearCap": "Passer à un modèle moins cher près du plafond, au lieu d'arrêter la tâche",
+    "cheaperNearCapHelp": "Quand une tâche a utilisé les trois quarts de son plafond, Baguette la met en pause et un modèle moins cher finit le travail dans la même session (Opus → Sonnet, Sonnet → Haiku). Le plafond ne bouge pas : si ce modèle l'atteint aussi, la tâche s'arrête. La fin du travail peut être un peu moins bonne ; le compte rendu dit quel modèle a fini. Rien ne change si la tâche tourne déjà sur le modèle le moins cher, ou si relire la conversation prendrait plus de la moitié de ce qui reste.",
     "express": "Chemin express pour les petites demandes précises",
     "expressHelp": "Quand une demande nomme du code (une fonction, un fichier, une commande) et que le projet a des tests, Baguette saute la préparation et vérifie le résultat avec les tests du projet seulement. Les rectifications (« Continuer cette tâche ») partent aussi directement dans la même session.",
     "lean": "Contexte léger",
@@ -280,7 +285,23 @@
     "themeLight": "Clair",
     "themeBlack": "Noir",
     "notify": "Me prévenir quand une tâche finit ou qu'une demande en attente part",
-    "notifyHelp": "Une notification de ton système, seulement quand Baguette n'est pas devant toi."
+    "notifyHelp": "Une notification de ton système, seulement quand Baguette n'est pas devant toi.",
+    "explain": "À quoi sert « {{name}} » ?",
+    "help": {
+      "language": "La langue de la fenêtre de Baguette, de ses questions et des réponses de Claude.",
+      "currency": "La devise des devis et des dépenses. Les prix de Claude sont en dollars : les montants en euros sont convertis, donc approximatifs.",
+      "theme": "Les couleurs de la fenêtre. Automatique suit ton ordinateur, Clair reste clair, Noir est plus sombre et plus reposant le soir.",
+      "autonomy": "Ce que Claude Code peut faire sans te demander. Commence par Équilibré. Quel que soit ton choix, les actions irréversibles plus bas restent bloquées tant que tu ne les autorises pas.",
+      "perTask": "Le maximum qu'une tâche peut coûter. Si le devis le dépasse, la tâche ne part pas ; si la dépense l'atteint en route, la tâche s'arrête.",
+      "perDay": "Le maximum que tu peux dépenser en une journée, toutes tâches et tous projets confondus. Une fois atteint, rien ne part avant le lendemain.",
+      "perMonth": "Le maximum que tu peux dépenser dans le mois, tous projets confondus. Une fois atteint, rien ne part avant le mois suivant.",
+      "allowGitPush": "Coché, Claude Code peut envoyer ton code sur GitHub tout seul pendant une tâche, là où d'autres peuvent le voir. Décoché, tu l'envoies toi-même quand tu es prêt.",
+      "allowDeploy": "Coché, Claude Code peut mettre un site ou une app en ligne tout seul : les visiteurs voient le changement aussitôt. Décoché, c'est toi qui décides du moment.",
+      "allowPublish": "Coché, Claude Code peut publier un paquet (npm, PyPI…) tout seul. Une version publiée peut rarement être reprise.",
+      "allowDelete": "Coché, Claude Code peut utiliser des commandes qui effacent des dossiers entiers ou beaucoup de fichiers d'un coup. Laisse décoché sauf si une tâche en a vraiment besoin.",
+      "connection": "La façon dont Baguette accède à Claude. Abonnement : ton forfait Claude est utilisé, avec la connexion officielle de Claude Code. Clé API : chaque tâche est facturée sur ton compte Anthropic. La clé est gardée dans le coffre-fort de ton ordinateur.",
+      "plan": "Le forfait Claude que tu paies. Il sert seulement à montrer chaque devis en part de ta fenêtre de 5 h : le changer ici ne change pas ton abonnement."
+    }
   },
   "errors": {
     "claude_not_found": "Claude Code est introuvable sur cet ordinateur.",
@@ -442,7 +463,8 @@
       "project-auditor-fixes": "Audite le projet Unity et corrige les problèmes par petits lots.",
       "fix-3d-physics-collisions": "Répare les collisions, déclencheurs et raycasts 3D.",
       "create-ui": "Crée les menus, HUD et fenêtres d'éditeur Unity."
-    }
+    },
+    "policyHelp": "La note de confiance qu'un skill doit atteindre pour être installé. Strict en refuse davantage ; Ouvert accepte des skills à regarder de plus près."
   },
   "night": {
     "title": "Pilote de nuit",
@@ -497,7 +519,8 @@
       "not_signed_in": "pas connecté",
       "budget": "plafond atteint",
       "no_api_key": "pas de clé API"
-    }
+    },
+    "retryHelp": "Claude Code a droit à un essai de plus dans la même session, seulement pour les défauts certains. Son coût compte dans le budget de la nuit."
   },
   "freelance": {
     "title": "Client de ce projet",
@@ -538,7 +561,14 @@
     "clientPriceLabel": "Prix pour le client",
     "clientPrice": "Prix estimé : {{likely}} (entre {{low}} et {{high}}).",
     "clientPriceDetail": "{{time}} de ton temps ({{labour}}) + IA {{ai}}",
-    "copyPrice": "Copier"
+    "copyPrice": "Copier",
+    "help": {
+      "rate": "Ce que tu factures pour une heure. Cela donne le prix à annoncer au client avec chaque devis.",
+      "reviewMinutes": "Les minutes de ton propre travail comptées pour chaque tâche : expliquer, vérifier, livrer. Tu peux saisir le temps réel ensuite.",
+      "markup": "Un pourcentage ajouté au coût de l'IA avant de le facturer au client.",
+      "billAi": "Coché, le coût de l'IA s'ajoute au prix du client. Décoché, seul ton temps est facturé.",
+      "footer": "Le texte imprimé en bas du relevé d'activité, par exemple tes conditions de paiement."
+    }
   },
   "demo": {
     "title": "Partager",
@@ -740,7 +770,8 @@
     "answered": "Réponse prête",
     "waiting_sent": "Demande en attente envoyée",
     "waiting_failed": "Une demande en attente n'a pas pu partir",
-    "night_done": "Travail de nuit terminé : {{count}} tâches"
+    "night_done": "Travail de nuit terminé : {{count}} tâches",
+    "prepared": "Ta demande est prête"
   },
   "thread": {
     "title": "Tout le fil",
@@ -749,5 +780,107 @@
     "olderSessions": "Sessions plus anciennes ({{count}})",
     "openAlone": "Ouvrir cette session seule",
     "empty": "Pas encore de conversation dans ce projet."
+  },
+  "batch": {
+    "title": "Demandes qui peuvent attendre",
+    "setting": "Payer moins pour les demandes pas urgentes : tokens moins chers, attente plus longue",
+    "settingHelp": "Les étapes différées coûtent deux fois moins cher en tokens, mais la réponse est plus longue à venir : souvent jusqu'à une heure, au lieu de quelques secondes.",
+    "settingMore": "Rien n'est différé tout seul. Une case « Pas urgent » apparaît sous chaque demande, et tu la coches seulement quand tu peux attendre. Même alors, Baguette ne diffère que ce qui peut l'être : la préparation, la relecture et les questions sur les petits projets. Le travail lui-même se fait en beaucoup de petites étapes, donc il garde sa vitesse et son prix normaux ; différé, il pourrait coûter plus cher. Après une heure sans réponse, l'étape est envoyée normalement. Garde Baguette ouvert pendant l'attente.",
+    "needsKey": "Seulement avec une clé API : un abonnement Claude ne comprend pas les demandes différées.",
+    "notUrgent": "Pas urgent : moins cher, mais plus long",
+    "taskHint": "Préparation et relecture à moitié prix, avec jusqu'à une heure d'attente pour chacune. Le travail lui-même garde son prix et sa vitesse.",
+    "questionHint": "Si le projet est petit, la réponse coûte moitié prix, avec jusqu'à une heure d'attente. Sinon la question est posée normalement.",
+    "waiting": "Envoyé à moitié prix. La réponse peut prendre jusqu'à une heure. Garde Baguette ouvert.",
+    "dontWait": "Ne pas attendre (prix normal)",
+    "saved": "Différé : {{amount}} économisés",
+    "direct": "N'a pas pu être différé : prix normal"
+  },
+  "cli": {
+    "prompt": "Que veux-tu faire ?",
+    "intro": "Écris ta demande avec tes mots. Commence par ? pour poser une question, par / pour une commande (/help les montre toutes).",
+    "stopHint": "Ctrl-C : arrêter",
+    "stopping": "Arrêt en cours…",
+    "typeNumber": "Tape un numéro, ou Entrée pour passer.",
+    "typeFolder": "Tape un numéro, ou le chemin d'un dossier.",
+    "thisFolder": "Ce dossier :",
+    "badFolder": "Choisis un dossier de projet : tout ton dossier personnel ou un disque entier, c'est trop grand pour y travailler sans risque.",
+    "needsYes": "Ajoute {{option}} à la commande pour accepter.",
+    "editing": "Ton éditeur de texte est ouvert : enregistre et ferme-le pour continuer.",
+    "answerThen": "Pour répondre : {{command}}",
+    "startThen": "Pour la lancer : {{command}}",
+    "values": "Valeurs possibles : {{values}}",
+    "notFound": "Rien ne correspond à « {{value}} ».",
+    "followUp": "Écris ce qu'il faut changer ensuite, ou un numéro. Entrée pour terminer.",
+    "notNow": "Pas maintenant",
+    "needsBrowser": "Il faut Chrome, Edge ou Chromium sur cet ordinateur.",
+    "written": "Enregistré : {{path}}",
+    "watching": "Laisse cette fenêtre ouverte : les demandes partent quand leur heure arrive. Ctrl-C pour quitter.",
+    "settingsHint": "Pour savoir à quoi sert un réglage : settings <nom>. Pour le changer : settings <nom> <valeur>.",
+    "unknown": "Inconnu : {{value}}. La commande « help » les montre toutes.",
+    "usage": "Comment l'écrire :",
+    "helpMore": "`baguette` tout seul ouvre une conversation. Pour en savoir plus sur une commande :",
+    "optionProject": "travailler dans ce dossier au lieu du dossier actuel",
+    "optionJson": "résultat pour les programmes, sans aucune question",
+    "badSignature": "La signature de ce fichier n'est pas celle du projet : rien n'a été installé.",
+    "updated": "Version {{version}} installée. Relance Baguette pour l'utiliser.",
+    "help": {
+      "run": "Confier une tâche : questions, devis, travail, preuve",
+      "ask": "Poser une question sur le projet (ne change rien)",
+      "task": "Ouvrir une tâche : la lancer, la corriger, l'annuler, la partager",
+      "history": "Les tâches déjà faites",
+      "project": "Choisir, lister ou oublier des projets",
+      "conversations": "Lire, chercher et continuer les conversations de Claude Code",
+      "timeline": "Revenir à un état précédent du projet",
+      "waiting": "Les demandes qui attendent tes limites",
+      "night": "Enchaîner plusieurs tâches la nuit",
+      "skills": "Compétences proposées, et contrôle d'une compétence avant de l'installer",
+      "client": "Ton client : prix, tarif, relevé du mois",
+      "settings": "Voir, comprendre et changer les réglages",
+      "connect": "Connecter Claude : abonnement ou clé API",
+      "health": "Vérifier l'installation et la réparer",
+      "status": "Connexion, dépenses, limites d'utilisation",
+      "licence": "Ta licence",
+      "update": "Installer la dernière version",
+      "feedback": "Donner ton avis",
+      "call": "Pour les programmes : appeler une fonction de Baguette par son nom",
+      "help": "Cette aide",
+      "quit": "Quitter"
+    }
+  },
+  "pro": {
+    "settings": {
+      "notify": "Notifications système (run terminé, requête en file envoyée)",
+      "autonomy": "Mode de permission (--permission-mode)",
+      "caps": "Plafonds de dépense (arrêts stricts)",
+      "perTask": "Dépense max / tâche",
+      "perDay": "Dépense max / jour",
+      "perMonth": "Dépense max / mois",
+      "dailyShare": "Lissage du quota hebdomadaire",
+      "dailyShareOn": "Throttling des nouvelles requêtes sur le quota 7 jours",
+      "dailyShareLabel": "Part max du quota 7 jours / jour",
+      "cheaperNearCap": "Bascule de modèle à 75 % du plafond (Opus → Sonnet, Sonnet → Haiku)",
+      "proof": "Pipeline de vérification",
+      "screenshots": "Captures en navigateur headless (viewports desktop + mobile)",
+      "autoRetry": "Auto-retry sur critères en échec (--resume, 1 passe)",
+      "express": "Fast path : pas d'appel préparatoire, suite de tests seule",
+      "lean": "Jeu d'outils réduit (--tools)",
+      "irreversible": "Règles de refus (--disallowedTools)",
+      "allowGitPush": "Autoriser git push, gh release create…",
+      "allowDeploy": "Autoriser vercel, netlify, wrangler, terraform, kubectl…",
+      "allowPublish": "Autoriser npm publish, cargo publish, twine upload…",
+      "allowDelete": "Autoriser rm -rf, git reset --hard, git clean…",
+      "connection": "Authentification (abonnement OAuth / clé API)",
+      "plan": "Niveau d'abonnement (quotas 5 h et 7 jours)"
+    },
+    "skills": {
+      "suggest": {
+        "mode": "Provisionnement des skills (.claude/skills)"
+      },
+      "policy": "Scanner de skills : score de confiance minimal"
+    },
+    "batch": {
+      "title": "Batch API",
+      "setting": "Appels asynchrones via la Batch API (−50 % par token, jusqu'à 1 h de latence)"
+    }
   }
 }

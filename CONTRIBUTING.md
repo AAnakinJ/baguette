@@ -29,10 +29,11 @@ node scripts/e2e-app.mjs screenshot.png
 
 ## Ground rules
 
-- Claude Code is driven only through its official CLI, never modified, and the user's sign-in is never read or relayed.
+- Claude Code is driven only through its official CLI, never modified, and the user's sign-in is never read or relayed. The one direct call to Anthropic's API is the "not urgent" setting (`crates/baguette-core/src/claude/batch.rs`): off by default, with the user's own API key, never with a subscription.
 - Nothing about the user leaves their computer without a clear reason shown in the interface.
 - Every interface string exists in the 10 languages (`src/locales`); the translation test enforces it.
 - Irreversible actions stay blocked by default.
+- A feature of the window is also in the terminal version (a test checks that every command of `crates/baguette-app` is used there). After a change in `src/lib/demo.ts`, run `npm run build:cli-demo`.
 
 ## Licence of contributions
 

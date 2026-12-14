@@ -1,15 +1,16 @@
 [workspace]
 resolver = "2"
-members = ["crates/baguette-core", "crates/fake-claude", "src-tauri"]
+members = ["crates/baguette-core", "crates/baguette-app", "crates/baguette-cli", "crates/fake-claude", "src-tauri"]
 
 [workspace.package]
-version = "0.1.20"
+version = "0.1.21"
 edition = "2021"
 license = "FSL-1.1-ALv2"
 rust-version = "1.85"
 
 [workspace.dependencies]
 baguette-core = { path = "crates/baguette-core" }
+baguette-app = { path = "crates/baguette-app" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip: a task saved and read back keeps exactly the same prices.
 serde_json = { version = "1", features = ["float_roundtrip"] }

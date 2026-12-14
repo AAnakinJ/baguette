@@ -50,7 +50,7 @@ const fr = (v) => ({
 </ul>
 <p>Ces prestataires sont situés aux États-Unis ; les transferts sont encadrés par le cadre de protection des données UE–États-Unis ou par les clauses contractuelles types de la Commission européenne.</p>
 <h2>Claude Code et Anthropic</h2>
-<p>L'app lance Claude Code avec ton propre compte Anthropic. Ce que Claude Code envoie à Anthropic relève de ta relation avec Anthropic ; nous n'y avons pas accès.</p>
+<p>L'app lance Claude Code avec ton propre compte Anthropic. Si tu actives les demandes « pas urgentes » (avec ta clé API), elle envoie aussi une partie de ces demandes directement à Anthropic. Ce qui est envoyé à Anthropic relève de ta relation avec Anthropic ; nous n'y avons pas accès.</p>
 <h2>Tes droits</h2>
 <p>Tu peux demander l'accès, la rectification, l'effacement, la limitation ou la portabilité de tes données, ou t'opposer à leur traitement, en écrivant à <a href="mailto:${v.email}">${v.email}</a>. Tu peux aussi saisir la CNIL (cnil.fr).</p>`,
   },
@@ -113,7 +113,7 @@ const en = (v) => ({
 </ul>
 <p>These providers are based in the United States; transfers rely on the EU–US Data Privacy Framework or on the European Commission's standard contractual clauses.</p>
 <h2>Claude Code and Anthropic</h2>
-<p>The app runs Claude Code with your own Anthropic account. What Claude Code sends to Anthropic falls under your relationship with Anthropic; we have no access to it.</p>
+<p>The app runs Claude Code with your own Anthropic account. If you turn on "not urgent" requests (with your API key), it also sends a part of those requests directly to Anthropic. What is sent to Anthropic falls under your relationship with Anthropic; we have no access to it.</p>
 <h2>Your rights</h2>
 <p>You can ask for access, rectification, erasure, restriction or portability of your data, or object to its processing, by writing to <a href="mailto:${v.email}">${v.email}</a>. You can also complain to the CNIL (cnil.fr) or your local authority.</p>`,
   },
@@ -146,7 +146,7 @@ const earlyFr = (v) => ({
 <h2>Aucune donnée collectée</h2>
 <p>Pendant l'accès anticipé, ${v.product} ne collecte aucune donnée personnelle : pas de compte, pas de paiement, pas de mesure d'audience, pas de cookie. L'app fonctionne entièrement sur ton ordinateur et ne contacte aucun serveur à nous.</p>
 <h2>Claude Code et Anthropic</h2>
-<p>L'app lance Claude Code avec ton propre compte Anthropic. Ce que Claude Code envoie à Anthropic relève de ta relation avec Anthropic ; nous n'y avons pas accès.</p>
+<p>L'app lance Claude Code avec ton propre compte Anthropic. Si tu actives les demandes « pas urgentes » (avec ta clé API), elle envoie aussi une partie de ces demandes directement à Anthropic. Ce qui est envoyé à Anthropic relève de ta relation avec Anthropic ; nous n'y avons pas accès.</p>
 <h2>Hébergement</h2>
 <p>Ce site et les téléchargements sont hébergés par GitHub, qui peut conserver des journaux techniques (adresse IP) pour la sécurité, selon sa propre politique de confidentialité.</p>
 <h2>Contact</h2>
@@ -163,7 +163,7 @@ const earlyEn = (v) => ({
 <h2>No data collected</h2>
 <p>During early access, ${v.product} collects no personal data: no account, no payment, no analytics, no cookies. The app runs entirely on your computer and contacts no server of ours.</p>
 <h2>Claude Code and Anthropic</h2>
-<p>The app runs Claude Code with your own Anthropic account. What Claude Code sends to Anthropic falls under your relationship with Anthropic; we have no access to it.</p>
+<p>The app runs Claude Code with your own Anthropic account. If you turn on "not urgent" requests (with your API key), it also sends a part of those requests directly to Anthropic. What is sent to Anthropic falls under your relationship with Anthropic; we have no access to it.</p>
 <h2>Hosting</h2>
 <p>This website and the downloads are hosted by GitHub, which may keep technical logs (IP address) for security, under its own privacy policy.</p>
 <h2>Contact</h2>

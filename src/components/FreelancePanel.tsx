@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import type { AppStatus, FreelanceProfile, ProjectView, Statement } from "../lib/types";
 import { amount, day, minutes } from "../lib/format";
-import { Card, ErrorBanner, Spinner } from "../lib/ui";
+import { Card, Explained, ErrorBanner, Spinner } from "../lib/ui";
 
 const EMPTY: FreelanceProfile = {
   client_name: "",
@@ -92,37 +92,47 @@ export function FreelancePanel({ project, status }: { project: ProjectView; stat
           <textarea rows={2} value={draft.client_details} maxLength={1000} onChange={(e) => set("client_details", e.target.value)} />
         </label>
         <div className="grid-3">
-          <label className="field">
-            <span>{t("freelance.rate")}</span>
-            <div className="row">
-              <input type="number" min={0} step={5} value={draft.hourly_rate} onChange={(e) => set("hourly_rate", Math.max(0, Number(e.target.value) || 0))} />
-              <span className="muted">{cur}/h</span>
-            </div>
-          </label>
-          <label className="field">
-            <span>{t("freelance.reviewMinutes")}</span>
-            <div className="row">
-              <input type="number" min={0} step={5} value={draft.review_minutes} onChange={(e) => set("review_minutes", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
-              <span className="muted">min</span>
-            </div>
-          </label>
-          <label className="field">
-            <span>{t("freelance.markup")}</span>
-            <div className="row">
-              <input type="number" min={0} step={5} disabled={!draft.bill_ai_costs} value={draft.markup_pct} onChange={(e) => set("markup_pct", Math.max(0, Number(e.target.value) || 0))} />
-              <span className="muted">%</span>
-            </div>
-          </label>
+          <Explained t={t} name={t("freelance.rate")} help={t("freelance.help.rate")}>
+            <label className="field">
+              <span>{t("freelance.rate")}</span>
+              <div className="row">
+                <input type="number" min={0} step={5} value={draft.hourly_rate} onChange={(e) => set("hourly_rate", Math.max(0, Number(e.target.value) || 0))} />
+                <span className="muted">{cur}/h</span>
+              </div>
+            </label>
+          </Explained>
+          <Explained t={t} name={t("freelance.reviewMinutes")} help={t("freelance.help.reviewMinutes")}>
+            <label className="field">
+              <span>{t("freelance.reviewMinutes")}</span>
+              <div className="row">
+                <input type="number" min={0} step={5} value={draft.review_minutes} onChange={(e) => set("review_minutes", Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+                <span className="muted">min</span>
+              </div>
+            </label>
+          </Explained>
+          <Explained t={t} name={t("freelance.markup")} help={t("freelance.help.markup")}>
+            <label className="field">
+              <span>{t("freelance.markup")}</span>
+              <div className="row">
+                <input type="number" min={0} step={5} disabled={!draft.bill_ai_costs} value={draft.markup_pct} onChange={(e) => set("markup_pct", Math.max(0, Number(e.target.value) || 0))} />
+                <span className="muted">%</span>
+              </div>
+            </label>
+          </Explained>
         </div>
-        <label className="toggle">
-          <input type="checkbox" checked={draft.bill_ai_costs} onChange={(e) => set("bill_ai_costs", e.target.checked)} />
-          <span>{t("freelance.billAi")}</span>
-        </label>
+        <Explained t={t} name={t("freelance.billAi")} help={t("freelance.help.billAi")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.bill_ai_costs} onChange={(e) => set("bill_ai_costs", e.target.checked)} />
+            <span>{t("freelance.billAi")}</span>
+          </label>
+        </Explained>
         {status.settings.connection_mode === "subscription" && <small className="muted">{t("freelance.subscriptionNote")}</small>}
-        <label className="field">
-          <span>{t("freelance.footer")}</span>
-          <textarea rows={2} value={draft.footer} maxLength={1000} placeholder={t("freelance.footerHint")} onChange={(e) => set("footer", e.target.value)} />
-        </label>
+        <Explained t={t} name={t("freelance.footer")} help={t("freelance.help.footer")}>
+          <label className="field">
+            <span>{t("freelance.footer")}</span>
+            <textarea rows={2} value={draft.footer} maxLength={1000} placeholder={t("freelance.footerHint")} onChange={(e) => set("footer", e.target.value)} />
+          </label>
+        </Explained>
         <small className="muted">{t("freelance.localOnly")}</small>
       </Card>
 

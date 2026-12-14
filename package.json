@@ -1,7 +1,7 @@
 {
   "name": "baguette-desktop",
   "private": true,
-  "version": "0.1.20",
+  "version": "0.1.21",
   "type": "module",
   "license": "FSL-1.1-ALv2",
   "scripts": {
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "build:cli-demo": "node scripts/cli-demo.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

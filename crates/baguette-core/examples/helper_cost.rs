@@ -59,7 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ("JUDGE", judge_prompt.clone(), verify::judge_schema(), true, 30u32),
     ] {
         for (label, model, effort, lean) in &variants {
-            let call = llm::StructuredCall { prompt: prompt.clone(), schema: schema.clone(), model, effort: *effort, cwd: &dir, read_only_tools: ro, max_turns: turns, extra_dirs: vec![], max_budget_usd: None };
+            let call = llm::StructuredCall { prompt: prompt.clone(), schema: schema.clone(), model, effort: *effort, cwd: &dir, read_only_tools: ro, max_turns: turns, extra_dirs: vec![], max_budget_usd: None, deferred: false };
             let mut inv = llm::invocation(&call);
             if *lean {
                 inv.safe_mode = true;

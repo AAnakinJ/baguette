@@ -84,6 +84,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 changed: &changed,
                 budget_usd: 1.0,
                 helper_model: &model,
+                deferred: false,
             },
             rx,
         )

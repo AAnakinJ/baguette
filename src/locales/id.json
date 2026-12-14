@@ -143,6 +143,8 @@
     "denialsTitle": "Diblokir demi keamanan Anda",
     "denialsText": "Tindakan yang tidak bisa dibatalkan ini ditolak. Anda dapat mengizinkannya di Pengaturan.",
     "stoppedBudget": "Dihentikan: batas tercapai.",
+    "stoppedBudgetHint": "Di pengaturan, Anda bisa membiarkan model yang lebih murah menyelesaikan alih-alih berhenti.",
+    "finishedWith": "Batas sudah dekat: model yang lebih murah ({{model}}) menyelesaikan pekerjaan.",
     "stoppedUser": "Dihentikan atas permintaan Anda.",
     "failedRun": "Claude Code tidak dapat menyelesaikan tugas.",
     "newTask": "Tugas baru",
@@ -207,7 +209,8 @@
     "TodoWrite": "Memperbarui rencana",
     "other": "Menggunakan {{name}}",
     "rateLimited": "Batas pemakaian tercapai; akan direset pukul {{time}}.",
-    "retrying": "Masalah koneksi, mencoba lagi…"
+    "retrying": "Masalah koneksi, mencoba lagi…",
+    "modelSwitched": "Mendekati batas: {{model}} menyelesaikan pekerjaan."
   },
   "history": {
     "title": "Riwayat",
@@ -265,6 +268,8 @@
     "screenshotsHelp": "Saat pemeriksaan, halaman dibuka di browser tersembunyi lalu difoto. Peninjau memakai gambar itu untuk kriteria visual. Gambar tetap di komputer Anda.",
     "autoRetry": "Jika kriteria gagal, perbaiki otomatis sekali",
     "autoRetryHelp": "Claude Code melanjutkan di sesi yang sama, hanya untuk cacat yang pasti: catatan tanpa bukti diperiksa sekali lagi terlebih dahulu. Perbaikan tidak pernah lebih mahal dari pekerjaannya, dan batas Anda tetap berlaku.",
+    "cheaperNearCap": "Mendekati batas, beralih ke model yang lebih murah alih-alih menghentikan tugas",
+    "cheaperNearCapHelp": "Saat tugas sudah memakai tiga perempat batasnya, Baguette menjedanya dan model yang lebih murah menyelesaikan pekerjaan di sesi yang sama (Opus → Sonnet, Sonnet → Haiku). Batasnya tidak berubah: jika model itu juga mencapainya, tugas berhenti. Akhir pekerjaan bisa sedikit kurang baik; laporan menyebut model mana yang menyelesaikannya. Tidak ada yang berubah jika tugas sudah memakai model termurah, atau jika membaca ulang percakapan akan memakan lebih dari separuh sisa anggaran.",
     "express": "Jalur ekspres untuk permintaan kecil yang jelas",
     "expressHelp": "Jika permintaan menyebut kode (fungsi, file, atau perintah) dan proyek punya tes, Baguette melewati persiapan dan memeriksa hasil hanya dengan tes proyek. Koreksi (“Lanjutkan tugas ini”) juga langsung masuk ke sesi yang sama.",
     "lean": "Konteks ringan",
@@ -280,7 +285,23 @@
     "themeLight": "Terang",
     "themeBlack": "Hitam",
     "notify": "Beri tahu saya saat tugas selesai atau permintaan yang menunggu dikirim",
-    "notifyHelp": "Notifikasi dari sistem Anda, hanya saat Baguette tidak sedang di depan."
+    "notifyHelp": "Notifikasi dari sistem Anda, hanya saat Baguette tidak sedang di depan.",
+    "explain": "Apa fungsi “{{name}}”?",
+    "help": {
+      "language": "Bahasa jendela Baguette, pertanyaannya, dan jawaban Claude.",
+      "currency": "Mata uang untuk perkiraan biaya dan pengeluaran. Harga Claude dalam dolar: jumlah dalam euro adalah hasil konversi, jadi hanya perkiraan.",
+      "theme": "Warna jendela. Otomatis mengikuti komputer Anda, Terang tetap terang, Hitam lebih gelap dan nyaman di mata pada malam hari.",
+      "autonomy": "Seberapa banyak yang boleh dilakukan Claude Code tanpa bertanya. Mulailah dengan Seimbang. Apa pun pilihan Anda, tindakan yang tidak bisa dibatalkan di bawah tetap diblokir sampai Anda mengizinkannya.",
+      "perTask": "Biaya tertinggi untuk satu tugas. Jika perkiraan biaya melebihinya, tugas tidak dimulai; jika pengeluaran mencapainya di tengah jalan, tugas berhenti.",
+      "perDay": "Pengeluaran tertinggi dalam satu hari untuk semua tugas dan proyek. Setelah tercapai, tidak ada yang dimulai sampai hari berikutnya.",
+      "perMonth": "Pengeluaran tertinggi dalam satu bulan untuk semua proyek. Setelah tercapai, tidak ada yang dimulai sampai bulan berikutnya.",
+      "allowGitPush": "Jika dicentang, Claude Code boleh mengirim kode Anda ke GitHub sendiri selama tugas, dan orang lain mungkin bisa melihatnya. Jika tidak, Anda mengirimnya sendiri saat siap.",
+      "allowDeploy": "Jika dicentang, Claude Code boleh menayangkan situs atau aplikasi sendiri: pengunjung langsung melihat perubahannya. Jika tidak, Anda yang menentukan waktunya.",
+      "allowPublish": "Jika dicentang, Claude Code boleh menerbitkan paket (npm, PyPI…) sendiri. Versi yang sudah terbit jarang bisa ditarik kembali.",
+      "allowDelete": "Jika dicentang, Claude Code boleh memakai perintah yang menghapus seluruh folder atau banyak file sekaligus. Biarkan mati kecuali sebuah tugas benar-benar memerlukannya.",
+      "connection": "Cara Baguette mengakses Claude. Langganan: paket Claude Anda dipakai, lewat proses masuk resmi Claude Code. Kunci API: setiap tugas ditagihkan ke akun Anthropic Anda. Kunci disimpan di tempat penyimpanan aman komputer Anda.",
+      "plan": "Paket Claude yang Anda bayar. Hanya dipakai untuk menampilkan perkiraan biaya sebagai bagian dari jendela 5 jam Anda: mengubahnya di sini tidak mengubah langganan Anda."
+    }
   },
   "errors": {
     "claude_not_found": "Claude Code tidak ditemukan di komputer ini.",
@@ -442,7 +463,8 @@
       "project-auditor-fixes": "Mengaudit proyek Unity dan memperbaiki masalah sedikit demi sedikit.",
       "fix-3d-physics-collisions": "Memperbaiki tabrakan, trigger, dan raycast 3D.",
       "create-ui": "Membuat menu, HUD, dan jendela editor Unity."
-    }
+    },
+    "policyHelp": "Skor kepercayaan yang harus dicapai sebuah skill agar bisa dipasang. Ketat menolak lebih banyak; Terbuka menerima skill yang perlu Anda lihat lebih teliti."
   },
   "night": {
     "title": "Pilot malam",
@@ -497,7 +519,8 @@
       "not_signed_in": "belum masuk",
       "budget": "batas tercapai",
       "no_api_key": "tidak ada kunci API"
-    }
+    },
+    "retryHelp": "Claude Code mendapat satu percobaan lagi di sesi yang sama, hanya untuk cacat yang pasti. Biayanya masuk anggaran malam ini."
   },
   "freelance": {
     "title": "Klien proyek ini",
@@ -538,7 +561,14 @@
     "clientPriceLabel": "Harga untuk klien",
     "clientPrice": "Perkiraan harga: {{likely}} (antara {{low}} dan {{high}}).",
     "clientPriceDetail": "{{time}} waktu Anda ({{labour}}) + AI {{ai}}",
-    "copyPrice": "Salin"
+    "copyPrice": "Salin",
+    "help": {
+      "rate": "Tarif Anda untuk satu jam. Dari sini dihitung harga untuk disampaikan ke klien di setiap perkiraan biaya.",
+      "reviewMinutes": "Menit kerja Anda sendiri yang dihitung untuk setiap tugas: menjelaskan, memeriksa, menyerahkan. Waktu sebenarnya bisa diisi nanti.",
+      "markup": "Persentase yang ditambahkan ke biaya AI sebelum ditagihkan ke klien.",
+      "billAi": "Jika dicentang, biaya AI ditambahkan ke harga klien. Jika tidak, hanya waktu Anda yang ditagih.",
+      "footer": "Teks yang dicetak di bagian bawah laporan aktivitas, misalnya syarat pembayaran Anda."
+    }
   },
   "demo": {
     "title": "Bagikan",
@@ -740,7 +770,8 @@
     "answered": "Jawaban siap",
     "waiting_sent": "Permintaan yang menunggu terkirim",
     "waiting_failed": "Permintaan yang menunggu tidak bisa dikirim",
-    "night_done": "Kerja malam selesai: {{count}} tugas"
+    "night_done": "Kerja malam selesai: {{count}} tugas",
+    "prepared": "Permintaan Anda sudah siap"
   },
   "thread": {
     "title": "Seluruh alur",
@@ -749,5 +780,107 @@
     "olderSessions": "Sesi sebelumnya ({{count}})",
     "openAlone": "Buka sesi ini saja",
     "empty": "Belum ada percakapan di proyek ini."
+  },
+  "batch": {
+    "title": "Permintaan yang bisa menunggu",
+    "setting": "Bayar lebih murah untuk permintaan yang tidak mendesak: token lebih murah, waktu tunggu lebih lama",
+    "settingHelp": "Langkah yang ditunda hanya setengah harga untuk tokennya, tetapi jawabannya lebih lama: sering kali hingga satu jam, bukan beberapa detik.",
+    "settingMore": "Tidak ada yang ditunda dengan sendirinya. Kotak “Tidak mendesak” muncul di bawah setiap permintaan, dan Anda mencentangnya hanya saat bisa menunggu. Itu pun Baguette hanya menunda yang bisa ditunda: persiapan, peninjauan, dan pertanyaan tentang proyek kecil. Pekerjaannya sendiri terdiri dari banyak langkah kecil, jadi kecepatan dan harganya tetap normal; jika ditunda, biayanya bisa lebih mahal. Setelah satu jam tanpa jawaban, langkah itu dikirim seperti biasa. Biarkan Baguette terbuka selama menunggu.",
+    "needsKey": "Hanya dengan kunci API: langganan Claude tidak mencakup permintaan yang ditunda.",
+    "notUrgent": "Tidak mendesak: lebih murah, tetapi lebih lama",
+    "taskHint": "Persiapan dan peninjauan setengah harga, masing-masing dengan waktu tunggu hingga satu jam. Harga dan kecepatan pekerjaannya sendiri tetap normal.",
+    "questionHint": "Jika proyeknya kecil, jawabannya setengah harga, dengan waktu tunggu hingga satu jam. Jika tidak, pertanyaan diajukan seperti biasa.",
+    "waiting": "Dikirim dengan setengah harga. Jawabannya bisa memakan waktu hingga satu jam. Biarkan Baguette terbuka.",
+    "dontWait": "Jangan menunggu (harga normal)",
+    "saved": "Ditunda: hemat {{amount}}",
+    "direct": "Tidak bisa ditunda: harga normal"
+  },
+  "cli": {
+    "prompt": "Apa yang ingin kamu lakukan?",
+    "intro": "Tulis permintaanmu dengan kata-katamu sendiri. Awali dengan ? untuk bertanya, dengan / untuk perintah (/help menampilkan semuanya).",
+    "stopHint": "Ctrl-C: berhenti",
+    "stopping": "Menghentikan…",
+    "typeNumber": "Ketik nomor, atau Enter untuk melewati.",
+    "typeFolder": "Ketik nomor, atau lokasi sebuah folder.",
+    "thisFolder": "Folder ini:",
+    "badFolder": "Pilih folder proyek: seluruh folder pribadimu atau satu disk penuh terlalu besar untuk dikerjakan dengan aman.",
+    "needsYes": "Tambahkan {{option}} ke perintah untuk menyetujui.",
+    "editing": "Editor teksmu terbuka: simpan lalu tutup untuk melanjutkan.",
+    "answerThen": "Untuk menjawab: {{command}}",
+    "startThen": "Untuk memulainya: {{command}}",
+    "values": "Nilai yang mungkin: {{values}}",
+    "notFound": "Tidak ada yang cocok dengan “{{value}}”.",
+    "followUp": "Tulis apa yang perlu diubah berikutnya, atau nomor. Enter untuk selesai.",
+    "notNow": "Nanti saja",
+    "needsBrowser": "Ini membutuhkan Chrome, Edge, atau Chromium di komputer ini.",
+    "written": "Tersimpan: {{path}}",
+    "watching": "Biarkan jendela ini terbuka: permintaan dikirim saat waktunya tiba. Ctrl-C untuk keluar.",
+    "settingsHint": "Untuk tahu fungsi sebuah pengaturan: settings <nama>. Untuk mengubahnya: settings <nama> <nilai>.",
+    "unknown": "Tidak dikenal: {{value}}. Perintah “help” menampilkan semuanya.",
+    "usage": "Cara menulisnya:",
+    "helpMore": "`baguette` saja membuka percakapan. Untuk tahu lebih banyak tentang sebuah perintah:",
+    "optionProject": "bekerja di folder ini, bukan di folder saat ini",
+    "optionJson": "hasil untuk program, tanpa pertanyaan",
+    "badSignature": "Tanda tangan file ini bukan milik proyek: tidak ada yang dipasang.",
+    "updated": "Versi {{version}} terpasang. Buka lagi Baguette untuk memakainya.",
+    "help": {
+      "run": "Memberi tugas: pertanyaan, perkiraan biaya, pengerjaan, bukti",
+      "ask": "Bertanya tentang proyek (tidak mengubah apa pun)",
+      "task": "Membuka tugas: memulai, memperbaiki, membatalkan, membagikan",
+      "history": "Tugas yang sudah selesai",
+      "project": "Memilih, melihat, atau melupakan proyek",
+      "conversations": "Membaca, mencari, dan melanjutkan percakapan Claude Code",
+      "timeline": "Kembali ke keadaan proyek sebelumnya",
+      "waiting": "Permintaan yang menunggu batas pemakaianmu",
+      "night": "Menjalankan beberapa tugas berurutan di malam hari",
+      "skills": "Skill yang disarankan, dan pemeriksaan skill sebelum dipasang",
+      "client": "Klienmu: harga, tarif, laporan bulanan",
+      "settings": "Melihat, memahami, dan mengubah pengaturan",
+      "connect": "Menghubungkan Claude: langganan atau kunci API",
+      "health": "Memeriksa instalasi dan memperbaikinya",
+      "status": "Koneksi, pengeluaran, batas pemakaian",
+      "licence": "Lisensimu",
+      "update": "Memasang versi terbaru",
+      "feedback": "Memberi pendapat",
+      "call": "Untuk program: memanggil fungsi Baguette dengan namanya",
+      "help": "Bantuan ini",
+      "quit": "Keluar"
+    }
+  },
+  "pro": {
+    "settings": {
+      "notify": "Notifikasi OS (run selesai, permintaan antrean terkirim)",
+      "autonomy": "Mode izin (--permission-mode)",
+      "caps": "Batas pengeluaran (hard stop)",
+      "perTask": "Pengeluaran maks. / tugas",
+      "perDay": "Pengeluaran maks. / hari",
+      "perMonth": "Pengeluaran maks. / bulan",
+      "dailyShare": "Pacing kuota mingguan",
+      "dailyShareOn": "Throttling permintaan baru pada kuota 7 hari",
+      "dailyShareLabel": "Porsi maks. kuota 7 hari / hari",
+      "cheaperNearCap": "Ganti model pada 75% dari batas (Opus → Sonnet, Sonnet → Haiku)",
+      "proof": "Pipeline verifikasi",
+      "screenshots": "Tangkapan browser headless (viewport desktop + mobile)",
+      "autoRetry": "Auto-retry untuk kriteria gagal (--resume, 1 kali)",
+      "express": "Fast path: tanpa panggilan pra-kerja, hanya test suite",
+      "lean": "Toolset diperkecil (--tools)",
+      "irreversible": "Aturan tolak (--disallowedTools)",
+      "allowGitPush": "Izinkan git push, gh release create…",
+      "allowDeploy": "Izinkan vercel, netlify, wrangler, terraform, kubectl…",
+      "allowPublish": "Izinkan npm publish, cargo publish, twine upload…",
+      "allowDelete": "Izinkan rm -rf, git reset --hard, git clean…",
+      "connection": "Autentikasi (langganan OAuth / kunci API)",
+      "plan": "Tingkat langganan (kuota 5 jam dan 7 hari)"
+    },
+    "skills": {
+      "suggest": {
+        "mode": "Provisioning skill (.claude/skills)"
+      },
+      "policy": "Pemindai skill: skor kepercayaan minimum"
+    },
+    "batch": {
+      "title": "Batch API",
+      "setting": "Panggilan asinkron lewat Batch API (−50% per token, latensi hingga 1 jam)"
+    }
   }
 }

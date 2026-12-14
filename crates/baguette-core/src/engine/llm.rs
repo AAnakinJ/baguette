@@ -1,5 +1,6 @@
 //! Short structured calls (grill, brief, judge) through the same official CLI.
 
+use crate::claude::batch;
 use crate::claude::{Control, Effort, Event, Invocation, PermissionMode, RunOutcome, Runner};
 use crate::Error;
 use serde_json::Value;
@@ -19,6 +20,8 @@ pub struct StructuredCall<'a> {
     pub extra_dirs: Vec<std::path::PathBuf>,
     /// Hard stop, for the calls that can open files as long as they like.
     pub max_budget_usd: Option<f64>,
+    /// The person is in no hurry: deferred when possible (no tools, see `claude::batch`).
+    pub deferred: bool,
 }
 
 /// Turns of a call without tools: it has nothing to do but answer, the others are there for an
@@ -123,12 +126,33 @@ fn answer(o: &RunOutcome, tools: bool) -> std::result::Result<Value, NoAnswer> {
 /// Steps kept in a report: enough to see why a call was long.
 const MAX_STEPS: usize = 60;
 
+/// The call as a deferred request. None when it cannot be one: not asked for, tools needed, or
+/// deferred requests not available.
+pub async fn deferred(runner: &Runner, call: &StructuredCall<'_>, cancel: watch::Receiver<bool>) -> Option<batch::Answer> {
+    let b = runner.batch.as_ref().filter(|_| call.deferred && !call.read_only_tools)?;
+    let req = batch::Request { model: call.model, system: HELPER_SYSTEM_PROMPT, prompt: &call.prompt, effort: call.effort, schema: Some(&call.schema) };
+    Some(b.ask(&req, cancel).await)
+}
+
 /// Runs the call and returns the JSON answer plus the run outcome (for cost accounting). A call
 /// that Claude Code itself failed is tried once more: the series of 2026-12-01 lost a whole task
 /// to one of them, which had left an empty message and cost next to nothing.
 pub async fn structured(runner: &Runner, call: StructuredCall<'_>, cancel: watch::Receiver<bool>) -> std::result::Result<(Value, RunOutcome), Failure> {
     let mut inv = invocation(&call);
     let mut earlier: Option<RunOutcome> = None;
+    // A deferred request that gave nothing is no first try: Claude Code keeps its two.
+    let mut lost: Option<RunOutcome> = None;
+    match deferred(runner, &call, cancel.clone()).await {
+        Some(batch::Answer::Done(o)) => {
+            if let Some(v) = o.result.as_ref().and_then(|r| r.structured_output.clone()) {
+                return Ok((v, *o));
+            }
+            lost = Some(*o);
+        }
+        Some(batch::Answer::Direct(o)) => lost = o.map(|o| *o),
+        Some(batch::Answer::Cancelled(o)) => return Err(Failure { error: Error::Claude("stopped".into()), spent: Some(o), at_limit: false }),
+        None => {}
+    }
     loop {
         let mut steps: Vec<String> = Vec::new();
         let ran = runner
@@ -143,12 +167,15 @@ pub async fn structured(runner: &Runner, call: StructuredCall<'_>, cancel: watch
             .await;
         let mut outcome = match ran {
             Ok(o) => o,
-            Err(error) => return Err(Failure { error, spent: earlier.map(Box::new), at_limit: false }),
+            Err(error) => return Err(Failure { error, spent: earlier.or(lost).map(Box::new), at_limit: false }),
         };
         outcome.steps = steps;
         let first = earlier.is_none();
         if let Some(e) = earlier.take() {
             outcome.add_earlier(&e);
+        }
+        if let Some(l) = lost.take() {
+            outcome.add_earlier(&l);
         }
         let (error, at_limit) = match answer(&outcome, call.read_only_tools) {
             Ok(v) => return Ok((v, outcome)),
@@ -263,6 +290,7 @@ mod tests {
             max_turns: 3,
             extra_dirs: vec![],
             max_budget_usd: None,
+            deferred: false,
         };
         let inv = invocation(&call);
         assert_eq!(inv.tools, Some(vec![]));

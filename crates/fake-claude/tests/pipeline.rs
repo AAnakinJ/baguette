@@ -609,6 +609,76 @@ async fn budget_watchdog_stops_the_run() {
     assert!(t.total_cost_usd <= 0.40 + 0.1 + 1e-9);
 }
 
+/// Opus reads 100,000 tokens a step ($0.40) under a $4 cap; what resumes the session finishes.
+async fn near_the_cap(on: bool, model: &str, second: Value) -> (TaskRecord, Env, Vec<String>) {
+    let mut e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "ok", "check": {"kind": "file_exists", "path": "index.html"}}]), "small"),
+        "task": {"steps": 60, "usage_per_step": {"input_tokens": 100000, "output_tokens": 0}, "model": model},
+        "resume_task": second
+    }));
+    e.settings.caps.per_task_usd = Some(4.0);
+    e.settings.cheaper_near_cap = on;
+    e.settings.auto_retry = false;
+    let (_tx, rx) = watch::channel(false);
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::default() };
+    let t = plan_task(&p, &e, &rx).await;
+    let mut switched = Vec::new();
+    let mut highest = 0.0_f64;
+    let t = p
+        .execute(&t.id, rx, &mut |ev: LiveEvent| {
+            assert!(ev.cost_so_far_usd >= highest - 1e-9, "the live cost never goes back");
+            highest = ev.cost_so_far_usd;
+            if let baguette_core::claude::Event::ModelSwitched { model } = ev.event {
+                switched.push(model);
+            }
+        })
+        .await
+        .unwrap();
+    (t, e, switched)
+}
+
+#[tokio::test]
+async fn close_to_the_cap_a_cheaper_model_finishes() {
+    let done = json!({"files": {"index.html": "x"}, "text": "Finished.", "cost": 0.2});
+    let (t, e, switched) = near_the_cap(true, "claude-opus-5-5", done.clone()).await;
+    assert_eq!(t.status, TaskStatus::Done, "{:?}", t.last_attempt());
+    assert_eq!(switched, ["claude-sonnet-5-5"]);
+    // One attempt for the person: one report, one undo, the whole cost.
+    assert_eq!(t.attempts.len(), 1);
+    let a = t.last_attempt().unwrap();
+    assert_eq!((a.finished_with.as_deref(), a.stopped, a.summary.as_str()), (Some("claude-sonnet-5-5"), None, "Finished."));
+    assert!(a.cost_usd > 3.0 && a.cost_usd < 3.7, "{}", a.cost_usd);
+    assert!(t.total_cost_usd <= 4.0);
+    assert!((e.store.spent().unwrap().today_usd - t.total_cost_usd).abs() < 1e-6);
+    let runs: Vec<_> = log(e.dir.path()).iter().map(args_of).filter(|a| !a.iter().any(|x| x == "--json-schema")).collect();
+    assert_eq!(runs.len(), 2);
+    let value = |flag: &str| runs[1].iter().position(|a| a == flag).map(|i| runs[1][i + 1].clone());
+    assert_eq!(value("--model").as_deref(), Some("sonnet"));
+    assert!(value("--resume").is_some());
+    // The second part only gets what is left.
+    assert!(value("--max-budget-usd").unwrap().parse::<f64>().unwrap() < 1.2);
+
+    // Off: stopped at the cap, as before. No cheaper model: the same.
+    for (on, model) in [(false, "claude-opus-5-5"), (true, "claude-haiku-4-5")] {
+        let (t, _, switched) = near_the_cap(on, model, done.clone()).await;
+        assert_eq!(t.last_attempt().unwrap().stopped, Some(StopReason::Budget), "{model}");
+        assert!(switched.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn the_cap_still_stops_the_cheaper_model() {
+    let more = json!({"steps": 60, "usage_per_step": {"input_tokens": 100000, "output_tokens": 0}});
+    let (t, _, switched) = near_the_cap(true, "claude-opus-5-5", more).await;
+    assert_eq!((t.status, switched.len()), (TaskStatus::Stopped, 1));
+    let a = t.last_attempt().unwrap();
+    assert_eq!(a.stopped, Some(StopReason::Budget));
+    assert!(a.finished_with.is_some());
+    assert!(t.total_cost_usd > 3.6 && t.total_cost_usd <= 4.0 + 0.2 + 1e-9, "{}", t.total_cost_usd);
+}
+
 #[tokio::test]
 async fn quote_above_cap_blocks_the_task() {
     let mut e = env(json!({
@@ -1575,4 +1645,176 @@ async fn every_run_records_the_use_of_the_week() {
     assert_eq!(v.used_today_pct, Some(0.0));
     assert_eq!(v.blocked_until, None);
     assert!(usage::check_new_request(&e.store, Some(15.0), baguette_core::store::now_ts()).is_ok());
+}
+
+/// Plays Anthropic's batch API: answers each request from the schema it carries, or not at all.
+struct FakeBatches {
+    /// None: every batch is refused.
+    answers: Option<Value>,
+    sent: std::sync::Mutex<Vec<Value>>,
+}
+
+impl baguette_core::claude::batch::Api for FakeBatches {
+    fn send<'a>(
+        &'a self,
+        method: &'static str,
+        path: &'a str,
+        body: Option<String>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = baguette_core::Result<(u16, String)>> + Send + 'a>> {
+        Box::pin(async move {
+            let Some(answers) = &self.answers else { return Ok((400, "{}".into())) };
+            if let Some(b) = body {
+                self.sent.lock().unwrap().push(serde_json::from_str::<Value>(&b).unwrap()["requests"][0]["params"].clone());
+                return Ok((200, json!({"id": "msgbatch_1"}).to_string()));
+            }
+            assert_eq!(method, "GET");
+            if !path.ends_with("/results") {
+                return Ok((200, json!({"processing_status": "ended"}).to_string()));
+            }
+            let last = self.sent.lock().unwrap().last().cloned().unwrap();
+            let props = &last["output_config"]["format"]["schema"]["properties"];
+            let text = match () {
+                _ if props.get("questions").is_some() => answers["grill"].to_string(),
+                _ if props.get("results").is_some() => answers["judge"].to_string(),
+                _ if props.get("title").is_some() => answers["brief"].to_string(),
+                _ => answers["question"].as_str().unwrap().to_string(),
+            };
+            let message = json!({"model": last["model"], "stop_reason": "end_turn", "content": [{"type": "text", "text": text}], "usage": {"input_tokens": 1_000_000, "output_tokens": 0}});
+            Ok((200, json!({"custom_id": "baguette", "result": {"type": "succeeded", "message": message}}).to_string()))
+        })
+    }
+}
+
+fn runner_with_batches(answers: Option<Value>) -> (Runner, Arc<FakeBatches>) {
+    use baguette_core::claude::batch::{Batch, Pace};
+    let api = Arc::new(FakeBatches { answers, sent: Default::default() });
+    let mut runner = Runner::new(fake_bin(), ConnectionMode::ApiKey, Some(Secret::new("sk-ant-api03-test-0123456789abcdefghij"))).unwrap();
+    let ms = std::time::Duration::from_millis;
+    let mut batch = Batch::new(api.clone());
+    batch.pace = Pace { first: ms(2), longest: ms(2), max_wait: ms(2000), settle: ms(20) };
+    runner.batch = Some(batch);
+    (runner, api)
+}
+
+/// A million tokens of Sonnet 5.5 cost $2, and $1 deferred.
+const HALF: f64 = 1.0;
+
+#[tokio::test]
+async fn only_requests_that_are_not_urgent_are_deferred_and_never_the_work_itself() {
+    let criteria = json!([{"id": "c1", "description": "The page is clear", "check": {"kind": "judge"}}]);
+    let scenario = json!({
+        "grill": one_question(),
+        "brief": brief(criteria.clone(), "small"),
+        "task": {"files": {"index.html": "<h1>Bakery</h1>"}, "cost": 0.12},
+        "judge": [{"results": [{"id": "c1", "passed": true, "evidence": "index.html"}]}]
+    });
+    let answers = json!({"grill": one_question(), "brief": brief(criteria, "small"), "judge": {"results": [{"id": "c1", "passed": true, "evidence": "seen in index.html"}]}});
+    let e = env(scenario);
+    let settings = Settings { screenshots: false, caps: Default::default(), ..e.settings.clone() };
+    let (_tx, rx) = watch::channel(false);
+    let (runner, api) = runner_with_batches(Some(answers));
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let answer = |t: &TaskRecord| vec![Answer { key: t.questions[0].key.clone(), question: t.questions[0].question.clone(), answer: "Classic".into() }];
+
+    // Not urgent: preparation, brief and review are deferred, the work goes through Claude Code.
+    let t = p.start_deferred(&project, "Create a website for my bakery", rx.clone()).await.unwrap();
+    assert!(t.deferred && t.questions.len() == 1);
+    let t = p.plan(&t.id, answer(&t), rx.clone()).await.unwrap();
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    assert_eq!(t.status, TaskStatus::Done, "{:?}", t.report);
+    assert_eq!(t.report.as_ref().unwrap().items[0].evidence, "seen in index.html");
+    assert_eq!(api.sent.lock().unwrap().len(), 3);
+    assert_eq!(log(e.dir.path()).len(), 1, "one Claude Code call: the work");
+    assert!((t.saved_usd - 3.0 * HALF).abs() < 1e-9, "{}", t.saved_usd);
+    assert!((t.total_cost_usd - 3.0 * HALF - 0.12).abs() < 1e-9, "{}", t.total_cost_usd);
+    assert!((e.store.spent().unwrap().today_usd - t.total_cost_usd).abs() < 1e-9, "the caps see the real price");
+
+    // Any other request: nothing is deferred, although the setting is on.
+    e.store.forget(&project.id, "visual_style").unwrap();
+    let t = p.start(&project, "Create a website for my bakery", rx.clone()).await.unwrap();
+    let t = p.plan(&t.id, answer(&t), rx.clone()).await.unwrap();
+    let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+    assert!(!t.deferred && t.saved_usd == 0.0);
+    assert_eq!(api.sent.lock().unwrap().len(), 3);
+    assert_eq!(log(e.dir.path()).len(), 5);
+}
+
+#[tokio::test]
+async fn a_refused_batch_changes_nothing_but_the_price() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "ok", "check": {"kind": "judge"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}, "text": "Answer."},
+        "judge": [{"results": [{"id": "c1", "passed": true, "evidence": "index.html shows ok"}]}]
+    }));
+    std::fs::write(e.dir.path().join("about.html"), "<p>about</p>").unwrap();
+    let (_tx, rx) = watch::channel(false);
+    let (runner, _) = runner_with_batches(None);
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &e.settings, entitlements: Entitlements::new(Plan::Pro) };
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let t = p.start_deferred(&project, "Make the page", rx.clone()).await.unwrap();
+    let t = p.execute(&t.id, rx.clone(), &mut |_| {}).await.unwrap();
+    assert_eq!((t.status, t.saved_usd), (TaskStatus::Done, 0.0));
+    let q = p.ask_deferred(&project, "What is it?", rx, &mut |_| {}).await.unwrap();
+    assert_eq!((q.status, q.attempts.len(), q.saved_usd), (TaskStatus::Done, 1, 0.0));
+}
+
+#[tokio::test]
+async fn the_review_is_done_again_when_the_deferred_one_could_not_decide() {
+    let e = env(json!({
+        "grill": {"ready": true, "questions": []},
+        "brief": brief(json!([{"id": "c1", "description": "It looks good", "check": {"kind": "judge"}}]), "small"),
+        "task": {"files": {"index.html": "<h1>ok</h1>"}},
+        "judge": [{"results": [{"id": "c1", "passed": true, "evidence": "seen on the picture"}]}]
+    }));
+    let (_tx, rx) = watch::channel(false);
+    let (runner, api) = runner_with_batches(Some(json!({"grill": {"ready": true, "questions": [], "clarity": "vague"}, "brief": brief(json!([{"id": "c1", "description": "It looks good", "check": {"kind": "judge"}}]), "small"), "judge": {"results": []}})));
+    let settings = Settings { caps: Default::default(), ..e.settings.clone() };
+    let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+    let t = p.start_deferred(&e.store.upsert_project(e.dir.path()).unwrap(), "Make the page", rx.clone()).await.unwrap();
+    let t = p.plan(&t.id, vec![], rx.clone()).await.unwrap();
+    let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+    assert_eq!(t.report.as_ref().unwrap().items[0].evidence, "seen on the picture");
+    assert_eq!(api.sent.lock().unwrap().len(), 3);
+    assert!((t.saved_usd - 2.0 * HALF).abs() < 1e-9, "the useless review saved nothing: {}", t.saved_usd);
+}
+
+#[tokio::test]
+async fn a_question_that_is_not_urgent_goes_with_the_whole_project() {
+    use baguette_core::engine::prompts::NOT_ENOUGH;
+    let e = env(json!({"task": {"text": "Asked as usual.", "cost": 0.02}}));
+    std::fs::write(e.dir.path().join("index.html"), "<nav>Menu</nav>").unwrap();
+    let settings = Settings { caps: Default::default(), ..e.settings.clone() };
+    let (_tx, rx) = watch::channel(false);
+    let project = e.store.upsert_project(e.dir.path()).unwrap();
+    let ask = |answer: &str, settings: Settings| {
+        let (runner, api) = runner_with_batches(Some(json!({"question": answer})));
+        let (e, project, rx) = (&e, &project, rx.clone());
+        async move {
+            let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+            let t = p.ask_deferred(project, "Where is the menu?", rx, &mut |_| {}).await.unwrap();
+            let sent = api.sent.lock().unwrap().clone();
+            (t, sent)
+        }
+    };
+    let (t, sent) = ask("In index.html.", settings.clone()).await;
+    assert_eq!((t.status, t.attempts[0].summary.as_str()), (TaskStatus::Done, "In index.html."));
+    assert!((t.saved_usd - HALF).abs() < 1e-9);
+    let prompt = sent[0]["messages"][0]["content"].as_str().unwrap();
+    assert!(prompt.contains("<nav>Menu</nav>") && !prompt.contains("Grep") && !prompt.contains(".fake-claude"), "{prompt}");
+    assert!(sent[0]["output_config"].get("format").is_none());
+    assert!(log(e.dir.path()).is_empty(), "Claude Code was not needed");
+
+    // The files were not enough: asked as usual, and no saving is announced.
+    let (t, _) = ask(NOT_ENOUGH, settings.clone()).await;
+    assert_eq!((t.attempts.len(), t.attempts[0].summary.as_str(), t.saved_usd), (1, "Asked as usual.", 0.0));
+    assert!((t.total_cost_usd - HALF - 0.02).abs() < 1e-9);
+
+    // A cap it could go past, or a project too big: not deferred at all.
+    let mut tight = settings.clone();
+    tight.caps.per_task_usd = Some(0.05);
+    assert!(ask("x", tight).await.1.is_empty());
+    std::fs::write(e.dir.path().join("big.txt"), "a".repeat(60_000)).unwrap();
+    assert!(ask("x", settings).await.1.is_empty());
 }

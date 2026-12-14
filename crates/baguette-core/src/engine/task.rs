@@ -10,6 +10,7 @@ use super::spec::TaskSpec;
 use super::verify::{self, Report, VerifyInput};
 use super::prompts;
 use crate::budget::{self, CapCheck, Spent};
+use crate::claude::batch;
 use crate::claude::{Control, ConnectionMode, Effort, Event, Invocation, PermissionDenial, RunOutcome, Runner, StopReason, TokenUsage, UsageTracker};
 use crate::entitlements::{Entitlements, Feature};
 use crate::guard::{self, Leak};
@@ -97,6 +98,9 @@ pub struct Attempt {
     pub started_at: i64,
     pub session_id: Option<String>,
     pub model: Option<String>,
+    /// The model that finished the work, when the run changed to a cheaper one close to the cap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_with: Option<String>,
     pub cost_usd: f64,
     pub usage: TokenUsage,
     pub turns: u32,
@@ -205,6 +209,12 @@ pub struct TaskRecord {
     /// What the helper calls must know about the previous task (follow-ups).
     #[serde(default)]
     pub context: Option<String>,
+    /// "Not urgent": the steps that allow it are deferred, for half their price.
+    #[serde(default)]
+    pub deferred: bool,
+    /// What that saved, compared with the normal price.
+    #[serde(default)]
+    pub saved_usd: f64,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -224,6 +234,12 @@ pub struct LiveEvent {
     pub event: Event,
     pub cost_so_far_usd: f64,
 }
+
+/// Largest project sent whole with a deferred question. About 16,000 tokens: above, asking as
+/// usual (only the useful files are read) costs no more.
+const DEFERRED_PROJECT: usize = 48 * 1024;
+
+const QUESTION_SYSTEM_PROMPT: &str = "You are a precise assistant inside a desktop app. You answer questions about the project in the user's message.";
 
 pub struct Pipeline<'a> {
     pub store: &'a Store,
@@ -259,6 +275,7 @@ impl<'a> Pipeline<'a> {
         // A stopped run has no total from the CLI: estimated from what it streamed, at its prices.
         let usd = if cli > 0.0 { cli } else { outcome.streamed_cost_usd * self.store.price_scale(&model) };
         t.total_cost_usd += usd;
+        t.saved_usd += outcome.saved_usd;
         t.usage.add(&outcome.total_usage());
         // A resumed session reads its own cache: only a new one can profit from an older one.
         let resumed = kind == "run" && (t.resume_from.is_some() || !t.attempts.is_empty());
@@ -308,6 +325,13 @@ impl<'a> Pipeline<'a> {
         self.store.resolve_model(alias)
     }
 
+    /// Alias and id of the model one step cheaper than `model`.
+    fn cheaper(&self, model: &str) -> Option<(&'static str, String)> {
+        let alias = routing::cheaper_model(model)?;
+        let id = self.store.resolve_model(alias);
+        (crate::pricing::price_for(&id).output < crate::pricing::price_for(model).output).then_some((alias, id))
+    }
+
     fn quota_model(&self) -> Option<quote::QuotaModel> {
         (self.runner.mode == ConnectionMode::Subscription).then(|| quote::default_quota_model(self.settings.plan))
     }
@@ -352,12 +376,25 @@ impl<'a> Pipeline<'a> {
             resume_model: None,
             resume_context: 0,
             context: context.map(str::to_string),
+            deferred: false,
+            saved_usd: 0.0,
         }
     }
 
     /// Step 1: create the task and ask the grill questions.
     pub async fn start(&self, project: &Project, request: &str, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
         self.start_with(project, request, None, cancel).await
+    }
+
+    /// The same, for a request that is not urgent.
+    pub async fn start_deferred(&self, project: &Project, request: &str, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
+        let request = request.trim();
+        if request.is_empty() {
+            return Err(Error::Invalid("empty request".into()));
+        }
+        let mut t = self.new_record(project, request, None);
+        t.deferred = true;
+        self.begin(t, project, cancel).await
     }
 
     async fn start_with(&self, project: &Project, request: &str, context: Option<&str>, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
@@ -369,10 +406,14 @@ impl<'a> Pipeline<'a> {
     }
 
     async fn start_record(&self, project: &Project, request: &str, context: Option<&str>, handover: Option<&str>, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
-        let dir = PathBuf::from(&project.path);
-        let stats = project::scan(&dir);
         let mut t = self.new_record(project, request, context);
         t.handover = handover.map(str::to_string);
+        self.begin(t, project, cancel).await
+    }
+
+    async fn begin(&self, mut t: TaskRecord, project: &Project, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
+        let dir = PathBuf::from(&project.path);
+        let stats = project::scan(&dir);
         // Express path: small precise request, project with tests. No model call at all.
         if self.settings.express {
             if let Some(spec) = express::plan(&t.request, &dir) {
@@ -421,6 +462,7 @@ impl<'a> Pipeline<'a> {
                 known: &known,
                 cwd: dir,
                 helper_model: helper,
+                deferred: t.deferred,
             },
             cancel,
         )
@@ -488,6 +530,7 @@ impl<'a> Pipeline<'a> {
                 known: &known,
                 cwd: &dir,
                 helper_model: helper,
+                deferred: t.deferred,
             },
             cancel,
         )
@@ -649,22 +692,47 @@ impl<'a> Pipeline<'a> {
         let task_id = t.id.clone();
         let started = now_ts();
         let clock = std::time::Instant::now();
-        let outcome = self
+        // The automatic correction has its own, smaller limit: it is left as it is.
+        let may_switch = self.settings.cheaper_near_cap && limit.is_none();
+        let mut seen = std::collections::HashSet::new();
+        let mut context = 0;
+        let mut next_model = None;
+        let mut open_tools = std::collections::HashSet::new();
+        let mut outcome = self
             .runner
-            .run(&inv, cancel, |ev| {
+            .run(&inv, cancel.clone(), |ev| {
                 if let Event::Usage { message_id, model, usage } = ev {
                     tracker.record(message_id, model.as_deref(), usage);
                 }
                 let so_far = tracker.cost_usd(&default_model) * scale;
                 on_event(LiveEvent { task_id: task_id.clone(), event: ev.clone(), cost_so_far_usd: so_far });
                 match (cap, limit) {
-                    (Some(c), _) if so_far >= c => Control::Stop(StopReason::Budget),
-                    (_, Some(l)) if so_far >= l => Control::Stop(StopReason::RetryLimit),
-                    _ => Control::Continue,
+                    (Some(c), _) if so_far >= c => return Control::Stop(StopReason::Budget),
+                    (_, Some(l)) if so_far >= l => return Control::Stop(StopReason::RetryLimit),
+                    _ => {}
                 }
+                match ev {
+                    Event::ToolUse { id, .. } => drop(open_tools.insert(id.clone())),
+                    Event::ToolResult { tool_use_id, .. } => drop(open_tools.remove(tool_use_id)),
+                    _ => {}
+                }
+                if let (true, Some(c), Event::Usage { message_id, model, usage }) = (may_switch, cap, ev) {
+                    context = context.max(usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens);
+                    // Only when a message starts and no tool is at work (a subagent is one): what came
+                    // before is then finished and recorded in the session.
+                    if open_tools.is_empty() && seen.insert(message_id.clone()) {
+                        if let Some(next) = self.cheaper(model.as_deref().unwrap_or(&default_model)) {
+                            let again = TokenUsage { cache_creation_input_tokens: context, ..Default::default() };
+                            if routing::switch_now(so_far, c, crate::pricing::request_cost_usd(&next.1, &again) * self.store.price_scale(&next.1)) {
+                                next_model = Some(next);
+                                return Control::Stop(StopReason::NearCap);
+                            }
+                        }
+                    }
+                }
+                Control::Continue
             })
             .await?;
-        t.timings.run_ms += clock.elapsed().as_millis() as u64;
 
         let route_model = t.route.as_ref().map(|r| r.model.clone()).unwrap_or_default();
         // A conversation had outside Baguette runs on its own model and reads its own past: it
@@ -673,7 +741,47 @@ impl<'a> Pipeline<'a> {
         if !outside {
             self.learn_model(&route_model, &outcome);
         }
-        let cost = self.charge(t, &outcome, "run")?;
+        let mut cost = self.charge(t, &outcome, "run")?;
+        let first_model = outcome.model.clone();
+        let mut finished_with = None;
+        if outcome.stopped == Some(StopReason::NearCap) {
+            outcome.stopped = Some(StopReason::Budget);
+            if let (Some(session), Some((alias, model)), Some(left)) = (outcome.session_id.clone(), next_model, self.live_cap(t)?.filter(|c| *c > 0.0)) {
+                let mut inv = self.invocation(t, &dir, prompts::finish_near_cap(&self.settings.language), Some(left), Some(session))?;
+                inv.model = Some(alias.to_string());
+                // The effort was chosen for the other model.
+                inv.effort = None;
+                on_event(LiveEvent { task_id: task_id.clone(), event: Event::ModelSwitched { model: model.clone() }, cost_so_far_usd: cost });
+                let scale = self.store.price_scale(&model);
+                let mut tracker = UsageTracker::default();
+                let second = self
+                    .runner
+                    .run(&inv, cancel, |ev| {
+                        if let Event::Usage { message_id, model, usage } = ev {
+                            tracker.record(message_id, model.as_deref(), usage);
+                        }
+                        let so_far = tracker.cost_usd(&model) * scale;
+                        on_event(LiveEvent { task_id: task_id.clone(), event: ev.clone(), cost_so_far_usd: cost + so_far });
+                        if so_far >= left { Control::Stop(StopReason::Budget) } else { Control::Continue }
+                    })
+                    .await;
+                // Could not even start: the run ends there, as it would have at the cap.
+                if let Ok(mut second) = second {
+                    second.first_cache_read = 0;
+                    cost += self.charge(t, &second, "run")?;
+                    finished_with = second.model.clone().or(Some(model));
+                    let mut usage = outcome.total_usage();
+                    usage.add(&second.total_usage());
+                    if let Some(r) = &mut second.result {
+                        r.usage = usage;
+                    }
+                    second.usage = usage;
+                    second.session_id = second.session_id.or(outcome.session_id);
+                    outcome = second;
+                }
+            }
+        }
+        t.timings.run_ms += clock.elapsed().as_millis() as u64;
         let result = outcome.result.clone().unwrap_or_default();
 
         // What changed, and does any of it leak a secret?
@@ -692,11 +800,13 @@ impl<'a> Pipeline<'a> {
         t.attempts.push(Attempt {
             started_at: started,
             session_id: outcome.session_id.clone(),
-            model: outcome.model.clone(),
+            model: first_model,
+            finished_with: finished_with.clone(),
             cost_usd: cost,
             usage: if result.usage.total() > 0 { result.usage } else { outcome.usage },
             turns: result.num_turns,
-            duration_ms: result.duration_ms,
+            // Claude Code only knows the length of the second part.
+            duration_ms: if finished_with.is_some() { clock.elapsed().as_millis() as u64 } else { result.duration_ms },
             summary: result.text.clone(),
             stopped: outcome.stopped,
             error: outcome
@@ -714,7 +824,7 @@ impl<'a> Pipeline<'a> {
         });
 
         // Calibrate future quotes on finished first attempts only.
-        if outcome.stopped.is_none() && t.attempts.len() == 1 && cost > 0.0 && !outside {
+        if outcome.stopped.is_none() && finished_with.is_none() && t.attempts.len() == 1 && cost > 0.0 && !outside {
             if let (Some(spec), Some(route)) = (&t.spec, &t.route) {
                 let stats = project::scan(&dir);
                 let est = quote::base_estimate_usd(spec.size, route.effort.unwrap_or(Effort::Medium), &self.price_model(&route.model), stats.size_factor());
@@ -853,6 +963,16 @@ impl<'a> Pipeline<'a> {
     /// Question mode: Claude Code reads the project and answers. It cannot change anything
     /// (only Read, Glob and Grep), there is no brief and no verification, and the usual caps apply.
     pub async fn ask(&self, project: &Project, question: &str, cancel: watch::Receiver<bool>, on_event: &mut (dyn FnMut(LiveEvent) + Send)) -> Result<TaskRecord> {
+        self.answer(project, question, false, cancel, on_event).await
+    }
+
+    /// The same, for a question that is not urgent: deferred when the whole project fits in the
+    /// message, asked as usual otherwise.
+    pub async fn ask_deferred(&self, project: &Project, question: &str, cancel: watch::Receiver<bool>, on_event: &mut (dyn FnMut(LiveEvent) + Send)) -> Result<TaskRecord> {
+        self.answer(project, question, true, cancel, on_event).await
+    }
+
+    async fn answer(&self, project: &Project, question: &str, deferred: bool, cancel: watch::Receiver<bool>, on_event: &mut (dyn FnMut(LiveEvent) + Send)) -> Result<TaskRecord> {
         let question = question.trim();
         if question.is_empty() {
             return Err(Error::Invalid("empty request".into()));
@@ -861,11 +981,15 @@ impl<'a> Pipeline<'a> {
         let mut t = self.new_record(project, question, None);
         t.kind = TaskKind::Question;
         t.status = TaskStatus::Running;
+        t.deferred = deferred;
         let cap = self.live_cap(&t)?;
         if cap.map_or(false, |c| c <= 0.0) {
             return Err(Error::Budget("cap reached".into()));
         }
         self.save(&t)?;
+        if self.answer_deferred(&mut t, &dir, cap, cancel.clone()).await? {
+            return Ok(t);
+        }
 
         let mut inv = Invocation::new(prompts::question(question, &self.settings.language, self.settings.ui_mode), &dir);
         let read_only: Vec<String> = ["Read", "Glob", "Grep"].iter().map(|s| s.to_string()).collect();
@@ -909,6 +1033,7 @@ impl<'a> Pipeline<'a> {
             started_at: started,
             session_id: outcome.session_id.clone(),
             model: outcome.model.clone(),
+            finished_with: None,
             cost_usd: cost,
             usage: if result.usage.total() > 0 { result.usage } else { outcome.usage },
             turns: result.num_turns,
@@ -929,6 +1054,56 @@ impl<'a> Pipeline<'a> {
             return Err(super::llm::map_api_error(code));
         }
         Ok(t)
+    }
+
+    /// The question and the whole project in one deferred request. False: not possible, or no
+    /// answer came of it, so the question still has to be asked as usual.
+    async fn answer_deferred(&self, t: &mut TaskRecord, dir: &Path, cap: Option<f64>, cancel: watch::Receiver<bool>) -> Result<bool> {
+        let Some(b) = self.runner.batch.as_ref().filter(|_| t.deferred) else { return Ok(false) };
+        let Some(files) = project::whole_text(dir, DEFERRED_PROJECT) else { return Ok(false) };
+        let prompt = prompts::question_in_one(&t.request, &files, &self.settings.language, self.settings.ui_mode);
+        let model = self.run_model(None);
+        // It cannot be stopped at the cap on its way: the dearest answer possible must fit.
+        let price = crate::pricing::price_for(&model);
+        let dearest = (prompt.len() as f64 / 2.0 * price.input + batch::MAX_TOKENS as f64 * price.output) / 1e6 * batch::PRICE_FACTOR;
+        if cap.is_some_and(|c| c < dearest) {
+            return Ok(false);
+        }
+        let started = now_ts();
+        let req = batch::Request { model: &model, system: QUESTION_SYSTEM_PROMPT, prompt: &prompt, effort: Effort::Low, schema: None };
+        let (mut outcome, answered) = match b.ask(&req, cancel).await {
+            batch::Answer::Done(o) => (*o, true),
+            batch::Answer::Cancelled(o) => (*o, true),
+            batch::Answer::Direct(Some(o)) => (*o, false),
+            batch::Answer::Direct(None) => return Ok(false),
+        };
+        let result = outcome.result.clone().unwrap_or_default();
+        let enough = answered && !result.text.contains(prompts::NOT_ENOUGH);
+        if !enough {
+            outcome.saved_usd = 0.0;
+        }
+        // Not "question": those costs teach what one asked as usual costs.
+        let cost = self.charge(t, &outcome, "question_deferred")?;
+        if !enough {
+            return Ok(false);
+        }
+        t.timings.run_ms = result.duration_ms;
+        t.attempts.push(Attempt {
+            started_at: started,
+            model: outcome.model.clone(),
+            finished_with: None,
+            cost_usd: cost,
+            usage: outcome.usage,
+            turns: result.num_turns,
+            duration_ms: result.duration_ms,
+            summary: crate::redact::redact(result.text.trim()).into_owned(),
+            stopped: outcome.stopped,
+            ..Default::default()
+        });
+        t.status = if outcome.stopped.is_some() { TaskStatus::Stopped } else { TaskStatus::Done };
+        t.finished_at = Some(now_ts());
+        self.save(t)?;
+        Ok(true)
     }
 
     /// Photographs the web result of the last attempt (desktop + phone). Best effort: no
@@ -977,6 +1152,7 @@ impl<'a> Pipeline<'a> {
                     changed: &changed,
                     budget_usd: budget,
                     helper_model: helper,
+                    deferred: t.deferred,
                 },
                 cancel,
             )
@@ -984,6 +1160,7 @@ impl<'a> Pipeline<'a> {
             t.timings.verify_ms += clock.elapsed().as_millis() as u64;
             t.usage.add(&r.judge_usage);
             t.warm_tokens += r.judge_warm;
+            t.saved_usd += r.judge_saved_usd;
             if r.judge_cost_usd > 0.0 {
                 t.total_cost_usd += r.judge_cost_usd;
                 self.store.add_spend(Some(&t.id), r.judge_cost_usd, mode_str(self.runner.mode), "verify")?;

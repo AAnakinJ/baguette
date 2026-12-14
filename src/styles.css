@@ -543,6 +543,63 @@ textarea.prompt {
   accent-color: var(--accent);
 }
 
+/* A setting and the small arrow that unfolds its explanation. */
+.explained-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+.explained-line > .grow {
+  min-width: 0;
+}
+.why {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: 0.15rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.why:hover,
+.why.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.why svg {
+  transition: transform 0.15s;
+}
+[dir="rtl"] .why svg {
+  transform: scaleX(-1);
+}
+.why.on svg,
+[dir="rtl"] .why.on svg {
+  transform: rotate(90deg);
+}
+.explained-text {
+  margin: 0.1rem 0 0.7rem;
+  padding: 0.5rem 0.7rem;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface-2);
+  line-height: 1.5;
+}
+
+/* Deferred requests: the choice for one request, and the wait. */
+.not-urgent {
+  margin-top: 0.5rem;
+}
+.batch-wait {
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
 .choice-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

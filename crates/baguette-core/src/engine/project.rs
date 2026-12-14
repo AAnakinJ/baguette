@@ -219,6 +219,46 @@ pub fn file_names(root: &Path, max: usize) -> (Vec<String>, usize) {
     (names, more)
 }
 
+/// Files that say nothing of the project, or nothing that can be read as text.
+const NOT_TEXT: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "avif", "svg", "woff", "woff2", "ttf", "otf", "eot", "mp3", "mp4", "wav", "ogg", "webm", "mov", "pdf", "zip", "gz", "7z", "lock", "map",
+];
+/// Names that mean "a secret is in here": not sent, and not read for a question without tools.
+const SECRET_EXT: &[&str] = &["pem", "key", "p12", "pfx", "keystore", "jks", "kdbx"];
+
+/// Every text file of a small project, complete, and the names of the others. None as soon as
+/// something would be missing (too big, too many files, unreadable): an answer must not rest on
+/// half a project. Hidden files (.env) are never part of it, and secrets are masked.
+pub fn whole_text(root: &Path, max_bytes: usize) -> Option<String> {
+    let (names, more) = file_names(root, 200);
+    if more > 0 || names.is_empty() {
+        return None;
+    }
+    let (mut text, mut others) = (String::new(), Vec::new());
+    for name in &names {
+        let lower = name.to_ascii_lowercase();
+        let ext = lower.rsplit_once('.').map_or("", |(_, e)| e);
+        let generated = ["-lock.json", "-lock.yaml", ".min.js", ".min.css"].iter().any(|e| lower.ends_with(e));
+        if generated || NOT_TEXT.contains(&ext) || SECRET_EXT.contains(&ext) {
+            others.push(name.as_str());
+            continue;
+        }
+        let path = root.join(name);
+        if text.len() as u64 + std::fs::metadata(&path).ok()?.len() > max_bytes as u64 {
+            return None;
+        }
+        let content = std::fs::read_to_string(&path).ok().filter(|t| !t.contains('\0'))?;
+        text.push_str(&format!("--- {name} ---\n{}\n", crate::redact::redact(content.trim_end())));
+    }
+    if text.is_empty() {
+        return None;
+    }
+    if !others.is_empty() {
+        text.push_str(&format!("(Not shown, names only: {})\n", others.join(", ")));
+    }
+    Some(text)
+}
+
 pub fn scan(root: &Path) -> ProjectStats {
     let mut st = ProjectStats { is_git: root.join(".git").exists(), has_claude_md: root.join("CLAUDE.md").exists(), ..Default::default() };
     if let Ok(rd) = std::fs::read_dir(root) {
@@ -323,5 +363,24 @@ mod tests {
         let st = scan(d.path());
         assert!(st.is_empty_project());
         assert!(st.summary().starts_with("Empty folder"));
+    }
+
+    #[test]
+    fn a_whole_project_or_nothing() {
+        let d = tempfile::tempdir().unwrap();
+        let w = |n: &str, t: &str| std::fs::write(d.path().join(n), t).unwrap();
+        assert_eq!(whole_text(d.path(), 1000), None, "nothing to read");
+        w("index.html", "<h1>Bakery</h1>\n");
+        w(".env", "TOKEN=abc");
+        w("logo.png", "x");
+        w("server.key", "private");
+        let t = whole_text(d.path(), 1000).unwrap();
+        assert!(t.contains("--- index.html ---\n<h1>Bakery</h1>\n"));
+        assert!(t.contains("names only: logo.png, server.key"), "{t}");
+        assert!(!t.contains("TOKEN") && !t.contains(".env") && !t.contains("private"));
+        w("app.js", &"a".repeat(2000));
+        assert_eq!(whole_text(d.path(), 1000), None, "too big: never half of it");
+        std::fs::write(d.path().join("app.js"), [0u8, 159, 146, 150]).unwrap();
+        assert_eq!(whole_text(d.path(), 1000), None, "a file that cannot be read");
     }
 }

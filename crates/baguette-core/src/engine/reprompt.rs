@@ -165,6 +165,8 @@ pub struct BriefInput<'a> {
     pub cwd: &'a Path,
     /// See `super::helper_model`.
     pub helper_model: &'a str,
+    /// The person is in no hurry (see `claude::batch`).
+    pub deferred: bool,
 }
 
 pub async fn build(runner: &Runner, i: BriefInput<'_>, cancel: watch::Receiver<bool>) -> std::result::Result<(TaskSpec, RunOutcome), Failure> {
@@ -178,6 +180,7 @@ pub async fn build(runner: &Runner, i: BriefInput<'_>, cancel: watch::Receiver<b
         max_turns: ANSWER_TURNS,
         extra_dirs: vec![],
         max_budget_usd: None,
+        deferred: i.deferred,
     };
     let (value, outcome) = structured(runner, call, cancel).await?;
     match from_value(value) {

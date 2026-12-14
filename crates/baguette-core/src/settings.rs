@@ -103,6 +103,11 @@ pub struct Settings {
     pub express: bool,
     /// Lean context: small and medium tasks load only the built-in tools they can use.
     pub lean: bool,
+    /// With an API key: each request can be marked "not urgent", and the steps that allow it are
+    /// then deferred (half price, up to an hour longer). Off: nothing is ever deferred.
+    pub batch: bool,
+    /// Close to the cap, finish with a cheaper model instead of being stopped there.
+    pub cheaper_near_cap: bool,
     /// With a subscription: use at most this share of the weekly limit per day (percent).
     /// Reached, it stops new requests only; work already started goes on. None = off.
     pub daily_week_pct: Option<f64>,
@@ -129,8 +134,10 @@ impl Default for Settings {
             skill_suggest: crate::skillhub::SkillSuggest::Suggest,
             screenshots: true,
             auto_retry: true,
+            cheaper_near_cap: false,
             express: true,
             lean: true,
+            batch: false,
             daily_week_pct: None,
             notify: true,
             onboarded: false,
@@ -161,6 +168,7 @@ mod tests {
         assert!(!s.irreversible.allow_git_push);
         assert_eq!(s.connection_mode, ConnectionMode::ApiKey);
         assert!(s.caps.per_task_usd.is_some());
+        assert!(!s.batch, "nobody waits without having asked to");
     }
 
     #[test]

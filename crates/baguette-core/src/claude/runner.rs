@@ -1,3 +1,4 @@
+use super::batch::Batch;
 use super::command::{AuthEnv, ConnectionMode, Invocation};
 use super::stream::{parse_line, Event, RateLimitInfo, RunResult, TokenUsage};
 use crate::pricing;
@@ -25,6 +26,8 @@ pub enum StopReason {
     Cancelled,
     /// The automatic correction reached its own limit (the cost of the first attempt).
     RetryLimit,
+    /// Close to the cap, to go on with a cheaper model. Never the end of a task.
+    NearCap,
 }
 
 /// Running token/cost tally. Each assistant message is counted once even if the stream
@@ -86,6 +89,8 @@ pub struct RunOutcome {
     pub rate_limit: Option<RateLimitInfo>,
     /// What a helper call opened and searched, in order.
     pub steps: Vec<String>,
+    /// What deferring the call saved, compared with its normal price.
+    pub saved_usd: f64,
 }
 
 impl RunOutcome {
@@ -145,6 +150,8 @@ pub struct Runner {
     pub mode: ConnectionMode,
     api_key: Option<Secret>,
     pub on_rate_limit: Option<RateLimitHook>,
+    /// Present when requests can be deferred (setting on, API key).
+    pub batch: Option<Batch>,
 }
 
 impl Runner {
@@ -152,7 +159,15 @@ impl Runner {
         if mode == ConnectionMode::ApiKey && api_key.is_none() {
             return Err(Error::NoApiKey);
         }
-        Ok(Runner { binary, mode, api_key, on_rate_limit: None })
+        Ok(Runner { binary, mode, api_key, on_rate_limit: None, batch: None })
+    }
+
+    /// Makes deferred requests possible: with an API key only, never on a subscription.
+    pub fn allow_batches(&mut self) {
+        self.batch = match (self.mode, &self.api_key) {
+            (ConnectionMode::ApiKey, Some(k)) => Batch::with_key(k),
+            _ => None,
+        };
     }
 
     pub fn auth(&self) -> AuthEnv {

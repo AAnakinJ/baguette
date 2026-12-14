@@ -22,8 +22,10 @@ const settings: Settings = {
   skill_suggest: "suggest",
   screenshots: true,
   auto_retry: true,
+  cheaper_near_cap: false,
   express: true,
   lean: true,
+  batch: false,
   daily_week_pct: null,
   onboarded: false,
 };
@@ -438,6 +440,16 @@ function expressPlan(t: TaskRecord): Partial<TaskRecord> {
   };
 }
 
+/** A deferred request of the engine, six seconds instead of an hour. */
+let batchHurried = false;
+async function batchWait(key: string): Promise<boolean> {
+  batchHurried = false;
+  emit("batch-event", { key, waiting: true });
+  for (let i = 0; i < 60 && !batchHurried; i++) await sleep(100);
+  emit("batch-event", { key, waiting: false });
+  return !batchHurried;
+}
+
 async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   await sleep(cmd.startsWith("task_") ? 600 : 80);
   const r = (v: unknown) => v as T;
@@ -565,9 +577,16 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       if (settings.express && /`[^`]+`|\b\w+\([^()]*\)|\b[\w-]+\.(js|ts|py|rs|csv|json)\b/.test(request)) {
         Object.assign(t, expressPlan(t));
       }
+      if (args.deferred) {
+        t.deferred = true;
+        t.saved_usd = (await batchWait(`draft:${String(args.projectId)}`)) ? 0.012 : 0;
+      }
       tasks.set(t.id, t);
       return r(t);
     }
+    case "batch_hurry":
+      batchHurried = true;
+      return r(true);
     case "task_prepare_full": {
       const t = tasks.get(String(args.taskId))!;
       Object.assign(t, { ...baseTask(t.request), id: t.id });
@@ -593,7 +612,9 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
         { kind: "tool_use", id: "3", name: "Grep", summary: "form|contact" },
       ];
       let cost = 0;
-      for (const ev of steps) {
+      const answered = args.deferred ? await batchWait(`ask:${String(args.projectId)}`) : false;
+      if (answered) cost = 0.006;
+      for (const ev of answered ? [] : steps) {
         await sleep(500);
         cost += 0.004;
         emit("task-event", { task_id: "ask", event: ev, cost_so_far_usd: cost });
@@ -606,6 +627,8 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
         status: "done",
         finished_at: Date.now() / 1000,
         total_cost_usd: cost,
+        deferred: args.deferred === true,
+        saved_usd: answered ? cost : 0,
         attempts: [{ started_at: 0, session_id: "q", model: "claude-sonnet-5-5", cost_usd: cost, usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, turns: 4, duration_ms: 7400, summary: "The contact form is in index.html (section \"contact\", around line 120). It only opens the visitor's email app (mailto:), so nothing is stored on a server.\n\nTo receive the messages directly, a form service or a small backend would be needed.", stopped: null, error: null, denials: [], snapshot_before: null, snapshot_after: null, changes: [], leaks: [], screenshots: [] }],
         timings: { prepare_ms: 0, brief_ms: 0, run_ms: 7400, screens_ms: 0, verify_ms: 0 },
       };

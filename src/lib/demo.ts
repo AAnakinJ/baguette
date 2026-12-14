@@ -241,12 +241,13 @@ function sceneResult(i: DemoInput, withCriteria: boolean): HTMLCanvasElement {
 }
 
 /** Draws the scenes and encodes the GIF. Returns the file bytes. */
-export async function buildDemo(i: DemoInput): Promise<Uint8Array> {
+/** `load`: how a picture is opened (the terminal version has its own way, see demoPage.ts). */
+export async function buildDemo(i: DemoInput, load = image): Promise<Uint8Array> {
   const scenes: [HTMLCanvasElement, number][] = [[sceneRequest(i), 2600]];
   const desktop = i.shots.find((s) => s.device === "desktop");
   const mobile = i.shots.find((s) => s.device === "mobile");
-  if (desktop) scenes.push([sceneDesktop(i, await image(desktop.url)), 2600]);
-  if (mobile) scenes.push([scenePhone(i, await image(mobile.url)), 3000]);
+  if (desktop) scenes.push([sceneDesktop(i, await load(desktop.url)), 2600]);
+  if (mobile) scenes.push([scenePhone(i, await load(mobile.url)), 3000]);
   scenes.push([sceneResult(i, !mobile), 3400]);
 
   const gif = GIFEncoder();

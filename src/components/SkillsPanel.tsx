@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api, openUrl, pickFolder } from "../lib/api";
 import type { AppStatus, ProjectView, ScanReport, Settings, SkillOutcome, SkillPolicy, SkillSuggest, SkillSuggestion } from "../lib/types";
-import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
+import { Card, Explained, ErrorBanner, Segmented, Spinner, settingName } from "../lib/ui";
 
 const MIN: Record<SkillPolicy, number> = { strict: 90, standard: 70, open: 40 };
 
@@ -49,19 +49,21 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
       {project && <SuggestedSkills key={project.project.id} status={status} project={project} save={save} />}
       <Card title={t("skills.title")}>
         <p className="muted small">{t("skills.intro")}</p>
-        <div className="field">
-          <span>{t("skills.policy")}</span>
-          <Segmented
-            label={t("skills.policy")}
-            value={s.skill_policy}
-            options={[
-              { value: "strict", label: t("skills.policyStrict") },
-              { value: "standard", label: t("skills.policyStandard") },
-              { value: "open", label: t("skills.policyOpen") },
-            ]}
-            onChange={(v) => save({ ...s, skill_policy: v })}
-          />
-        </div>
+        <Explained t={t} name={settingName(t, s.ui_mode === "expert", "skills.policy")} help={t("skills.policyHelp")}>
+          <div className="field">
+            <span>{settingName(t, s.ui_mode === "expert", "skills.policy")}</span>
+            <Segmented
+              label={settingName(t, s.ui_mode === "expert", "skills.policy")}
+              value={s.skill_policy}
+              options={[
+                { value: "strict", label: t("skills.policyStrict") },
+                { value: "standard", label: t("skills.policyStandard") },
+                { value: "open", label: t("skills.policyOpen") },
+              ]}
+              onChange={(v) => save({ ...s, skill_policy: v })}
+            />
+          </div>
+        </Explained>
         <div className="row">
           <button className="btn" onClick={pick} disabled={busy}>
             {t("skills.pick")}
@@ -173,9 +175,9 @@ function SuggestedSkills({ status, project, save }: { status: AppStatus; project
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
       <p className="muted small">{t("skills.suggest.intro")}</p>
       <div className="field">
-        <span>{t("skills.suggest.mode")}</span>
+        <span>{settingName(t, status.settings.ui_mode === "expert", "skills.suggest.mode")}</span>
         <Segmented
-          label={t("skills.suggest.mode")}
+          label={settingName(t, status.settings.ui_mode === "expert", "skills.suggest.mode")}
           value={mode}
           options={[
             { value: "off", label: t("skills.suggest.off") },

@@ -48,6 +48,7 @@ CREATE INDEX IF NOT EXISTS ledger_by_month ON ledger (month);
 CREATE TABLE IF NOT EXISTS calibration (id INTEGER PRIMARY KEY AUTOINCREMENT, size TEXT NOT NULL, ratio REAL NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS model_aliases (alias TEXT PRIMARY KEY, model TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hidden_projects (project_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS leases (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL);
 "#;
 
 /// How a folder is compared and stored: forward slashes, no trailing slash, lower case on Windows.
@@ -118,6 +119,30 @@ impl Store {
     fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {
         let conn = self.conn.lock().map_err(|_| Error::Invalid("database lock poisoned".into()))?;
         Ok(f(&conn)?)
+    }
+
+    // ---------- one program at a time ----------
+
+    /// Takes (or renews) the right to do something that only one program may do at a time, until
+    /// `now + secs`. False when another program has it.
+    pub fn lease(&self, key: &str, owner: &str, now: i64, secs: i64) -> Result<bool> {
+        let n = self.with(|c| {
+            c.execute(
+                "INSERT INTO leases (key, owner, until) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET owner = excluded.owner, until = excluded.until WHERE leases.owner = ?2 OR leases.until <= ?4",
+                params![key, owner, now + secs, now],
+            )
+        })?;
+        Ok(n > 0)
+    }
+
+    pub fn release(&self, key: &str, owner: &str) -> Result<()> {
+        self.with(|c| c.execute("DELETE FROM leases WHERE key = ?1 AND owner = ?2", params![key, owner]))?;
+        Ok(())
+    }
+
+    /// Some program has it right now.
+    pub fn leased(&self, key: &str, now: i64) -> Result<bool> {
+        self.with(|c| c.query_row("SELECT COUNT(*) FROM leases WHERE key = ?1 AND until > ?2", params![key, now], |r| r.get::<_, i64>(0))).map(|n| n > 0)
     }
 
     // ---------- settings ----------
@@ -510,5 +535,19 @@ mod tests {
         assert_eq!(st.task_json("t1").unwrap(), "{\"a\":2}");
         assert_eq!(st.list_task_json(Some("p"), 10).unwrap().len(), 1);
         assert!(matches!(st.task_json("nope"), Err(Error::NotFound(_))));
+    }
+
+    #[test]
+    fn only_one_program_holds_a_lease_and_a_dead_one_loses_it() {
+        let s = Store::open_in_memory().unwrap();
+        assert!(s.lease("night", "window", 1_000, 90).unwrap());
+        assert!(!s.lease("night", "terminal", 1_010, 90).unwrap(), "held by the other");
+        assert!(s.lease("night", "window", 1_060, 90).unwrap(), "renewed");
+        assert!(s.leased("night", 1_100).unwrap());
+        s.release("night", "terminal").unwrap();
+        assert!(s.leased("night", 1_100).unwrap(), "only its owner gives it back");
+        assert!(s.lease("night", "terminal", 1_151, 90).unwrap(), "the window died: free again");
+        s.release("night", "terminal").unwrap();
+        assert!(!s.leased("night", 1_152).unwrap());
     }
 }

@@ -162,6 +162,8 @@ pub struct GrillInput<'a> {
     pub cwd: &'a Path,
     /// Model of the combined questions + brief call (see `super::helper_model`).
     pub helper_model: &'a str,
+    /// The person is in no hurry (see `claude::batch`).
+    pub deferred: bool,
 }
 
 /// Result of the combined grill + brief call.
@@ -216,6 +218,7 @@ pub async fn prepare(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver
         max_turns: ANSWER_TURNS,
         extra_dirs: vec![],
         max_budget_usd: None,
+        deferred: i.deferred,
     };
     let (value, outcome) = structured(runner, call, cancel).await?;
     match parse_prepared(value, i.known, max) {
@@ -236,6 +239,7 @@ pub async fn ask(runner: &Runner, i: GrillInput<'_>, cancel: watch::Receiver<boo
         max_turns: ANSWER_TURNS,
         extra_dirs: vec![],
         max_budget_usd: None,
+        deferred: i.deferred,
     };
     let (value, outcome) = structured(runner, call, cancel).await?;
     let raw: GrillOutput = serde_json::from_value(value).map_err(|e| crate::Error::BadStructuredOutput(e.to_string()))?;

@@ -1,7 +1,8 @@
 name: Release
 
-# Builds the installers (Windows NSIS, Linux deb/rpm/AppImage), signs the update packages and
-# publishes a GitHub release with latest.json, which the app's updater reads.
+# Builds the installers (Windows NSIS, macOS dmg, Linux deb/rpm/AppImage) and the terminal version,
+# signs the update packages and publishes a GitHub release with latest.json, which the updaters read.
+# The text of the page: .github/release/download.md, then .github/release/<version>.md.
 # Start it by pushing a version tag: git tag v0.2.0 && git push origin v0.2.0
 # One-time secrets (repository Settings -> Secrets and variables -> Actions):
 #   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
@@ -54,6 +55,34 @@ jobs:
           npm test
           cargo test --workspace --exclude baguette-desktop
 
+      # The names are the ones crates/baguette-cli/src/update.rs downloads.
+      - name: Terminal version
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          mkdir terminal
+          case "$RUNNER_OS" in
+            Windows)
+              cargo build --release --locked -p baguette-cli
+              cp target/release/baguette.exe terminal/Baguette-Terminal-Windows.exe ;;
+            Linux)
+              cargo build --release --locked -p baguette-cli
+              cp target/release/baguette terminal/Baguette-Terminal-Linux ;;
+            macOS)
+              for t in aarch64-apple-darwin x86_64-apple-darwin; do
+                cargo build --release --locked -p baguette-cli --target $t
+              done
+              lipo -create -output terminal/Baguette-Terminal-Mac target/{aarch64,x86_64}-apple-darwin/release/baguette
+              codesign --force --sign - terminal/Baguette-Terminal-Mac ;;
+          esac
+          for f in terminal/*; do
+            "$f" --version
+            npx tauri signer sign "$f" > /dev/null
+            test -s "$f.sig"
+          done
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -67,3 +96,34 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           args: ${{ matrix.args }}
+
+      - name: Add the terminal version to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" terminal/* --clobber
+
+  # Which file for which computer, the first start on a Mac, what is new.
+  page:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Text of the release page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          files="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          cat .github/release/download.md > page.md
+          if [ -f ".github/release/$version.md" ]; then
+            printf '\n' >> page.md
+            cat ".github/release/$version.md" >> page.md
+          fi
+          sed -i "s#{{version}}#$version#g; s#{{files}}#$files#g" page.md
+          # Every file named on the page is there.
+          gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name' > assets.txt
+          grep -o "$files/[^) ]*" page.md | sed 's#.*/##' | sort -u | while read -r f; do
+            grep -qxF "$f" assets.txt || { echo "missing: $f"; exit 1; }
+          done
+          gh release edit "$GITHUB_REF_NAME" --notes-file page.md

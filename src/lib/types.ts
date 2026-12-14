@@ -60,10 +60,14 @@ export interface Settings {
   skill_suggest?: SkillSuggest;
   screenshots: boolean;
   auto_retry: boolean;
+  /** Close to the cap, finish with a cheaper model instead of being stopped there. */
+  cheaper_near_cap: boolean;
   /** Express path for small precise requests in projects with tests. */
   express: boolean;
   /** Small and medium tasks load only the built-in tools they can use. */
   lean: boolean;
+  /** With an API key: requests can be marked "not urgent" and deferred at half price. */
+  batch?: boolean;
   /** With a subscription: at most this share of the weekly limit per day (percent); null = off. */
   daily_week_pct: number | null;
   onboarded: boolean;
@@ -496,6 +500,8 @@ export interface Attempt {
   started_at: number;
   session_id: string | null;
   model: string | null;
+  /** Set when the run changed to a cheaper model close to the cap. */
+  finished_with?: string;
   cost_usd: number;
   usage: TokenUsage;
   turns: number;
@@ -569,6 +575,10 @@ export interface TaskRecord {
   kind?: "task" | "question";
   /** The task this one continues (same Claude Code session). */
   parent_id?: string | null;
+  /** Marked "not urgent". */
+  deferred?: boolean;
+  /** What the deferred steps saved, compared with the normal price. */
+  saved_usd?: number;
 }
 
 export type StreamEvent =
@@ -579,6 +589,7 @@ export type StreamEvent =
   | { kind: "usage"; message_id: string; model: string | null; usage: TokenUsage }
   | { kind: "api_error"; code: string; message: string }
   | { kind: "retry"; reason: string }
+  | { kind: "model_switched"; model: string }
   | { kind: "rate_limit"; info: { status: string; limit_type: string | null; resets_at: number | null } }
   | { kind: "result"; result: { is_error: boolean; text: string; total_cost_usd: number } };
 
@@ -647,10 +658,16 @@ export interface SearchHit {
 
 /** "A task finished", "a waiting request went out": shown as a desktop notification. */
 export interface Notice {
-  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done";
+  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared";
   title: string;
   project_id: string | null;
   task_id: string | null;
+}
+
+/** A deferred request starts or stops waiting for its answer. */
+export interface BatchEvent {
+  key: string;
+  waiting: boolean;
 }
 
 export interface ConversationsView {

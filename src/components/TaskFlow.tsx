@@ -4,6 +4,7 @@ import { api, on } from "../lib/api";
 import type { Answer, AppStatus, ClientQuote, Effort, LiveEvent, ProjectView, TaskRecord, TaskSpec } from "../lib/types";
 import { amount, duration, minutes, money, percent } from "../lib/format";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
+import { BatchWait, canDefer, NotUrgent } from "./Batch";
 import { Moon } from "./Logo";
 import { Report } from "./Report";
 import { DailyLimitNotice, HoldBar, UsageLine, WaitingList, useDraft, useWaiting } from "./Waiting";
@@ -48,6 +49,9 @@ export function TaskFlow({
   const [promptDraft, setPromptDraft] = useState("");
   // "task": change the project, with quote and proof. "question": read-only answer.
   const [mode, setMode] = useState<"task" | "question">("task");
+  // "Not urgent": for this request only.
+  const [later, setLater] = useState(false);
+  const deferred = later && canDefer(status.settings);
 
   useEffect(() => {
     if (taskId) api.taskGet(taskId).then(setTask).catch(setError);
@@ -70,9 +74,12 @@ export function TaskFlow({
 
   /** Without `start`: the request written in the box (cleared once it became a task). */
   async function prepare(start?: () => Promise<TaskRecord>): Promise<boolean> {
-    const started = await guard("preparing", start ?? (() => api.taskStart(project.project.id, request)));
+    const started = await guard("preparing", start ?? (() => api.taskStart(project.project.id, request, deferred)));
     if (!started) return false;
-    if (!start) setRequest("");
+    if (!start) {
+      setRequest("");
+      setLater(false);
+    }
     setTask(started);
     setChoice(Object.fromEntries(started.questions.map((q) => [q.key, 0])));
     // Clear requests come back already quoted (one combined call); only drafts need planning.
@@ -130,11 +137,12 @@ export function TaskFlow({
       setEvents((list) => [...list.slice(-300), ev]);
       setLiveCost(ev.cost_so_far_usd);
     });
-    const answered = await guard("asking", () => api.taskAsk(project.project.id, request));
+    const answered = await guard("asking", () => api.taskAsk(project.project.id, request, deferred));
     off();
     if (answered) {
       setTask(answered);
       setRequest("");
+      setLater(false);
     }
     changed();
   }
@@ -165,6 +173,7 @@ export function TaskFlow({
   return (
     <div className="flow">
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      <BatchWait keys={[`draft:${project.project.id}`, `ask:${project.project.id}`, ...(task ? [task.id, `draft:${task.id}`] : [])]} />
 
       {stage === "compose" && (
         <Card
@@ -204,6 +213,7 @@ export function TaskFlow({
               ))}
             </div>
           )}
+          {canDefer(status.settings) && busy === null && <NotUrgent checked={later} question={question} onChange={setLater} />}
           <div className="row end">
             {busy === "preparing" ? (
               <Spinner label={t("task.preparing")} />
@@ -414,6 +424,7 @@ function AnswerCard({ task, status, onAnother, onNew }: { task: TaskRecord; stat
             ? t("task.quotaApi", { amount: money(task.total_cost_usd, status.settings, i18n.language) })
             : money(task.total_cost_usd, status.settings, i18n.language)}
           {a && a.duration_ms > 0 && ` · ${duration(a.duration_ms, i18n.language)}`} · {t("ask.readOnly")}
+          {ok && task.deferred && ` · ${task.saved_usd ? t("batch.saved", { amount: money(task.saved_usd, status.settings, i18n.language) }) : t("batch.direct")}`}
         </span>
         <span className="row">
           <button className="btn-ghost" onClick={onNew}>
@@ -708,6 +719,8 @@ function EventFeed({ events }: { events: LiveEvent[] }) {
               : [];
           case "retry":
             return [{ i, kind: "warn", text: t("event.retrying") }];
+          case "model_switched":
+            return [{ i, kind: "warn", text: t("event.modelSwitched", { model: ev.model }) }];
           default:
             return [];
         }

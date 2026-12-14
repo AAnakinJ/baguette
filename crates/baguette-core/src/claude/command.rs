@@ -245,6 +245,9 @@ pub fn base_command(binary: &Path) -> Command {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
+    // In a terminal, Ctrl-C goes to every program of the group: Baguette alone decides what stops.
+    #[cfg(unix)]
+    cmd.process_group(0);
     cmd
 }
 

@@ -183,6 +183,7 @@ async fn run_browser(browser: &Path, work: &Path, window: (u32, u32), action: St
         "--disable-sync",
         "--mute-audio",
         "--virtual-time-budget=4000",
+        "--no-pdf-header-footer",
     ])
     .arg(format!("--user-data-dir={}", profile.join("d").display()))
     .arg(format!("--window-size={},{}", window.0, window.1))
@@ -195,6 +196,25 @@ async fn run_browser(browser: &Path, work: &Path, window: (u32, u32), action: St
     let out = cmd.spawn().ok()?.wait_with_output();
     let out = tokio::time::timeout(Duration::from_secs(40), out).await.ok()?.ok()?;
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Opens a page made by Baguette itself and returns what it shows once its scripts have run.
+pub async fn run_page(browser: &Path, html: String) -> Option<String> {
+    let work = tempfile_dir(&std::env::temp_dir()).ok()?;
+    let dom = run_browser(browser, &work, (1280, 800), "--dump-dom".into(), html).await;
+    let _ = std::fs::remove_dir_all(&work);
+    dom
+}
+
+/// Prints a page made by Baguette itself into a PDF file.
+pub async fn print_page(browser: &Path, html: String, out: &Path) -> bool {
+    let (Ok(work), Ok(out)) = (tempfile_dir(&std::env::temp_dir()), std::path::absolute(out)) else { return false };
+    // Printed beside first: the browser says nothing when it could not write.
+    let made = work.join("page.pdf");
+    run_browser(browser, &work, (1280, 800), format!("--print-to-pdf={}", made.display()), html).await;
+    let ok = std::fs::read(&made).is_ok_and(|b| b.starts_with(b"%PDF")) && std::fs::copy(&made, &out).is_ok();
+    let _ = std::fs::remove_dir_all(&work);
+    ok
 }
 
 async fn photograph(browser: &Path, work: &Path, window: (u32, u32), out: &Path, html: String) -> bool {

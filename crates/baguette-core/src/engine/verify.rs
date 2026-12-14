@@ -1,12 +1,13 @@
 //! VERIFICATION: checks every success criterion and builds the ✅/❌ report.
 
-use super::llm::{structured, StructuredCall, ANSWER_TURNS};
+use super::llm::{deferred, structured, StructuredCall, ANSWER_TURNS};
 use super::{project, prompts};
 use super::reprompt::safe_relative_path;
 use super::spec::{Check, Criterion, TaskSpec};
+use crate::claude::batch::Answer;
 use crate::claude::{command::base_command, Effort, Runner};
 use crate::redact::redact;
-use crate::Result;
+use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -65,6 +66,9 @@ pub struct Report {
     pub judge_usage: crate::claude::TokenUsage,
     #[serde(default)]
     pub judge_warm: u64,
+    /// What deferring the review saved.
+    #[serde(default)]
+    pub judge_saved_usd: f64,
     /// What the reviewer opened and searched, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub judge_steps: Vec<String>,
@@ -84,7 +88,7 @@ impl Report {
         } else {
             Verdict::Partial
         };
-        Report { items, passed, failed, pending, verdict, judge_cost_usd, judge_usage: Default::default(), judge_warm: 0, judge_steps: vec![] }
+        Report { items, passed, failed, pending, verdict, judge_cost_usd, judge_usage: Default::default(), judge_warm: 0, judge_saved_usd: 0.0, judge_steps: vec![] }
     }
 
     /// (description, evidence) of failed items, for the retry prompt.
@@ -304,7 +308,7 @@ fn quoted(cwd: &Path, file: &str, quote: &str) -> bool {
     std::fs::metadata(&full).is_ok_and(|m| m.is_file() && m.len() <= MAX_READ) && std::fs::read_to_string(&full).is_ok_and(|t| squeeze(&t).contains(&wanted))
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct JudgeOut {
     results: Vec<JudgeResult>,
 }
@@ -314,6 +318,12 @@ const HAND_FILE: u64 = 24 * 1024;
 const HAND_TOTAL: usize = 32 * 1024;
 const HAND_NAMES: usize = 60;
 
+/// Hidden (.env) or generated: never put in the reviewer's message.
+fn left_out(path: &str) -> bool {
+    let hidden = path.split(['/', '\\']).any(|p| p.starts_with('.') && p != ".");
+    hidden || [".lock", "-lock.json", "-lock.yaml", ".min.js", ".min.css", ".map"].iter().any(|e| path.ends_with(e))
+}
+
 /// The files of the work, complete, and the names of the others: what the reviewer would open
 /// first, without the turns it takes to find them. Nothing hidden (.env), generated or binary.
 fn in_hand(cwd: &Path, changed: &[String]) -> String {
@@ -321,9 +331,7 @@ fn in_hand(cwd: &Path, changed: &[String]) -> String {
     let mut text = String::new();
     let Ok(root) = cwd.canonicalize() else { return text };
     for path in changed {
-        let hidden = path.split(['/', '\\']).any(|p| p.starts_with('.') && p != ".");
-        let generated = [".lock", "-lock.json", "-lock.yaml", ".min.js", ".min.css", ".map"].iter().any(|e| path.ends_with(e));
-        if hidden || generated || shown.contains(&path.as_str()) {
+        if left_out(path) || shown.contains(&path.as_str()) {
             continue;
         }
         // Only what really is inside the project: no "..", no link that leaves it.
@@ -366,6 +374,8 @@ pub struct VerifyInput<'a> {
     pub budget_usd: f64,
     /// The reviewer's model (see `super::helper_model`).
     pub helper_model: &'a str,
+    /// The person is in no hurry (see `claude::batch`).
+    pub deferred: bool,
 }
 
 /// Of 44 reviews recorded from 2026-11-24 to 2026-12-01, 39 cost $0.012 to $0.126 and the 5
@@ -384,6 +394,7 @@ struct Spent {
     usd: f64,
     usage: crate::claude::TokenUsage,
     warm: u64,
+    saved: f64,
     steps: Vec<String>,
 }
 
@@ -392,6 +403,7 @@ impl Spent {
         self.usd += o.cost_usd();
         self.usage.add(&o.total_usage());
         self.warm += o.first_cache_read;
+        self.saved += o.saved_usd;
         self.steps.extend(o.steps.iter().cloned());
     }
 }
@@ -521,7 +533,7 @@ pub async fn verify(runner: &Runner, i: VerifyInput<'_>, cancel: watch::Receiver
         // No second opinion (limit, error): it stays failed, shown to the user, and nothing is
         // corrected on a doubt.
     }
-    Ok(Report { judge_usage: spent.usage, judge_warm: spent.warm, judge_steps: spent.steps, ..Report::from_items(items, spent.usd) })
+    Ok(Report { judge_usage: spent.usage, judge_warm: spent.warm, judge_saved_usd: spent.saved, judge_steps: spent.steps, ..Report::from_items(items, spent.usd) })
 }
 
 /// What the browser measured, for a reviewer that cannot open the pictures.
@@ -580,6 +592,7 @@ fn look_again<'a>(i: &VerifyInput<'a>, doubtful: &[(String, String, String)], ha
         max_turns: SECOND_LOOK_TURNS,
         extra_dirs: picture_dirs(i.screenshots),
         max_budget_usd: Some((i.budget_usd - spent_usd).max(SECOND_LOOK_USD)),
+        deferred: false,
     }
 }
 
@@ -605,7 +618,34 @@ async fn review(
         max_turns: if tools { REVIEW_TURNS } else { ANSWER_TURNS },
         extra_dirs: if tools { picture_dirs(i.screenshots) } else { vec![] },
         max_budget_usd: tools.then_some(i.budget_usd),
+        deferred: false,
     };
+    // Deferred, the reviewer cannot open anything: only when its message holds all the work, and
+    // only if it could decide everything. Otherwise the usual review, which can search.
+    let (unseen, missing): (Vec<&str>, Vec<&str>) = i.changed.iter().map(String::as_str).filter(|p| !hand.contains(&format!("--- {p} ---\n"))).partition(|p| left_out(p));
+    if !hand.is_empty() && missing.is_empty() {
+        let unseen = if unseen.is_empty() { String::new() } else { format!(" Also written by this work, but not shown to you: {}.", unseen.join(", ")) };
+        let later = StructuredCall { deferred: i.deferred, ..call(prompts::answer_now(&(widths(i.screenshots) + &unseen)), false) };
+        match deferred(runner, &later, cancel.clone()).await {
+            Some(Answer::Done(mut o)) => {
+                let value = o.result.as_ref().and_then(|r| r.structured_output.clone()).unwrap_or_default();
+                let decided: JudgeOut = serde_json::from_value(value.clone()).unwrap_or_default();
+                if asked.iter().all(|(c, _)| decided.results.iter().any(|r| r.id == c.id)) {
+                    spent.add(&o);
+                    return Some(Ok(value));
+                }
+                // Paid for nothing: no saving to announce.
+                o.saved_usd = 0.0;
+                spent.add(&o);
+            }
+            Some(Answer::Direct(o)) => o.iter().for_each(|o| spent.add(o)),
+            Some(Answer::Cancelled(o)) => {
+                spent.add(&o);
+                return Some(Err(Error::Claude("stopped".into())));
+            }
+            None => {}
+        }
+    }
     let mut answered = structured(runner, call(pictures(i.screenshots), true), cancel.clone()).await;
     // It read for too long: it already has the files of the work, it can answer from them.
     if let Err(f) = &answered {

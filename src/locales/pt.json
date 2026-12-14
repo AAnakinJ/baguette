@@ -143,6 +143,8 @@
     "denialsTitle": "Bloqueado para sua segurança",
     "denialsText": "Estas ações irreversíveis foram recusadas. Você pode permiti-las nas Configurações.",
     "stoppedBudget": "Interrompida: o limite foi atingido.",
+    "stoppedBudgetHint": "Nas configurações, você pode deixar um modelo mais barato terminar em vez de parar.",
+    "finishedWith": "O limite estava perto: um modelo mais barato ({{model}}) terminou o trabalho.",
     "stoppedUser": "Interrompida a seu pedido.",
     "failedRun": "O Claude Code não conseguiu terminar a tarefa.",
     "newTask": "Nova tarefa",
@@ -207,7 +209,8 @@
     "TodoWrite": "Atualizando o plano",
     "other": "Usando {{name}}",
     "rateLimited": "Limite de uso atingido; ele renova às {{time}}.",
-    "retrying": "Problema de conexão, tentando de novo…"
+    "retrying": "Problema de conexão, tentando de novo…",
+    "modelSwitched": "Perto do limite: {{model}} termina o trabalho."
   },
   "history": {
     "title": "Histórico",
@@ -265,6 +268,8 @@
     "screenshotsHelp": "Durante a verificação, a página é aberta em um navegador oculto e fotografada. O revisor usa as imagens para os critérios visuais. Elas ficam no seu computador.",
     "autoRetry": "Se um critério falhar, corrigir automaticamente uma vez",
     "autoRetryHelp": "O Claude Code continua na mesma sessão, apenas para defeitos certos: uma observação sem prova é verificada primeiro uma segunda vez. A correção nunca custa mais do que o trabalho, e seus limites continuam valendo.",
+    "cheaperNearCap": "Perto do limite, mudar para um modelo mais barato em vez de parar a tarefa",
+    "cheaperNearCapHelp": "Quando uma tarefa já usou três quartos do limite, o Baguette faz uma pausa e um modelo mais barato termina o trabalho na mesma sessão (Opus → Sonnet, Sonnet → Haiku). O limite não muda: se esse modelo também o atingir, a tarefa para. O fim do trabalho pode ficar um pouco pior; o relatório diz qual modelo terminou. Nada muda se a tarefa já usa o modelo mais barato ou se reler a conversa gastaria mais da metade do que resta.",
     "express": "Caminho expresso para pedidos pequenos e precisos",
     "expressHelp": "Quando um pedido cita código (uma função, um arquivo, um comando) e o projeto tem testes, o Baguette pula a preparação e verifica o resultado só com os testes do projeto. As correções (“Continuar esta tarefa”) também vão direto para a mesma sessão.",
     "lean": "Contexto leve",
@@ -280,7 +285,23 @@
     "themeLight": "Claro",
     "themeBlack": "Preto",
     "notify": "Me avisar quando uma tarefa terminar ou um pedido em espera sair",
-    "notifyHelp": "Uma notificação do seu sistema, só quando o Baguette não estiver na frente."
+    "notifyHelp": "Uma notificação do seu sistema, só quando o Baguette não estiver na frente.",
+    "explain": "Para que serve “{{name}}”?",
+    "help": {
+      "language": "O idioma da janela do Baguette, das perguntas dele e das respostas do Claude.",
+      "currency": "A moeda dos orçamentos e dos gastos. Os preços do Claude são em dólares: os valores em euros são convertidos, portanto aproximados.",
+      "theme": "As cores da janela. Automático segue o seu computador, Claro fica claro, Preto é mais escuro e descansa a vista à noite.",
+      "autonomy": "O que o Claude Code pode fazer sem perguntar a você. Comece por Equilibrado. Seja qual for a escolha, as ações irreversíveis abaixo continuam bloqueadas até você permitir.",
+      "perTask": "O máximo que uma tarefa pode custar. Se o orçamento passar disso, a tarefa não começa; se o gasto chegar lá no caminho, a tarefa para.",
+      "perDay": "O máximo que você pode gastar em um dia, somando todas as tarefas e projetos. Ao chegar lá, nada começa antes do dia seguinte.",
+      "perMonth": "O máximo que você pode gastar em um mês, somando todos os projetos. Ao chegar lá, nada começa antes do mês seguinte.",
+      "allowGitPush": "Marcado, o Claude Code pode enviar seu código ao GitHub sozinho durante uma tarefa, onde outras pessoas podem vê-lo. Desmarcado, você mesmo envia quando quiser.",
+      "allowDeploy": "Marcado, o Claude Code pode colocar um site ou app no ar sozinho: os visitantes veem a mudança na hora. Desmarcado, você decide quando.",
+      "allowPublish": "Marcado, o Claude Code pode publicar um pacote (npm, PyPI…) sozinho. Uma versão publicada raramente pode ser retirada.",
+      "allowDelete": "Marcado, o Claude Code pode usar comandos que apagam pastas inteiras ou muitos arquivos de uma vez. Deixe desmarcado, a menos que uma tarefa precise mesmo.",
+      "connection": "Como o Baguette acessa o Claude. Assinatura: seu plano do Claude é usado, com o login oficial do Claude Code. Chave de API: cada tarefa é cobrada na sua conta Anthropic. A chave fica no cofre do seu computador.",
+      "plan": "O plano do Claude que você paga. Serve só para mostrar cada orçamento como parte da sua janela de 5 h: mudar aqui não muda a sua assinatura."
+    }
   },
   "errors": {
     "claude_not_found": "O Claude Code não foi encontrado neste computador.",
@@ -442,7 +463,8 @@
       "project-auditor-fixes": "Audita o projeto Unity e corrige os problemas em pequenos lotes.",
       "fix-3d-physics-collisions": "Corrige colisões, triggers e raycasts em 3D.",
       "create-ui": "Cria menus, HUDs e janelas de editor do Unity."
-    }
+    },
+    "policyHelp": "A nota de confiança que um skill precisa atingir para ser instalado. Estrito recusa mais; Aberto aceita skills que merecem um olhar mais atento."
   },
   "night": {
     "title": "Piloto noturno",
@@ -497,7 +519,8 @@
       "not_signed_in": "não conectado",
       "budget": "limite atingido",
       "no_api_key": "sem chave de API"
-    }
+    },
+    "retryHelp": "O Claude Code ganha mais uma tentativa na mesma sessão, só para defeitos certos. O custo entra no orçamento da noite."
   },
   "freelance": {
     "title": "Cliente deste projeto",
@@ -538,7 +561,14 @@
     "clientPriceLabel": "Preço para o cliente",
     "clientPrice": "Preço estimado: {{likely}} (entre {{low}} e {{high}}).",
     "clientPriceDetail": "{{time}} do seu tempo ({{labour}}) + IA {{ai}}",
-    "copyPrice": "Copiar"
+    "copyPrice": "Copiar",
+    "help": {
+      "rate": "Quanto você cobra por uma hora. Dá o preço a informar ao cliente em cada orçamento.",
+      "reviewMinutes": "Os minutos do seu próprio trabalho contados em cada tarefa: explicar, conferir, entregar. Depois você pode informar o tempo real.",
+      "markup": "Uma porcentagem somada ao custo da IA antes de cobrar do cliente.",
+      "billAi": "Marcado, o custo da IA entra no preço do cliente. Desmarcado, só o seu tempo é cobrado.",
+      "footer": "O texto impresso no fim do relatório de atividade, por exemplo suas condições de pagamento."
+    }
   },
   "demo": {
     "title": "Compartilhar",
@@ -740,7 +770,8 @@
     "answered": "Resposta pronta",
     "waiting_sent": "Pedido em espera enviado",
     "waiting_failed": "Um pedido em espera não pôde sair",
-    "night_done": "Trabalho noturno concluído: {{count}} tarefas"
+    "night_done": "Trabalho noturno concluído: {{count}} tarefas",
+    "prepared": "Seu pedido está pronto"
   },
   "thread": {
     "title": "Fio completo",
@@ -749,5 +780,107 @@
     "olderSessions": "Sessões anteriores ({{count}})",
     "openAlone": "Abrir só esta sessão",
     "empty": "Ainda não há conversas neste projeto."
+  },
+  "batch": {
+    "title": "Pedidos que podem esperar",
+    "setting": "Pagar menos pelos pedidos sem urgência: tokens mais baratos, espera mais longa",
+    "settingHelp": "As etapas adiadas custam metade do preço em tokens, mas a resposta demora mais: muitas vezes até uma hora, em vez de alguns segundos.",
+    "settingMore": "Nada é adiado sozinho. Uma caixa “Sem urgência” aparece abaixo de cada pedido, e você marca só quando pode esperar. Mesmo assim, o Baguette adia apenas o que é possível: a preparação, a revisão e as perguntas sobre projetos pequenos. O trabalho em si é feito em muitas etapas pequenas, então mantém a velocidade e o preço normais; adiado, poderia custar mais. Depois de uma hora sem resposta, a etapa é enviada normalmente. Deixe o Baguette aberto durante a espera.",
+    "needsKey": "Só com uma chave de API: uma assinatura do Claude não inclui pedidos adiados.",
+    "notUrgent": "Sem urgência: mais barato, mas mais lento",
+    "taskHint": "Preparação e revisão pela metade do preço, com até uma hora de espera cada. O trabalho em si mantém o preço e a velocidade.",
+    "questionHint": "Se o projeto for pequeno, a resposta custa metade do preço, com até uma hora de espera. Senão, a pergunta é feita normalmente.",
+    "waiting": "Enviado pela metade do preço. A resposta pode levar até uma hora. Deixe o Baguette aberto.",
+    "dontWait": "Não esperar (preço normal)",
+    "saved": "Adiado: {{amount}} de economia",
+    "direct": "Não foi possível adiar: preço normal"
+  },
+  "cli": {
+    "prompt": "O que você quer fazer?",
+    "intro": "Escreva seu pedido com suas palavras. Comece com ? para fazer uma pergunta, com / para um comando (/help mostra todos).",
+    "stopHint": "Ctrl-C: parar",
+    "stopping": "Parando…",
+    "typeNumber": "Digite um número, ou Enter para pular.",
+    "typeFolder": "Digite um número, ou o caminho de uma pasta.",
+    "thisFolder": "Esta pasta:",
+    "badFolder": "Escolha uma pasta de projeto: toda a sua pasta pessoal ou um disco inteiro é grande demais para trabalhar sem risco.",
+    "needsYes": "Adicione {{option}} ao comando para aceitar.",
+    "editing": "Seu editor de texto está aberto: salve e feche-o para continuar.",
+    "answerThen": "Para responder: {{command}}",
+    "startThen": "Para iniciá-la: {{command}}",
+    "values": "Valores possíveis: {{values}}",
+    "notFound": "Nada corresponde a “{{value}}”.",
+    "followUp": "Escreva o que mudar em seguida, ou um número. Enter para terminar.",
+    "notNow": "Agora não",
+    "needsBrowser": "É preciso ter Chrome, Edge ou Chromium neste computador.",
+    "written": "Salvo: {{path}}",
+    "watching": "Deixe esta janela aberta: os pedidos saem quando chega a hora. Ctrl-C para sair.",
+    "settingsHint": "Para saber o que um ajuste faz: settings <nome>. Para mudá-lo: settings <nome> <valor>.",
+    "unknown": "Desconhecido: {{value}}. O comando “help” mostra todos.",
+    "usage": "Como escrever:",
+    "helpMore": "`baguette` sozinho abre uma conversa. Para saber mais sobre um comando:",
+    "optionProject": "trabalhar nesta pasta em vez da atual",
+    "optionJson": "resultado para programas, sem nenhuma pergunta",
+    "badSignature": "A assinatura deste arquivo não é a do projeto: nada foi instalado.",
+    "updated": "Versão {{version}} instalada. Abra o Baguette de novo para usá-la.",
+    "help": {
+      "run": "Dar uma tarefa: perguntas, orçamento, trabalho, prova",
+      "ask": "Fazer uma pergunta sobre o projeto (não muda nada)",
+      "task": "Abrir uma tarefa: iniciar, corrigir, desfazer, compartilhar",
+      "history": "As tarefas já feitas",
+      "project": "Escolher, listar ou esquecer projetos",
+      "conversations": "Ler, buscar e continuar as conversas do Claude Code",
+      "timeline": "Voltar a um estado anterior do projeto",
+      "waiting": "Os pedidos que esperam seus limites",
+      "night": "Executar várias tarefas seguidas à noite",
+      "skills": "Skills sugeridas e verificação de uma skill antes de instalar",
+      "client": "Seu cliente: preço, valor da hora, relatório do mês",
+      "settings": "Ver, entender e mudar os ajustes",
+      "connect": "Conectar o Claude: assinatura ou chave de API",
+      "health": "Verificar a instalação e consertá-la",
+      "status": "Conexão, gastos, limites de uso",
+      "licence": "Sua licença",
+      "update": "Instalar a versão mais recente",
+      "feedback": "Dar sua opinião",
+      "call": "Para programas: chamar uma função do Baguette pelo nome",
+      "help": "Esta ajuda",
+      "quit": "Sair"
+    }
+  },
+  "pro": {
+    "settings": {
+      "notify": "Notificações do sistema (execução concluída, requisição da fila enviada)",
+      "autonomy": "Modo de permissão (--permission-mode)",
+      "caps": "Tetos de gasto (paradas rígidas)",
+      "perTask": "Gasto máx. / tarefa",
+      "perDay": "Gasto máx. / dia",
+      "perMonth": "Gasto máx. / mês",
+      "dailyShare": "Distribuição da cota semanal",
+      "dailyShareOn": "Throttling de novas requisições na cota de 7 dias",
+      "dailyShareLabel": "Parte máx. da cota de 7 dias / dia",
+      "cheaperNearCap": "Troca de modelo em 75% do teto (Opus → Sonnet, Sonnet → Haiku)",
+      "proof": "Pipeline de verificação",
+      "screenshots": "Capturas em navegador headless (viewports desktop + mobile)",
+      "autoRetry": "Auto-retry de critérios com falha (--resume, 1 passagem)",
+      "express": "Fast path: sem chamada prévia, só a suíte de testes",
+      "lean": "Conjunto de ferramentas reduzido (--tools)",
+      "irreversible": "Regras de negação (--disallowedTools)",
+      "allowGitPush": "Permitir git push, gh release create…",
+      "allowDeploy": "Permitir vercel, netlify, wrangler, terraform, kubectl…",
+      "allowPublish": "Permitir npm publish, cargo publish, twine upload…",
+      "allowDelete": "Permitir rm -rf, git reset --hard, git clean…",
+      "connection": "Autenticação (assinatura OAuth / chave de API)",
+      "plan": "Nível da assinatura (cotas de 5 h e 7 dias)"
+    },
+    "skills": {
+      "suggest": {
+        "mode": "Provisionamento de skills (.claude/skills)"
+      },
+      "policy": "Scanner de skills: pontuação mínima de confiança"
+    },
+    "batch": {
+      "title": "Batch API",
+      "setting": "Chamadas assíncronas pela Batch API (−50% por token, até 1 h de latência)"
+    }
   }
 }

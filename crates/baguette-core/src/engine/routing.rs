@@ -158,10 +158,43 @@ pub fn route(spec: &TaskSpec, settings: &Settings, overrides: &RouteOverrides) -
     }
 }
 
+/// Share of the cap from which the rest can go to a cheaper model.
+const NEAR_CAP: f64 = 0.75;
+
+/// Alias of the next model down, if there is one.
+pub fn cheaper_model(model: &str) -> Option<&'static str> {
+    let m = model.to_ascii_lowercase();
+    if ["fable", "mythos", "opus"].iter().any(|k| m.contains(k)) {
+        Some("sonnet")
+    } else if m.contains("sonnet") {
+        Some("haiku")
+    } else {
+        None
+    }
+}
+
+/// The moment to change model. The new one has to read the whole conversation again (its cache is
+/// its own): not worth it when that alone would take more than half of what is left.
+pub fn switch_now(spent: f64, cap: f64, reading_again: f64) -> bool {
+    spent >= cap * NEAR_CAP && spent < cap && reading_again <= (cap - spent) / 2.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::engine::spec::{Check, Criterion};
+
+    #[test]
+    fn the_model_changes_once_and_only_when_it_is_worth_it() {
+        assert_eq!(cheaper_model("claude-fable-5-2"), Some("sonnet"));
+        assert_eq!(cheaper_model("claude-opus-5-5"), Some("sonnet"));
+        assert_eq!(cheaper_model("claude-sonnet-5-5"), Some("haiku"));
+        assert_eq!(cheaper_model("claude-haiku-5-5"), None);
+        assert!(!switch_now(2.9, 4.0, 0.1), "too early");
+        assert!(switch_now(3.1, 4.0, 0.4));
+        assert!(!switch_now(3.1, 4.0, 0.5), "reading again would take most of what is left");
+        assert!(!switch_now(4.0, 4.0, 0.0), "the cap itself stops");
+    }
 
     fn spec(size: TaskSize) -> TaskSpec {
         TaskSpec {

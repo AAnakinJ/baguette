@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import type { AppStatus, NightEvent, NightItem, NightReport, NightView, TaskRecord } from "../lib/types";
 import { clock, date, duration, money, nextAt, percent, windowShare } from "../lib/format";
+import { BatchWait } from "./Batch";
 import { Moon } from "./Logo";
 import { useEvent } from "../lib/useEvent";
-import { Card, ErrorBanner, Spinner } from "../lib/ui";
+import { Card, ErrorBanner, Explained, Spinner } from "../lib/ui";
 
 type Live = { current: string | null; pausedUntil: number | null; done: NightItem[] };
 
@@ -121,25 +122,29 @@ export function NightPanel({ status, onOpenTask }: { status: AppStatus; onOpenTa
       {queue.length > 0 && !running && (
         <Card title={t("night.optionsTitle")}>
           <div className="grid-2">
-            <label className="field">
-              <span>{t("night.budget")}</span>
-              <div className="row">
-                <input type="number" min={0} step={0.5} value={budget} placeholder={t("settings.noCap")} onChange={(e) => setBudget(e.target.value)} />
-                <span className="muted">{s.currency === "eur" ? "€" : "$"}</span>
-              </div>
-              <small className="muted">{t("night.budgetHelp")}</small>
-              {s.connection_mode === "subscription" && <small className="muted">{t("settings.capsSubscription")}</small>}
-            </label>
-            <label className="field">
-              <span>{t("night.stopAt")}</span>
-              <input type="time" value={stopAt} onChange={(e) => setStopAt(e.target.value)} />
-              <small className="muted">{t("night.stopAtHelp")}</small>
-            </label>
+            <Explained t={t} name={t("night.budget")} help={t("night.budgetHelp")}>
+              <label className="field">
+                <span>{t("night.budget")}</span>
+                <div className="row">
+                  <input type="number" min={0} step={0.5} value={budget} placeholder={t("settings.noCap")} onChange={(e) => setBudget(e.target.value)} />
+                  <span className="muted">{s.currency === "eur" ? "€" : "$"}</span>
+                </div>
+                {s.connection_mode === "subscription" && <small className="muted">{t("settings.capsSubscription")}</small>}
+              </label>
+            </Explained>
+            <Explained t={t} name={t("night.stopAt")} help={t("night.stopAtHelp")}>
+              <label className="field">
+                <span>{t("night.stopAt")}</span>
+                <input type="time" value={stopAt} onChange={(e) => setStopAt(e.target.value)} />
+              </label>
+            </Explained>
           </div>
-          <label className="toggle">
-            <input type="checkbox" checked={retry} onChange={(e) => setRetry(e.target.checked)} />
-            <span>{t("night.retry")}</span>
-          </label>
+          <Explained t={t} name={t("night.retry")} help={t("night.retryHelp")}>
+            <label className="toggle">
+              <input type="checkbox" checked={retry} onChange={(e) => setRetry(e.target.checked)} />
+              <span>{t("night.retry")}</span>
+            </label>
+          </Explained>
           <p className="small muted">{t("night.keepOpen")}</p>
           <div className="row end">
             <button className="btn btn-big" disabled={community} onClick={start}>
@@ -163,6 +168,7 @@ export function NightPanel({ status, onOpenTask }: { status: AppStatus; onOpenTa
           ) : (
             <Spinner label={live?.current ? t("night.working", { title: live.current }) : t("night.preparing")} />
           )}
+          <BatchWait keys={["night"]} />
           {live && live.done.length > 0 && <ItemList items={live.done} lang={lang} status={status} />}
         </Card>
       )}

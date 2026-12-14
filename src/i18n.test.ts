@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { settingName } from "./lib/ui";
 import en from "./locales/en.json";
 import es from "./locales/es.json";
 import pt from "./locales/pt.json";
@@ -46,4 +47,23 @@ describe("translations", () => {
       for (const [k, v] of Object.entries(flat)) expect(v.trim().length, `${code}:${k}`).toBeGreaterThan(0);
     });
   }
+});
+
+describe("technical names of Expert mode", () => {
+  const pro = Object.keys(reference).filter((k) => k.startsWith("pro."));
+
+  it("belong to settings that exist, and differ from the plain name", () => {
+    expect(pro.length).toBeGreaterThan(15);
+    for (const k of pro) {
+      expect(reference[k.slice(4)], k).toBeTruthy();
+      expect(reference[k], k).not.toBe(reference[k.slice(4)]);
+    }
+  });
+
+  it("replace the plain name in Expert mode only, and only when there is one", () => {
+    const t = ((k: string, o?: { defaultValue?: string }) => reference[k] ?? o?.defaultValue ?? k) as never;
+    expect(settingName(t, false, "settings.autonomy")).toBe("Autonomy");
+    expect(settingName(t, true, "settings.autonomy")).toContain("--permission-mode");
+    expect(settingName(t, true, "settings.language")).toBe(reference["settings.language"]);
+  });
 });
