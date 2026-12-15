@@ -7,7 +7,8 @@
     "pro": "Pro",
     "community": "Gratuit",
     "trialDays": "Essai Pro · {{count}} j",
-    "earlyAccess": "Accès anticipé"
+    "earlyAccess": "Accès anticipé",
+    "tryAgain": "Réessayer"
   },
   "nav": {
     "projects": "Projets",
@@ -491,6 +492,28 @@
       "installing": "Téléchargement et vérification…",
       "unknownNote": "Les skills hors des collections connues sont écrits par n'importe qui : l'antivirus lit chaque fichier, mais regarde qui l'a fait avant de t'en servir pour du vrai travail.",
       "cliNext": "Pour en installer un : baguette skills get <numéro> (ajoute --everywhere pour tous les projets)."
+    },
+    "mine": {
+      "title": "Skills installés",
+      "none": "Aucun skill installé pour l'instant.",
+      "project": "ce projet",
+      "everywhere": "tous les projets",
+      "handmade": "ajouté à la main",
+      "remove": "Supprimer",
+      "removeAsk": "Supprimer {{name}} ? Son dossier sera effacé : {{path}}",
+      "removed": "{{name}} supprimé.",
+      "checkUpdates": "Chercher des mises à jour",
+      "checking": "Recherche de nouvelles versions sur GitHub…",
+      "upToDate": "À jour.",
+      "updatesFound": "Nouvelles versions : {{count}}.",
+      "updateAvailable": "nouvelle version",
+      "update": "Mettre à jour",
+      "updating": "Téléchargement et vérification…",
+      "updated": "{{name}} mis à jour.",
+      "blocked": "La nouvelle version a été refusée par l'antivirus ({{score}}/100) : tu gardes celle que tu as.",
+      "noSource": "Ajouté à la main : Baguette ne sait pas d'où il vient.",
+      "cliNext": "Supprime-en un avec : baguette skills remove <numéro>. Cherche de nouvelles versions avec : baguette skills updates.",
+      "updateNext": "Mets à jour avec : baguette skills update <numéro> (ou all)."
     }
   },
   "night": {
@@ -868,7 +891,9 @@
     "refresh": "Revérifier",
     "empty": "Aucun connecteur pour l'instant.",
     "badName": "Un nom en lettres, chiffres, - ou _ (40 au plus).",
-    "badAddress": "Une adresse qui commence par https://."
+    "badAddress": "Une adresse qui commence par https://.",
+    "rechecking": "Dernière liste connue, vérification en cours…",
+    "lastKnown": "Dernière liste connue (pas vérifiée à nouveau)."
   },
   "thread": {
     "title": "Tout le fil",
@@ -930,7 +955,7 @@
       "timeline": "Revenir à un état précédent du projet",
       "waiting": "Les demandes qui attendent tes limites",
       "night": "Enchaîner plusieurs tâches la nuit",
-      "skills": "Compétences proposées, et contrôle d'une compétence avant de l'installer ; trouver n'importe quelle compétence sur GitHub",
+      "skills": "Skills suggérés, tes skills installés (supprimer, mettre à jour), vérification d'un skill avant de l'installer ; trouver n'importe quel skill sur GitHub",
       "connectors": "Tes connecteurs : les voir, en ajouter, en retirer, s'y connecter",
       "client": "Ton client : prix, tarif, relevé du mois",
       "settings": "Voir, comprendre et changer les réglages",

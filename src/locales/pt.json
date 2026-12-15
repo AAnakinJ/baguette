@@ -7,7 +7,8 @@
     "pro": "Pro",
     "community": "Grátis",
     "trialDays": "Teste Pro · {{count}} d",
-    "earlyAccess": "Acesso antecipado"
+    "earlyAccess": "Acesso antecipado",
+    "tryAgain": "Tentar de novo"
   },
   "nav": {
     "projects": "Projetos",
@@ -491,6 +492,28 @@
       "installing": "Baixando e verificando…",
       "unknownNote": "Skills fora das coleções conhecidas são escritos por qualquer pessoa: o antivírus lê cada arquivo, mas veja quem o fez antes de usá-lo em trabalho real.",
       "cliNext": "Para instalar um: baguette skills get <número> (adicione --everywhere para todos os projetos)."
+    },
+    "mine": {
+      "title": "Skills instaladas",
+      "none": "Nenhuma skill instalada ainda.",
+      "project": "este projeto",
+      "everywhere": "todos os projetos",
+      "handmade": "adicionada à mão",
+      "remove": "Excluir",
+      "removeAsk": "Excluir {{name}}? A pasta dela será apagada: {{path}}",
+      "removed": "{{name}} excluída.",
+      "checkUpdates": "Procurar atualizações",
+      "checking": "Procurando versões novas no GitHub…",
+      "upToDate": "Em dia.",
+      "updatesFound": "Versões novas: {{count}}.",
+      "updateAvailable": "versão nova",
+      "update": "Atualizar",
+      "updating": "Baixando e verificando…",
+      "updated": "{{name}} atualizada.",
+      "blocked": "O antivírus recusou a versão nova ({{score}}/100): a que você tem foi mantida.",
+      "noSource": "Adicionada à mão: o Baguette não sabe de onde ela veio.",
+      "cliNext": "Exclua uma com: baguette skills remove <número>. Procure versões novas com: baguette skills updates.",
+      "updateNext": "Atualize com: baguette skills update <número> (ou all)."
     }
   },
   "night": {
@@ -868,7 +891,9 @@
     "refresh": "Verificar de novo",
     "empty": "Nenhum conector ainda.",
     "badName": "Um nome de letras, números, - ou _ (40 no máximo).",
-    "badAddress": "Um endereço que comece com https://."
+    "badAddress": "Um endereço que comece com https://.",
+    "rechecking": "Última lista conhecida, verificando de novo…",
+    "lastKnown": "Última lista conhecida (sem verificar de novo)."
   },
   "thread": {
     "title": "Fio completo",
@@ -930,7 +955,7 @@
       "timeline": "Voltar a um estado anterior do projeto",
       "waiting": "Os pedidos que esperam seus limites",
       "night": "Executar várias tarefas seguidas à noite",
-      "skills": "Skills sugeridas e verificação de uma skill antes de instalar; procurar qualquer skill no GitHub",
+      "skills": "Skills sugeridas, suas skills instaladas (excluir, atualizar), verificação de uma skill antes de instalar; encontrar qualquer skill no GitHub",
       "connectors": "Seus conectores: ver, adicionar, remover, entrar",
       "client": "Seu cliente: preço, valor da hora, relatório do mês",
       "settings": "Ver, entender e mudar os ajustes",

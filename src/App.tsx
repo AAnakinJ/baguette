@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, applyTheme, notifyDesktop, on, openUrl, pickFolder } from "./lib/api";
+import { api, applyTheme, isApiError, notifyDesktop, on, openUrl, pickFolder } from "./lib/api";
 import { feedbackUrl } from "./lib/feedback";
 import { money } from "./lib/format";
 import { syncLicence } from "./lib/licence";
@@ -26,6 +26,31 @@ import { UpdateBanner } from "./components/Updates";
 
 type View = "task" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills" | "spending" | "connectors";
 
+/** The last failures at start (code and message), kept in this window for a report. */
+function noteStartError(code: string, message: string) {
+  try {
+    const list = JSON.parse(localStorage.getItem("baguette.startErrors") ?? "[]") as unknown[];
+    list.push({ at: new Date().toISOString(), code, message: message.slice(0, 500) });
+    localStorage.setItem("baguette.startErrors", JSON.stringify(list.slice(-5)));
+  } catch {
+    // Nothing to keep it in: the retry goes on.
+  }
+}
+
+/** A call at start, tried again twice when the local database or a file was busy for a moment. */
+async function again<T>(f: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      const passing = isApiError(e) && (e.code === "database" || e.code === "io");
+      if (isApiError(e)) noteStartError(e.code, e.message);
+      if (!passing || i >= 2) throw e;
+      await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
+    }
+  }
+}
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<AppStatus | null>(null);
@@ -44,7 +69,7 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const s = await api.status();
+      const s = await again(api.status);
       setStatus(s);
       setConvReload((n) => n + 1);
       applyLanguage(s.settings.language);
@@ -56,7 +81,13 @@ export default function App() {
 
   useEffect(() => {
     void refresh();
-    api.listProjects().then(setProjects).catch(setError);
+    again(api.listProjects).then(setProjects).catch(setError);
+  }, [refresh]);
+
+  const retryStart = useCallback(() => {
+    setError(null);
+    void refresh();
+    again(api.listProjects).then(setProjects).catch(setError);
   }, [refresh]);
 
   // Licence and remote flags: trial, renewal, kill switch. Silent when offline.
@@ -137,7 +168,16 @@ export default function App() {
   if (!status) {
     return (
       <div className="center-screen">
-        {error ? <ErrorBanner error={error} t={t} /> : <Spinner label={t("app.loading")} />}
+        {error ? (
+          <div className="stack">
+            <ErrorBanner error={error} t={t} />
+            <div className="row end">
+              <button onClick={retryStart}>{t("app.tryAgain")}</button>
+            </div>
+          </div>
+        ) : (
+          <Spinner label={t("app.loading")} />
+        )}
       </div>
     );
   }

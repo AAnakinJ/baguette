@@ -99,6 +99,8 @@ ${cards.join("")}
 
 /** Skills the demo installed in its project. */
 const demoSkills = new Set<string>();
+const demoMine = new Set<string>(["notes"]);
+let demoUpdated = false;
 const project: Project = { id: "p1", path: "C:/Users/demo/Documents/bakery", name: "bakery", created_at: Date.now() / 1000 };
 const tasks = new Map<string, TaskRecord>();
 
@@ -676,6 +678,9 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
     case "task_list":
       return r([...tasks.values()].reverse());
     case "connectors_list":
+      await new Promise((ok) => setTimeout(ok, 800));
+      return r(connectors.map((c) => ({ ...c })));
+    case "connectors_cached":
       return r(connectors.map((c) => ({ ...c })));
     case "connector_add":
       connectors.push({ name: String(args.name), label: String(args.name), origin: "own", plugin: null, target: `${String(args.url)} (HTTP)`, state: "needs_sign_in", detail: null });
@@ -952,6 +957,22 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       const f = args.found as FoundSkill;
       return r({ id: f.id, path: `.claude/skills/${f.id}`, report: { name: f.name, description: f.description, score: 96, verdict: "trusted", files: 3, findings: [], has_skill_md: true }, error: null });
     }
+    case "skills_installed":
+      return r([
+        ...[...demoSkills].map((id) => ({ name: id, description: "", scope: "project", path: `C:/Users/demo/Documents/bakery/.claude/skills/${id}`, source: { repo: "anthropics/skills", commit: "c82f95bc9d46711013adb11f692bcd915f559ce0", path: `skills/${id}`, tree: null }, url: `https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/${id}` })),
+        ...(demoMine.has("notes") ? [{ name: "notes", description: "Takes short, dated notes.", scope: "everywhere", path: "C:/Users/demo/.claude/skills/notes", source: { repo: "jane/notes", commit: "0123456789abcdef0123456789abcdef01234567", path: "", tree: "t1" }, url: "https://github.com/jane/notes" }] : []),
+      ]);
+    case "skill_remove":
+      if (args.scope === "project") demoSkills.delete(String(args.name));
+      else demoMine.delete(String(args.name));
+      return r(null);
+    case "skills_updates":
+      await new Promise((ok) => setTimeout(ok, 500));
+      return r(demoMine.has("notes") && !demoUpdated ? [{ name: "notes", scope: "everywhere", commit: "89abcdef0123456789abcdef0123456789abcdef" }] : []);
+    case "skill_update":
+      await new Promise((ok) => setTimeout(ok, 600));
+      demoUpdated = true;
+      return r({ id: String(args.name), path: "C:/Users/demo/.claude/skills/notes", report: { name: "notes", description: "", score: 98, verdict: "trusted", files: 1, findings: [], has_skill_md: true }, error: null });
     case "skills_install_suggested": {
       const ids = args.ids as string[];
       await new Promise((ok) => setTimeout(ok, 600));

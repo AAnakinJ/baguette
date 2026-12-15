@@ -32,6 +32,8 @@ pub struct MemoryItem {
 
 pub struct Store {
     conn: Mutex<Connection>,
+    /// The database file (None in memory): opened again when SQLite reads it wrong.
+    path: Option<std::path::PathBuf>,
     /// Folder holding the database (snapshots live next to it). None for in-memory stores.
     data_dir: Option<std::path::PathBuf>,
 }
@@ -114,28 +116,51 @@ pub struct Spending {
 /// Settings key of the calibration read from the Claude Code history.
 const HISTORY_CALIBRATION: &str = "calibration.history";
 
+fn is_corrupt(e: &rusqlite::Error) -> bool {
+    matches!(e, rusqlite::Error::SqliteFailure(f, _) if f.code == rusqlite::ErrorCode::DatabaseCorrupt || f.code == rusqlite::ErrorCode::NotADatabase)
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
+        let conn = Self::connect(path)?;
+        Self::init(conn, path.parent().map(Path::to_path_buf), Some(path.to_path_buf()))
+    }
+
+    fn connect(path: &Path) -> Result<Connection> {
         let conn = Connection::open(path)?;
+        // The window, the terminal, an instance closing for an update or an antivirus reading the
+        // file may hold it a moment: wait for it (longer than the library's 5 seconds).
+        conn.busy_timeout(std::time::Duration::from_secs(8))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        Self::init(conn, path.parent().map(Path::to_path_buf))
+        Ok(conn)
     }
 
     pub fn open_in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?, None)
+        Self::init(Connection::open_in_memory()?, None, None)
     }
 
-    fn init(conn: Connection, data_dir: Option<std::path::PathBuf>) -> Result<Self> {
+    fn init(conn: Connection, data_dir: Option<std::path::PathBuf>, path: Option<std::path::PathBuf>) -> Result<Self> {
         conn.execute_batch(SCHEMA)?;
         // The model of each spending, added in 0.1.26: older lines have none.
         let has_model = conn.prepare("SELECT 1 FROM pragma_table_info('ledger') WHERE name = 'model'")?.exists([])?;
         if !has_model {
             conn.execute_batch("ALTER TABLE ledger ADD COLUMN model TEXT")?;
         }
-        Ok(Store { conn: Mutex::new(conn), data_dir })
+        Ok(Store { conn: Mutex::new(conn), path, data_dir })
+    }
+
+    /// A line in `errors.log`, next to the database (last 100 lines), for a report.
+    pub fn note(&self, what: &str) {
+        let Some(path) = self.data_path("errors.log") else { return };
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut lines: Vec<String> = old.lines().map(str::to_string).collect();
+        lines.push(format!("{at} {}", what.replace('\n', " ")));
+        let keep = lines.len().saturating_sub(100);
+        let _ = std::fs::write(&path, lines[keep..].join("\n") + "\n");
     }
 
     /// Where timeline snapshots are kept (None for in-memory stores: no timeline).
@@ -148,9 +173,21 @@ impl Store {
         self.data_dir.as_ref().map(|d| d.join(name))
     }
 
-    fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {
-        let conn = self.conn.lock().map_err(|_| Error::Invalid("database lock poisoned".into()))?;
-        Ok(f(&conn)?)
+    fn with<T>(&self, f: impl Fn(&Connection) -> rusqlite::Result<T>) -> Result<T> {
+        let mut conn = self.conn.lock().map_err(|_| Error::Invalid("database lock poisoned".into()))?;
+        match f(&conn) {
+            // "database disk image is malformed" while the file itself is sound (its check says ok):
+            // this connection read a stale view of it. A new connection reads it again, once.
+            Err(e) if is_corrupt(&e) => match self.path.as_deref().map(Self::connect) {
+                Some(Ok(fresh)) => {
+                    self.note(&format!("database read again after: {e}"));
+                    *conn = fresh;
+                    Ok(f(&conn)?)
+                }
+                _ => Err(e.into()),
+            },
+            r => Ok(r?),
+        }
     }
 
     // ---------- one program at a time ----------
@@ -653,6 +690,23 @@ mod tests {
         assert_eq!(st.spending(1).unwrap().by_model[0].key, "claude-opus-5-5");
         drop(st);
         Store::open(&path).unwrap();
+    }
+
+    #[test]
+    fn a_program_waits_while_another_one_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("shared.db");
+        let first = Store::open(&path).unwrap();
+        let other = Connection::open(&path).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE; INSERT INTO settings (key, value) VALUES ('x', '1');").unwrap();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            other.execute_batch("COMMIT").unwrap();
+        });
+        // The write waits for the other program instead of failing with "database is locked".
+        first.set_value("y", "2").unwrap();
+        writer.join().unwrap();
+        assert_eq!(first.get_value("x").unwrap().as_deref(), Some("1"));
     }
 
     #[test]

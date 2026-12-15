@@ -127,7 +127,10 @@ impl Text {
 
     /// An amount already in its currency.
     pub fn amount(&self, v: f64, c: Currency) -> String {
-        self.sign(&self.number(v, 2), if c == Currency::Eur { "€" } else { "$" })
+        // Below a cent, its first digit ("0,002 €"), not "0,00 €" as if it were free.
+        let decimals = if v > 0.0 && v < 0.005 { (-v.log10()).ceil().clamp(3.0, 8.0) as usize } else { 2 };
+        let v = if decimals > 2 { (v * 10f64.powi(decimals as i32)).round() / 10f64.powi(decimals as i32) } else { v };
+        self.sign(&self.number(v, decimals), if c == Currency::Eur { "€" } else { "$" })
     }
 
     fn sign(&self, n: &str, sign: &str) -> String {
@@ -243,6 +246,11 @@ mod tests {
         assert_eq!(Text::new("en").amount(1234.5, Currency::Usd), "$1,234.50");
         assert_eq!(Text::new("de").number(1234.5, 2), "1.234,50");
         assert_eq!(Text::new("en").number(-0.001, 2), "0.00");
+        // A tiny spending is not shown as free.
+        assert_eq!(fr.amount(0.0018, Currency::Eur), "0,002\u{a0}€");
+        assert_eq!(Text::new("en").amount(0.0008, Currency::Usd), "$0.0008");
+        assert_eq!(fr.amount(0.0, Currency::Eur), "0,00\u{a0}€");
+        assert_eq!(fr.amount(0.006, Currency::Eur), "0,01\u{a0}€");
     }
 
     #[test]

@@ -7,7 +7,8 @@
     "pro": "Pro",
     "community": "無料",
     "trialDays": "Pro 試用・残り {{count}} 日",
-    "earlyAccess": "早期アクセス"
+    "earlyAccess": "早期アクセス",
+    "tryAgain": "もう一度試す"
   },
   "nav": {
     "projects": "プロジェクト",
@@ -491,6 +492,28 @@
       "installing": "ダウンロードして確認中…",
       "unknownNote": "既知のコレクション以外のスキルは誰でも書けます。ウイルス対策はすべてのファイルを読みますが、実際の作業に使う前に作者を確認してください。",
       "cliNext": "インストール: baguette skills get <番号>(すべてのプロジェクトには --everywhere)。"
+    },
+    "mine": {
+      "title": "インストール済みのスキル",
+      "none": "まだスキルはインストールされていません。",
+      "project": "このプロジェクト",
+      "everywhere": "すべてのプロジェクト",
+      "handmade": "手動で追加",
+      "remove": "削除",
+      "removeAsk": "{{name}} を削除しますか？フォルダーが消去されます: {{path}}",
+      "removed": "{{name}} を削除しました。",
+      "checkUpdates": "更新を確認",
+      "checking": "GitHub で新しいバージョンを探しています…",
+      "upToDate": "最新です。",
+      "updatesFound": "新しいバージョン: {{count}}",
+      "updateAvailable": "新しいバージョン",
+      "update": "更新",
+      "updating": "ダウンロードして確認しています…",
+      "updated": "{{name}} を更新しました。",
+      "blocked": "新しいバージョンはウイルス対策で拒否されました（{{score}}/100）。今のものはそのままです。",
+      "noSource": "手動で追加されたため、Baguette は入手元を知りません。",
+      "cliNext": "削除: baguette skills remove <番号>。新しいバージョンの確認: baguette skills updates。",
+      "updateNext": "更新: baguette skills update <番号>（または all）。"
     }
   },
   "night": {
@@ -868,7 +891,9 @@
     "refresh": "再確認",
     "empty": "コネクタはまだありません。",
     "badName": "英数字、- または _ の名前（40 文字まで）。",
-    "badAddress": "https:// で始まるアドレス。"
+    "badAddress": "https:// で始まるアドレス。",
+    "rechecking": "前回のリストを表示中。再確認しています…",
+    "lastKnown": "前回のリスト（再確認していません）。"
   },
   "thread": {
     "title": "スレッド全体",
@@ -930,7 +955,7 @@
       "timeline": "プロジェクトを以前の状態に戻す",
       "waiting": "上限の回復を待っている依頼",
       "night": "夜に複数の作業を続けて実行する",
-      "skills": "おすすめのスキルと、インストール前のスキル検査。GitHub で好きなスキルを探す",
+      "skills": "おすすめのスキル、インストール済みのスキル（削除・更新）、インストール前のスキルの確認、GitHub で任意のスキルを探す",
       "connectors": "コネクタの確認・追加・削除・サインイン",
       "client": "クライアント：価格、時給、月の明細",
       "settings": "設定を見る、理解する、変更する",

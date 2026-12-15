@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api, openUrl, pickFolder } from "../lib/api";
-import type { AppStatus, FoundSkill, ProjectView, ScanReport, Settings, SkillOutcome, SkillPolicy, SkillSuggest, SkillSuggestion } from "../lib/types";
+import type { AppStatus, FoundSkill, InstalledSkill, ProjectView, ScanReport, Settings, SkillOutcome, SkillPolicy, SkillSuggest, SkillSuggestion, SkillUpdate } from "../lib/types";
 import { Card, Explained, ErrorBanner, Segmented, Spinner, settingName } from "../lib/ui";
 
 const MIN: Record<SkillPolicy, number> = { strict: 90, standard: 70, open: 40 };
@@ -15,6 +15,9 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // Bumped when a skill is installed elsewhere on this screen: the installed list reads again.
+  const [installs, setInstalls] = useState(0);
+  const bump = () => setInstalls((n) => n + 1);
   const allowed = !!report && report.has_skill_md && report.score >= MIN[s.skill_policy];
 
   async function pick() {
@@ -38,6 +41,7 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
     try {
       const where = await api.skillInstall(path, projectId);
       setDone(t("skills.installed", { path: where }));
+      bump();
     } catch (e) {
       setError(e);
     }
@@ -46,8 +50,9 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
   return (
     <div className="stack narrow">
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
-      <FindSkill key={project?.project.id ?? "none"} project={project} />
-      {project && <SuggestedSkills key={project.project.id} status={status} project={project} save={save} />}
+      <InstalledSkills projectId={project?.project.id ?? null} installs={installs} />
+      <FindSkill key={project?.project.id ?? "none"} project={project} onInstalled={bump} />
+      {project && <SuggestedSkills key={project.project.id} status={status} project={project} save={save} onInstalled={bump} />}
       <Card title={t("skills.title")}>
         <p className="muted small">{t("skills.intro")}</p>
         <Explained t={t} name={settingName(t, s.ui_mode === "expert", "skills.policy")} help={t("skills.policyHelp")}>
@@ -131,8 +136,134 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
   );
 }
 
+/** The skills already installed: where they are, newer versions, delete. */
+function InstalledSkills({ projectId, installs }: { projectId: string | null; installs: number }) {
+  const { t } = useTranslation();
+  const [list, setList] = useState<InstalledSkill[] | null>(null);
+  const [updates, setUpdates] = useState<SkillUpdate[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [done, setDone] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const key = (s: { scope: string; name: string }) => `${s.scope}/${s.name}`;
+
+  useEffect(() => {
+    api.skillsInstalled(projectId).then(setList, setError);
+  }, [projectId, installs]);
+
+  async function act(k: string, f: () => Promise<{ ok: boolean; text: string }>) {
+    setBusy(k);
+    setError(null);
+    setDone(null);
+    try {
+      setDone(await f());
+      setList(await api.skillsInstalled(projectId));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+      setAsking(null);
+    }
+  }
+
+  const check = () =>
+    act("check", async () => {
+      const u = await api.skillsUpdates(projectId);
+      setUpdates(u);
+      return { ok: true, text: u.length ? t("skills.mine.updatesFound", { count: u.length }) : t("skills.mine.upToDate") };
+    });
+
+  const update = (s: InstalledSkill) =>
+    act(`up:${key(s)}`, async () => {
+      const o = await api.skillUpdate(projectId, s.scope, s.name);
+      if (o.path || o.error === "up_to_date") setUpdates((u) => u?.filter((x) => key(x) !== key(s)) ?? null);
+      if (o.path) return { ok: true, text: t("skills.mine.updated", { name: s.name }) };
+      if (o.error === "up_to_date") return { ok: true, text: t("skills.mine.upToDate") };
+      if (o.error === "skill_blocked_by_policy") return { ok: false, text: t("skills.mine.blocked", { score: o.report?.score ?? 0 }) };
+      if (o.error === "no_source") return { ok: false, text: t("skills.mine.noSource") };
+      return { ok: false, text: t("skills.suggest.failed") };
+    });
+
+  const remove = (s: InstalledSkill) =>
+    act(`rm:${key(s)}`, async () => {
+      await api.skillRemove(projectId, s.scope, s.name);
+      setUpdates((u) => u?.filter((x) => key(x) !== key(s)) ?? null);
+      return { ok: true, text: t("skills.mine.removed", { name: s.name }) };
+    });
+
+  const hasSource = !!list?.some((s) => s.source);
+  return (
+    <Card
+      title={t("skills.mine.title")}
+      actions={
+        hasSource && (
+          <button className="btn-ghost" disabled={busy !== null} onClick={() => void check()}>
+            ↻ {t("skills.mine.checkUpdates")}
+          </button>
+        )
+      }
+    >
+      <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      {busy === "check" && <Spinner label={t("skills.mine.checking")} />}
+      {list === null && !error && <Spinner label={t("skills.scanning")} />}
+      {list?.length === 0 && <p className="muted small">{t("skills.mine.none")}</p>}
+      {!!list?.length && (
+        <ul className="connector-list">
+          {list.map((s) => {
+            const newer = updates?.some((u) => key(u) === key(s));
+            return (
+              <li key={key(s)}>
+                <div className="row between">
+                  <div>
+                    <b>{s.name}</b> <span className="tag">{t(`skills.mine.${s.scope}`)}</span>{" "}
+                    {newer && <span className="tag warn-text">{t("skills.mine.updateAvailable")}</span>}
+                    {s.description && <div className="small">{s.description}</div>}
+                    <div className="small muted">
+                      {s.source && s.url ? (
+                        <button className="link" onClick={() => openUrl(s.url!)}>
+                          {s.source.repo}
+                          {s.source.path ? `/${s.source.path}` : ""}
+                        </button>
+                      ) : (
+                        t("skills.mine.handmade")
+                      )}
+                    </div>
+                  </div>
+                  <div className="row">
+                    {newer && (
+                      <button disabled={busy !== null} onClick={() => void update(s)}>
+                        {busy === `up:${key(s)}` ? t("skills.mine.updating") : t("skills.mine.update")}
+                      </button>
+                    )}
+                    {asking === key(s) ? (
+                      <>
+                        <span className="small">{t("skills.mine.removeAsk", { name: s.name, path: s.path })}</span>
+                        <button className="btn-danger" disabled={busy !== null} onClick={() => void remove(s)}>
+                          {t("task.yes")}
+                        </button>
+                        <button className="btn-ghost" onClick={() => setAsking(null)}>
+                          {t("task.no")}
+                        </button>
+                      </>
+                    ) : (
+                      <button className="btn-ghost" disabled={busy !== null} onClick={() => setAsking(key(s))}>
+                        {t("skills.mine.remove")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {done && <p className={`small ${done.ok ? "ok-text" : "warn-text"}`}>{done.ok ? "✓ " : "! "}{done.text}</p>}
+    </Card>
+  );
+}
+
 /** "I want this skill": a name or a GitHub link, found, then installed after the antivirus. */
-function FindSkill({ project }: { project: ProjectView | null }) {
+function FindSkill({ project, onInstalled }: { project: ProjectView | null; onInstalled: () => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<FoundSkill[] | null>(null);
@@ -160,6 +291,7 @@ function FindSkill({ project }: { project: ProjectView | null }) {
     try {
       const o = await api.skillInstallFound(projectId, s);
       setOutcomes((m) => ({ ...m, [key(s)]: o }));
+      if (o.path) onInstalled();
     } catch (e) {
       setError(e);
     } finally {
@@ -238,7 +370,7 @@ function outcomeText(o: SkillOutcome, t: TFunction): { ok: boolean; text: string
 }
 
 /** The skills of the catalog that fit the project: read, install one or all. */
-function SuggestedSkills({ status, project, save }: { status: AppStatus; project: ProjectView; save: (s: Settings) => Promise<void> }) {
+function SuggestedSkills({ status, project, save, onInstalled }: { status: AppStatus; project: ProjectView; save: (s: Settings) => Promise<void>; onInstalled: () => void }) {
   const { t } = useTranslation();
   const s = status.settings;
   const mode: SkillSuggest = s.skill_suggest ?? "suggest";
@@ -259,6 +391,7 @@ function SuggestedSkills({ status, project, save }: { status: AppStatus; project
       const done = await api.skillsInstallSuggested(projectId, ids);
       setOutcomes((o) => ({ ...o, ...Object.fromEntries(done.map((d) => [d.id, d])) }));
       setList(await api.skillsSuggested(projectId));
+      if (done.some((d) => d.path)) onInstalled();
     } catch (e) {
       setError(e);
     } finally {

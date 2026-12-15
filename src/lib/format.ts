@@ -4,11 +4,12 @@ import type { Settings, TaskRecord } from "./types";
 export function money(usd: number, s: Pick<Settings, "currency" | "usd_to_eur">, lang: string): string {
   const eur = s.currency === "eur";
   const value = eur ? usd * s.usd_to_eur : usd;
+  // Below a cent, its first digit ("0,002 €"), not "0,00 €" as if it were free.
+  const tiny = value > 0 && value < 0.005;
   return new Intl.NumberFormat(locale(lang), {
     style: "currency",
     currency: eur ? "EUR" : "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    ...(tiny ? { maximumSignificantDigits: 1 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   }).format(value);
 }
 

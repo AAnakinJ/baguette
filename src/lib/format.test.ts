@@ -12,6 +12,12 @@ describe("money", () => {
   it("keeps dollars when asked", () => {
     expect(money(2, usd, "en")).toBe("$2.00");
   });
+  it("does not show a tiny spending as free", () => {
+    expect(money(0.0036, eur, "fr")).toMatch(/0,002\s?€/);
+    expect(money(0.0008, usd, "en")).toBe("$0.0008");
+    expect(money(0, usd, "en")).toBe("$0.00");
+    expect(money(0.012, usd, "en")).toBe("$0.01");
+  });
 });
 
 describe("percent", () => {

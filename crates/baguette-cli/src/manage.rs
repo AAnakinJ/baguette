@@ -686,7 +686,15 @@ impl Cli {
         let pid = Some(p.id.clone());
         match a.word(1).unwrap_or("list") {
             "list" => {
-                let all = self.work(&self.t("connectors.checking"), "", Cost::default(), list()).await?;
+                // --last: the list Claude Code gave last time, at once (without asking it again).
+                let last = if a.has("last") { baguette_app::connectors_cached(&self.state, pid.clone())? } else { None };
+                let all = match last {
+                    Some(l) => {
+                        self.hint(self.t("connectors.lastKnown"));
+                        l
+                    }
+                    None => self.work(&self.t("connectors.checking"), "", Cost::default(), list()).await?,
+                };
                 if self.json(&all) {
                     return Ok(());
                 }
@@ -821,6 +829,80 @@ impl Cli {
                 }
                 self.install_skills(&p.id, ids).await?;
             }
+            "installed" => {
+                let list = self.installed_skills()?;
+                if self.json(&list) {
+                    return Ok(());
+                }
+                self.title(self.t("skills.mine.title"));
+                if list.is_empty() {
+                    self.hint(self.t("skills.mine.none"));
+                    return Ok(());
+                }
+                for (i, s) in list.iter().enumerate() {
+                    let from = s.source.as_ref().map_or_else(|| self.t("skills.mine.handmade"), |src| src.repo.clone());
+                    self.say(format!("{:>3}  {} {}", i + 1, strong(&s.name), faint(format!("{} · {from}", self.t(&format!("skills.mine.{}", s.scope))))));
+                    if !s.description.is_empty() {
+                        self.say(format!("     {}", one_line(&s.description, 160)));
+                    }
+                }
+                self.ui().gap();
+                self.hint(self.t("skills.mine.cliNext"));
+            }
+            "remove" => {
+                let Some(n) = a.word(2) else { return Err(Stop::Usage("skills")) };
+                let list = self.installed_skills()?;
+                let s = self.found(pick(&list, n, |s| &s.name).or_else(|| list.iter().find(|s| s.name == n)), n)?.clone();
+                if !self.confirm(&self.tv("skills.mine.removeAsk", &[("name", &s.name), ("path", &s.path)]), a).await? {
+                    return Ok(());
+                }
+                let pid = self.project().ok().map(|p| p.id);
+                baguette_app::skill_remove(&self.state, pid, s.scope.clone(), s.name.clone())?;
+                self.ok(self.tv("skills.mine.removed", &[("name", &s.name)]));
+            }
+            "updates" => {
+                let pid = self.project().ok().map(|p| p.id);
+                let found = self.work(&self.t("skills.mine.checking"), "", Cost::default(), baguette_app::skills_updates(&self.state, pid)).await?;
+                if self.json(&found) {
+                    return Ok(());
+                }
+                if found.is_empty() {
+                    self.ok(self.t("skills.mine.upToDate"));
+                    return Ok(());
+                }
+                self.title(self.tv("skills.mine.updatesFound", &[("count", &found.len().to_string())]));
+                for (i, u) in found.iter().enumerate() {
+                    self.say(format!("{:>3}  {} {}", i + 1, strong(&u.name), faint(format!("{} · {}", self.t(&format!("skills.mine.{}", u.scope)), &u.commit[..7.min(u.commit.len())]))));
+                }
+                self.ui().gap();
+                self.hint(self.t("skills.mine.updateNext"));
+            }
+            "update" => {
+                let Some(n) = a.word(2) else { return Err(Stop::Usage("skills")) };
+                let pid = self.project().ok().map(|p| p.id);
+                let list = self.installed_skills()?;
+                let chosen: Vec<_> = if n == "all" {
+                    let newer = self.work(&self.t("skills.mine.checking"), "", Cost::default(), baguette_app::skills_updates(&self.state, pid.clone())).await?;
+                    if newer.is_empty() {
+                        self.ok(self.t("skills.mine.upToDate"));
+                        return Ok(());
+                    }
+                    newer.into_iter().map(|u| (u.scope, u.name)).collect()
+                } else {
+                    let s = self.found(pick(&list, n, |s| &s.name).or_else(|| list.iter().find(|s| s.name == n)), n)?;
+                    vec![(s.scope.clone(), s.name.clone())]
+                };
+                for (scope, name) in chosen {
+                    let o = self.work(&self.t("skills.mine.updating"), "", Cost::default(), baguette_app::skill_update(&self.state, pid.clone(), scope, name.clone())).await?;
+                    match (&o.path, o.error.as_deref()) {
+                        (Some(_), _) => self.ok(self.tv("skills.mine.updated", &[("name", &name)])),
+                        (_, Some("up_to_date")) => self.ok(format!("{name}: {}", self.t("skills.mine.upToDate"))),
+                        (_, Some("no_source")) => self.warn(format!("{name}: {}", self.t("skills.mine.noSource"))),
+                        (_, Some("skill_blocked_by_policy")) => self.warn(format!("{name}: {}", self.tv("skills.mine.blocked", &[("score", &o.report.as_ref().map_or(0, |r| r.score).to_string())]))),
+                        _ => self.warn(format!("{name}: {}", self.t("skills.suggest.failed"))),
+                    }
+                }
+            }
             "scan" => {
                 let dir = self.skill_folder(a)?;
                 let r = baguette_app::skill_scan(&self.state, dir)?;
@@ -845,6 +927,12 @@ impl Cli {
             _ => return Err(Stop::Usage("skills")),
         }
         Ok(())
+    }
+
+    /// The skills installed in this project (when the folder is one) and for every project.
+    fn installed_skills(&mut self) -> Res<Vec<baguette_core::skillhub::Installed>> {
+        let pid = self.project().ok().map(|p| p.id);
+        Ok(baguette_app::skills_installed(&self.state, pid)?)
     }
 
     fn skill_folder(&self, a: &Args) -> Res<String> {

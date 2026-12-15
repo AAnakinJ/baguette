@@ -34,18 +34,26 @@ export function ConnectorsPanel({ projectId }: { projectId: string | null }) {
   const [scope, setScope] = useState<ConnectorScope>(projectId ? "project" : "everywhere");
   const [done, setDone] = useState<string | null>(null);
 
+  const [checking, setChecking] = useState(false);
+
+  // The list Claude Code gave last time shows at once; it is checked again meanwhile.
   const load = useCallback(async () => {
-    setList(null);
     setError(null);
+    setChecking(true);
     try {
+      const last = await api.connectorsCached(projectId).catch(() => null);
+      if (last) setList((l) => l ?? last);
       setList(await api.connectorsList(projectId));
     } catch (e) {
       setError(e);
-      setList([]);
+      setList((l) => l ?? []);
+    } finally {
+      setChecking(false);
     }
   }, [projectId]);
 
   useEffect(() => {
+    setList(null);
     void load();
   }, [load]);
 
@@ -82,12 +90,13 @@ export function ConnectorsPanel({ projectId }: { projectId: string | null }) {
       <Card
         title={t("connectors.title")}
         actions={
-          <button className="btn-ghost" disabled={list === null || busy !== null} onClick={() => void load()}>
+          <button className="btn-ghost" disabled={checking || busy !== null} onClick={() => void load()}>
             ↻ {t("connectors.refresh")}
           </button>
         }
       >
         <p className="muted small">{t("connectors.intro")}</p>
+        {checking && list !== null && <p className="muted small">{t("connectors.rechecking")}</p>}
         {list === null ? (
           <Spinner label={t("connectors.checking")} />
         ) : list.length === 0 ? (

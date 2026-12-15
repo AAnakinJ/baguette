@@ -7,7 +7,8 @@
     "pro": "Pro",
     "community": "Kostenlos",
     "trialDays": "Pro-Test · {{count}} T",
-    "earlyAccess": "Früher Zugang"
+    "earlyAccess": "Früher Zugang",
+    "tryAgain": "Erneut versuchen"
   },
   "nav": {
     "projects": "Projekte",
@@ -491,6 +492,28 @@
       "installing": "Herunterladen und Prüfen…",
       "unknownNote": "Skills außerhalb der bekannten Sammlungen kann jeder schreiben: Der Virenscanner liest jede Datei, aber schau, wer ihn gemacht hat, bevor du ihn für echte Arbeit nutzt.",
       "cliNext": "Einen installieren: baguette skills get <Nummer> (--everywhere für alle Projekte)."
+    },
+    "mine": {
+      "title": "Installierte Skills",
+      "none": "Noch kein Skill installiert.",
+      "project": "dieses Projekt",
+      "everywhere": "alle Projekte",
+      "handmade": "von Hand hinzugefügt",
+      "remove": "Löschen",
+      "removeAsk": "{{name}} löschen? Sein Ordner wird entfernt: {{path}}",
+      "removed": "{{name}} gelöscht.",
+      "checkUpdates": "Nach Updates suchen",
+      "checking": "Suche nach neueren Versionen auf GitHub…",
+      "upToDate": "Aktuell.",
+      "updatesFound": "Neue Versionen: {{count}}.",
+      "updateAvailable": "neue Version",
+      "update": "Aktualisieren",
+      "updating": "Wird heruntergeladen und geprüft…",
+      "updated": "{{name}} aktualisiert.",
+      "blocked": "Der Virenscanner hat die neue Version abgelehnt ({{score}}/100): Deine bleibt, wie sie ist.",
+      "noSource": "Von Hand hinzugefügt: Baguette weiß nicht, woher er kommt.",
+      "cliNext": "Lösche einen mit: baguette skills remove <Nummer>. Suche neue Versionen mit: baguette skills updates.",
+      "updateNext": "Aktualisiere mit: baguette skills update <Nummer> (oder all)."
     }
   },
   "night": {
@@ -868,7 +891,9 @@
     "refresh": "Erneut prüfen",
     "empty": "Noch kein Konnektor.",
     "badName": "Ein Name aus Buchstaben, Ziffern, - oder _ (höchstens 40).",
-    "badAddress": "Eine Adresse, die mit https:// beginnt."
+    "badAddress": "Eine Adresse, die mit https:// beginnt.",
+    "rechecking": "Zuletzt bekannte Liste, wird erneut geprüft…",
+    "lastKnown": "Zuletzt bekannte Liste (nicht erneut geprüft)."
   },
   "thread": {
     "title": "Ganzer Verlauf",
@@ -930,7 +955,7 @@
       "timeline": "Zu einem früheren Stand des Projekts zurückkehren",
       "waiting": "Anfragen, die auf deine Limits warten",
       "night": "Mehrere Aufgaben nachts nacheinander ausführen",
-      "skills": "Vorgeschlagene Skills und Prüfung eines Skills vor der Installation; beliebige Skills auf GitHub finden",
+      "skills": "Vorgeschlagene Skills, deine installierten Skills (löschen, aktualisieren), Prüfung eines Skills vor der Installation; jeden Skill auf GitHub finden",
       "connectors": "Deine Konnektoren: ansehen, hinzufügen, entfernen, anmelden",
       "client": "Dein Kunde: Preis, Stundensatz, Monatsübersicht",
       "settings": "Einstellungen ansehen, verstehen und ändern",

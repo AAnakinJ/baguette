@@ -9,7 +9,7 @@ export function errorText(e: unknown, t: TFunction): string {
 
 /** What Claude Code said (or did not say) of its failure: worth copying into a report. */
 export function errorDetail(e: unknown): string {
-  return isApiError(e) && (e.code === "claude_failed" || e.code === "bad_structured_output") ? e.message.trim() : "";
+  return isApiError(e) && ["claude_failed", "bad_structured_output", "database", "io"].includes(e.code) ? e.message.trim() : "";
 }
 
 export function ErrorBanner({ error, t, onClose }: { error: unknown; t: TFunction; onClose?: () => void }) {

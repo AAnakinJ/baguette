@@ -48,6 +48,24 @@ export interface FoundSkill {
   known: boolean;
 }
 
+/** A skill installed in a project or for every project. */
+export interface InstalledSkill {
+  name: string;
+  description: string;
+  scope: "project" | "everywhere";
+  path: string;
+  /** Where it came from, when Baguette installed it. */
+  source: { repo: string; commit: string; path: string; tree: string | null } | null;
+  url: string | null;
+}
+
+/** A newer version of an installed skill. */
+export interface SkillUpdate {
+  name: string;
+  scope: "project" | "everywhere";
+  commit: string;
+}
+
 export interface SkillOutcome {
   id: string;
   path: string | null;

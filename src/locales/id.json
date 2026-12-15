@@ -7,7 +7,8 @@
     "pro": "Pro",
     "community": "Gratis",
     "trialDays": "Uji coba Pro · {{count}} hr",
-    "earlyAccess": "Akses awal"
+    "earlyAccess": "Akses awal",
+    "tryAgain": "Coba lagi"
   },
   "nav": {
     "projects": "Proyek",
@@ -491,6 +492,28 @@
       "installing": "Mengunduh dan memeriksa…",
       "unknownNote": "Skill di luar koleksi yang dikenal bisa ditulis siapa saja: antivirus membaca setiap file, tapi periksa siapa pembuatnya sebelum dipakai untuk pekerjaan sungguhan.",
       "cliNext": "Pasang satu dengan: baguette skills get <nomor> (tambah --everywhere untuk semua proyek)."
+    },
+    "mine": {
+      "title": "Skill yang terpasang",
+      "none": "Belum ada skill yang terpasang.",
+      "project": "proyek ini",
+      "everywhere": "semua proyek",
+      "handmade": "ditambahkan manual",
+      "remove": "Hapus",
+      "removeAsk": "Hapus {{name}}? Foldernya akan dihapus: {{path}}",
+      "removed": "{{name}} dihapus.",
+      "checkUpdates": "Cek pembaruan",
+      "checking": "Mencari versi baru di GitHub…",
+      "upToDate": "Sudah terbaru.",
+      "updatesFound": "Versi baru: {{count}}.",
+      "updateAvailable": "versi baru",
+      "update": "Perbarui",
+      "updating": "Mengunduh dan memeriksa…",
+      "updated": "{{name}} diperbarui.",
+      "blocked": "Antivirus menolak versi baru ({{score}}/100): versi yang kamu punya tetap dipakai.",
+      "noSource": "Ditambahkan manual: Baguette tidak tahu asalnya.",
+      "cliNext": "Hapus dengan: baguette skills remove <nomor>. Cek versi baru dengan: baguette skills updates.",
+      "updateNext": "Perbarui dengan: baguette skills update <nomor> (atau all)."
     }
   },
   "night": {
@@ -868,7 +891,9 @@
     "refresh": "Periksa lagi",
     "empty": "Belum ada konektor.",
     "badName": "Nama dari huruf, angka, - atau _ (paling banyak 40).",
-    "badAddress": "Alamat yang diawali https://."
+    "badAddress": "Alamat yang diawali https://.",
+    "rechecking": "Daftar terakhir yang diketahui, sedang dicek ulang…",
+    "lastKnown": "Daftar terakhir yang diketahui (tidak dicek ulang)."
   },
   "thread": {
     "title": "Seluruh alur",
@@ -930,7 +955,7 @@
       "timeline": "Kembali ke keadaan proyek sebelumnya",
       "waiting": "Permintaan yang menunggu batas pemakaianmu",
       "night": "Menjalankan beberapa tugas berurutan di malam hari",
-      "skills": "Skill yang disarankan, dan pemeriksaan skill sebelum dipasang; cari skill apa saja di GitHub",
+      "skills": "Skill yang disarankan, skill yang terpasang (hapus, perbarui), pemeriksaan skill sebelum dipasang; temukan skill apa pun di GitHub",
       "connectors": "Konektormu: lihat, tambah, hapus, masuk",
       "client": "Klienmu: harga, tarif, laporan bulanan",
       "settings": "Melihat, memahami, dan mengubah pengaturan",

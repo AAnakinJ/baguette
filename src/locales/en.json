@@ -7,7 +7,8 @@
     "pro": "Pro",
     "community": "Free",
     "trialDays": "Pro trial · {{count}} d",
-    "earlyAccess": "Early access"
+    "earlyAccess": "Early access",
+    "tryAgain": "Try again"
   },
   "nav": {
     "projects": "Projects",
@@ -491,6 +492,28 @@
       "installing": "Downloading and checking…",
       "unknownNote": "Skills outside the known collections are written by anyone: the antivirus reads every file, but check who made it before using it on real work.",
       "cliNext": "Install one with: baguette skills get <number> (add --everywhere for every project)."
+    },
+    "mine": {
+      "title": "Installed skills",
+      "none": "No skill installed yet.",
+      "project": "this project",
+      "everywhere": "every project",
+      "handmade": "added by hand",
+      "remove": "Delete",
+      "removeAsk": "Delete {{name}}? Its folder will be removed: {{path}}",
+      "removed": "{{name}} deleted.",
+      "checkUpdates": "Check for updates",
+      "checking": "Looking for newer versions on GitHub…",
+      "upToDate": "Up to date.",
+      "updatesFound": "New versions: {{count}}.",
+      "updateAvailable": "new version",
+      "update": "Update",
+      "updating": "Downloading and checking…",
+      "updated": "{{name}} updated.",
+      "blocked": "The new version was refused by the antivirus ({{score}}/100): the one you have is kept.",
+      "noSource": "Added by hand: Baguette does not know where it came from.",
+      "cliNext": "Delete one with: baguette skills remove <number>. Check for new versions with: baguette skills updates.",
+      "updateNext": "Update with: baguette skills update <number> (or all)."
     }
   },
   "night": {
@@ -868,7 +891,9 @@
     "refresh": "Check again",
     "empty": "No connector yet.",
     "badName": "A name of letters, digits, - or _ (40 at most).",
-    "badAddress": "An address starting with https://."
+    "badAddress": "An address starting with https://.",
+    "rechecking": "Last known list, checking again…",
+    "lastKnown": "Last known list (not checked again)."
   },
   "thread": {
     "title": "Whole thread",
@@ -930,7 +955,7 @@
       "timeline": "Go back to an earlier state of the project",
       "waiting": "Requests that wait for your limits",
       "night": "Run several tasks in a row at night",
-      "skills": "Suggested skills, and check of a skill before installing it; find any skill on GitHub",
+      "skills": "Suggested skills, your installed skills (delete, update), check of a skill before installing it; find any skill on GitHub",
       "connectors": "Your connectors: see them, add, remove, sign in",
       "client": "Your client: price, rate, monthly statement",
       "settings": "See, understand and change the settings",

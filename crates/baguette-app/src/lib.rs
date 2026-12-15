@@ -85,6 +85,11 @@ impl AppState {
         self.store.get_value("settings").is_ok_and(|v| v.is_none())
     }
 
+    /// A line in the error log next to the database.
+    pub fn store_note(&self, what: &str) {
+        self.store.note(what);
+    }
+
     pub fn api_key_set(&self) -> bool {
         self.secrets.get(secrets::ANTHROPIC_API_KEY).is_ok_and(|k| k.is_some())
     }
@@ -614,7 +619,18 @@ pub async fn connectors_list(state: &AppState, project_id: Option<String>) -> Cm
     let list = mcp::list(&bin, &connector_folder(state, project_id.as_deref())?).await.map_err(fail)?;
     let names: Vec<String> = list.iter().map(|c| c.label.clone()).collect();
     state.store.set_connector_names(&names).map_err(fail)?;
+    let _ = state.store.set_value(&connectors_key(state, project_id.as_deref())?, &serde_json::to_string(&list).unwrap_or_default());
     Ok(list)
+}
+
+fn connectors_key(state: &AppState, project_id: Option<&str>) -> CmdResult<String> {
+    Ok(format!("connectors.last:{}", connector_folder(state, project_id)?.display()))
+}
+
+/// The list Claude Code gave last time for this folder: shown at once while it checks again.
+pub fn connectors_cached(state: &AppState, project_id: Option<String>) -> CmdResult<Option<Vec<mcp::Connector>>> {
+    let key = connectors_key(state, project_id.as_deref())?;
+    Ok(state.store.get_value(&key).ok().flatten().and_then(|v| serde_json::from_str(&v).ok()))
 }
 
 pub async fn connector_add(state: &AppState, project_id: Option<String>, name: String, url: String, scope: mcp::Scope) -> CmdResult<()> {
@@ -1055,6 +1071,15 @@ pub async fn skills_install_suggested(state: &AppState, project_id: String, ids:
 
 /// Skills for a name or a GitHub link, from the repositories Baguette knows and public GitHub.
 pub async fn skill_find(state: &AppState, query: String) -> CmdResult<Vec<baguette_core::skillhub::Found>> {
+    let asked = query.trim().to_lowercase();
+    let mut saved: std::collections::BTreeMap<String, (i64, Vec<baguette_core::skillhub::Found>)> =
+        state.store.get_value(SKILLS_SEARCHES).ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
+    let now = now_secs();
+    saved.retain(|_, (at, _)| now - *at < KEEP_GITHUB_ANSWERS);
+    if let Some((_, found)) = saved.get(&asked) {
+        let _ = state.store.set_value(SKILLS_FOUND, &serde_json::to_string(found).unwrap_or_default());
+        return Ok(found.clone());
+    }
     let found = baguette_core::skillhub::find(&baguette_core::skillhub::Curl, &query).await.map_err(|e| {
         let mut p = fail(e);
         // Its own words: GitHub out of reach, or a link that is not a GitHub one.
@@ -1064,10 +1089,105 @@ pub async fn skill_find(state: &AppState, query: String) -> CmdResult<Vec<baguet
         p
     })?;
     let _ = state.store.set_value(SKILLS_FOUND, &serde_json::to_string(&found).unwrap_or_default());
+    saved.insert(asked, (now, found.clone()));
+    while saved.len() > 20 {
+        let oldest = saved.iter().min_by_key(|(_, (at, _))| *at).map(|(k, _)| k.clone());
+        oldest.map(|k| saved.remove(&k));
+    }
+    let _ = state.store.set_value(SKILLS_SEARCHES, &serde_json::to_string(&saved).unwrap_or_default());
     Ok(found)
 }
 
 const SKILLS_FOUND: &str = "skills.found";
+const SKILLS_SEARCHES: &str = "skills.searches";
+const SKILLS_UPDATES: &str = "skills.updates";
+/// GitHub allows about 60 questions an hour without an account: its answers are kept an hour.
+const KEEP_GITHUB_ANSWERS: i64 = 3600;
+
+fn skill_root(state: &AppState, project_id: Option<&str>, scope: &str) -> CmdResult<PathBuf> {
+    match (scope, project_id) {
+        ("project", Some(id)) => Ok(PathBuf::from(state.store.get_project(id).map_err(fail)?.path)),
+        ("everywhere", _) => home_dir().ok_or_else(|| fail(Error::NotFound("home folder".into()))),
+        _ => Err(fail(Error::Invalid("scope".into()))),
+    }
+}
+
+/// The skills installed in the project (when one is open) and for every project.
+pub fn skills_installed(state: &AppState, project_id: Option<String>) -> CmdResult<Vec<baguette_core::skillhub::Installed>> {
+    let project = match &project_id {
+        Some(id) => Some(PathBuf::from(state.store.get_project(id).map_err(fail)?.path)),
+        None => None,
+    };
+    Ok(baguette_core::skillhub::installed_skills(project.as_deref(), home_dir().as_deref()))
+}
+
+/// Deletes an installed skill (its folder only).
+pub fn skill_remove(state: &AppState, project_id: Option<String>, scope: String, name: String) -> CmdResult<()> {
+    let root = skill_root(state, project_id.as_deref(), &scope)?;
+    baguette_core::skillhub::remove_installed(&root, &name).map_err(fail)
+}
+
+/// A newer version of an installed skill.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct SkillUpdate {
+    pub name: String,
+    pub scope: String,
+    pub commit: String,
+}
+
+/// The installed skills whose authors changed them since (asked to GitHub, answers kept an hour).
+pub async fn skills_updates(state: &AppState, project_id: Option<String>) -> CmdResult<Vec<SkillUpdate>> {
+    let mut saved: std::collections::BTreeMap<String, (i64, Option<String>)> =
+        state.store.get_value(SKILLS_UPDATES).ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
+    let now = now_secs();
+    saved.retain(|_, (at, _)| now - *at < KEEP_GITHUB_ANSWERS);
+    let (mut out, mut asked, mut failed) = (Vec::new(), 0, None);
+    for s in skills_installed(state, project_id)? {
+        let Some(source) = &s.source else { continue };
+        let key = format!("{}@{}/{}", source.repo, source.commit, source.path);
+        let newer = match saved.get(&key) {
+            Some((_, n)) => n.clone(),
+            None => {
+                asked += 1;
+                match baguette_core::skillhub::newer_version(&baguette_core::skillhub::Curl, source).await {
+                    Ok(n) => {
+                        saved.insert(key, (now, n.clone()));
+                        n
+                    }
+                    Err(e) => {
+                        failed = Some(e);
+                        continue;
+                    }
+                }
+            }
+        };
+        if let Some(commit) = newer {
+            out.push(SkillUpdate { name: s.name, scope: s.scope, commit });
+        }
+    }
+    let _ = state.store.set_value(SKILLS_UPDATES, &serde_json::to_string(&saved).unwrap_or_default());
+    match failed {
+        // GitHub answered none of the questions: say so rather than "all up to date".
+        Some(e) if out.is_empty() && asked > 0 => {
+            let mut p = fail(e);
+            p.code = "github_unreachable".into();
+            Err(p)
+        }
+        _ => Ok(out),
+    }
+}
+
+/// Puts the newer version of an installed skill in its place, after the antivirus.
+pub async fn skill_update(state: &AppState, project_id: Option<String>, scope: String, name: String) -> CmdResult<baguette_core::skillhub::Outcome> {
+    let settings = state.store.load_settings().map_err(fail)?;
+    let root = skill_root(state, project_id.as_deref(), &scope)?;
+    let o = baguette_core::skillhub::update_installed(&baguette_core::skillhub::Curl, &root, &name, settings.skill_policy).await;
+    if o.path.is_some() {
+        // Its version changed: the next check asks again.
+        let _ = state.store.set_value(SKILLS_UPDATES, "{}");
+    }
+    Ok(o)
+}
 
 /// The skills the last search found (for the terminal's `skills get <n>`).
 pub fn skills_found(state: &AppState) -> Vec<baguette_core::skillhub::Found> {
@@ -1428,6 +1548,11 @@ commands! {
     now skills_suggested(project_id);
     wait skills_install_suggested(project_id, ids);
     wait skill_find(query);
+    now skills_installed(project_id);
+    now skill_remove(project_id, scope, name);
+    wait skills_updates(project_id);
+    wait skill_update(project_id, scope, name);
+    now connectors_cached(project_id);
     wait skill_install_found(project_id, found);
     now task_screenshot(path);
     now batch_hurry(key);

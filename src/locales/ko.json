@@ -7,7 +7,8 @@
     "pro": "Pro",
     "community": "무료",
     "trialDays": "Pro 체험 · {{count}}일",
-    "earlyAccess": "얼리 액세스"
+    "earlyAccess": "얼리 액세스",
+    "tryAgain": "다시 시도"
   },
   "nav": {
     "projects": "프로젝트",
@@ -491,6 +492,28 @@
       "installing": "내려받고 확인하는 중…",
       "unknownNote": "알려진 모음 밖의 스킬은 누구나 쓸 수 있습니다. 백신이 모든 파일을 읽지만, 실제 작업에 쓰기 전에 누가 만들었는지 확인하세요.",
       "cliNext": "설치: baguette skills get <번호> (모든 프로젝트는 --everywhere)."
+    },
+    "mine": {
+      "title": "설치된 스킬",
+      "none": "아직 설치된 스킬이 없습니다.",
+      "project": "이 프로젝트",
+      "everywhere": "모든 프로젝트",
+      "handmade": "직접 추가함",
+      "remove": "삭제",
+      "removeAsk": "{{name}}을(를) 삭제할까요? 폴더가 지워집니다: {{path}}",
+      "removed": "{{name}} 삭제됨.",
+      "checkUpdates": "업데이트 확인",
+      "checking": "GitHub에서 새 버전을 찾는 중…",
+      "upToDate": "최신 상태입니다.",
+      "updatesFound": "새 버전: {{count}}개.",
+      "updateAvailable": "새 버전",
+      "update": "업데이트",
+      "updating": "다운로드하고 확인하는 중…",
+      "updated": "{{name}} 업데이트됨.",
+      "blocked": "백신이 새 버전을 거부했습니다({{score}}/100). 지금 버전을 그대로 둡니다.",
+      "noSource": "직접 추가한 스킬이라 Baguette가 출처를 모릅니다.",
+      "cliNext": "삭제: baguette skills remove <번호>. 새 버전 확인: baguette skills updates.",
+      "updateNext": "업데이트: baguette skills update <번호> (또는 all)."
     }
   },
   "night": {
@@ -868,7 +891,9 @@
     "refresh": "다시 확인",
     "empty": "아직 커넥터가 없습니다.",
     "badName": "영문자, 숫자, - 또는 _로 된 이름(최대 40자).",
-    "badAddress": "https://로 시작하는 주소."
+    "badAddress": "https://로 시작하는 주소.",
+    "rechecking": "마지막으로 알려진 목록입니다. 다시 확인하는 중…",
+    "lastKnown": "마지막으로 알려진 목록(다시 확인하지 않음)."
   },
   "thread": {
     "title": "전체 흐름",
@@ -930,7 +955,7 @@
       "timeline": "프로젝트를 이전 상태로 되돌리기",
       "waiting": "한도가 풀리기를 기다리는 요청",
       "night": "밤에 여러 작업을 이어서 실행",
-      "skills": "추천 스킬과 설치 전 스킬 검사; GitHub에서 원하는 스킬 찾기",
+      "skills": "추천 스킬, 설치된 스킬(삭제, 업데이트), 설치 전 스킬 검사, GitHub에서 아무 스킬이나 찾기",
       "connectors": "커넥터 보기, 추가, 제거, 로그인",
       "client": "내 고객: 가격, 시급, 월간 내역",
       "settings": "설정 보기, 이해하기, 바꾸기",

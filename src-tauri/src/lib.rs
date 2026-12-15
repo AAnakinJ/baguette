@@ -23,7 +23,13 @@ fn on_invoke(invoke: Invoke<Wry>) -> bool {
     let app: AppHandle = message.webview_ref().app_handle().clone();
     resolver.respond_async(async move {
         let state = app.state::<AppState>();
-        baguette_app::call(&state, &command, args).await.map_err(InvokeError::from)
+        let r = baguette_app::call(&state, &command, args).await;
+        if let Err(e) = &r {
+            if e.code == "database" || e.code == "io" {
+                state.store_note(&format!("{} {command}: {}", baguette_app::VERSION, e.message));
+            }
+        }
+        r.map_err(InvokeError::from)
     });
     true
 }
