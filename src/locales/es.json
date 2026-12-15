@@ -968,7 +968,8 @@
       "feedback": "Dar tu opinión",
       "call": "Para programas: llamar a una función de Baguette por su nombre",
       "help": "Esta ayuda",
-      "quit": "Salir"
+      "quit": "Salir",
+      "data": "Tus datos: copias diarias, registro de errores, pasar a otro ordenador"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Llamadas asíncronas por la Batch API (−50 % por token, hasta 1 h de latencia)"
     }
+  },
+  "data": {
+    "title": "Tus datos",
+    "intro": "Baguette copia sus datos una vez al día y guarda las siete últimas copias. Si los datos no se pueden leer al arrancar, Baguette vuelve a empezar desde la copia buena más reciente.",
+    "restored": "Tus datos no se podían leer al arrancar. Baguette ha repuesto la copia del {{day}}. Los datos ilegibles se movieron a la carpeta «set-aside», no se borraron.",
+    "imported": "Los datos que importaste ya están en uso. Los anteriores se movieron a la carpeta «set-aside», no se borraron.",
+    "understood": "Entendido",
+    "backupsTitle": "Copias diarias",
+    "backupNow": "Hacer una copia ahora",
+    "backedUp": "Copia hecha.",
+    "noBackup": "Todavía no hay copias.",
+    "folder": "Carpeta: {{path}}",
+    "logTitle": "Registro de errores",
+    "showLog": "Mostrar ({{count}})",
+    "hideLog": "Ocultar",
+    "copyLog": "Copiar",
+    "copied": "Copiado. Puedes pegarlo en tu mensaje.",
+    "logEmpty": "No hay errores registrados.",
+    "logHint": "Si algo falla, copia este registro y pégalo en tu mensaje.",
+    "moveTitle": "Pasar a otro ordenador",
+    "moveIntro": "Exportar guarda tus ajustes, proyectos, historial y gastos en un solo archivo. En el otro ordenador, importa ese archivo. Tu clave API y tu sesión de Claude no van dentro: vuelve a iniciar sesión allí. Copia las carpetas de tus proyectos aparte.",
+    "export": "Exportar…",
+    "exporting": "Exportando…",
+    "exported": "Guardado: {{path}}",
+    "import": "Importar…",
+    "importAsk": "¿Sustituir los datos de Baguette de este ordenador por {{path}}? Los datos actuales se apartan, no se borran.",
+    "importConfirm": "Sustituir",
+    "importReady": "Archivo comprobado. Reinicia Baguette para terminar la importación.",
+    "importReadyCli": "Archivo comprobado. Se usará la próxima vez que arranque Baguette (cierra la ventana si está abierta).",
+    "importBad": "Este archivo no es una exportación de Baguette, o está dañado.",
+    "restart": "Reiniciar ahora",
+    "cliNext": "Hacer una copia: baguette data backup. Registro completo: baguette data log. Cambiar de ordenador: baguette data export <archivo> y luego baguette data import <archivo> allí."
   }
 }

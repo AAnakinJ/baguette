@@ -36,6 +36,7 @@ const COMMANDS: &[(&str, &str)] = &[
     ("night", "night [add <task> | remove|up|down <n> | start [--budget B] [--stop-at 07:00] [--no-retry] | report]"),
     ("skills", "skills [install <n | all> | find <name | github link> | get <n> [--everywhere] | installed | remove <n> | updates | update <n | all> | scan <folder> | add <folder> [--everywhere]]"),
     ("connectors", "connectors [list [--last] | add <name> <https address> [--everywhere | --account] | sign-in <n> | remove <n> [--yes]]"),
+    ("data", "data [log | backup | export <file> | import <file> [--yes]] [--all]"),
     ("client", "client [edit | set <field> <value> | statement [2026-12] [--csv F] [--pdf F] | time <task> <minutes>]"),
     ("settings", "settings [<name> [<value>]]"),
     ("connect", "connect [subscription | key | login | remove-key]"),
@@ -95,6 +96,7 @@ impl Cli {
             "night" => Box::pin(self.night(a)).await?,
             "skills" => Box::pin(self.skills(a)).await?,
             "connectors" => Box::pin(self.connectors(a)).await?,
+            "data" => Box::pin(self.data(a)).await?,
             "client" => Box::pin(self.client(a)).await?,
             "settings" => Box::pin(self.change_settings(a)).await?,
             "connect" => Box::pin(self.connect(a)).await?,
@@ -326,6 +328,17 @@ async fn program() -> u8 {
         let s = baguette_core::settings::Settings { language: text::system_language(), ..cli.settings() };
         let _ = baguette_app::save_settings(&cli.state, s);
         cli.reload();
+    }
+    // The data was put back from a copy, or an import is now in use: said once, whatever the command.
+    if a.word(0) != Some("data") && !a.has("json") {
+        if let Ok(d) = baguette_app::data_safety(&cli.state) {
+            if let Some(day) = &d.opened.restored_from {
+                cli.warn(cli.tv("data.restored", &[("day", day)]));
+            }
+            if d.opened.imported {
+                cli.ok(cli.t("data.imported"));
+            }
+        }
     }
     let r = if a.words.is_empty() && !a.has("help") {
         if !cli.ui().interactive {

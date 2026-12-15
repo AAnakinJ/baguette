@@ -60,6 +60,21 @@ export interface InstalledSkill {
 }
 
 /** A newer version of an installed skill. */
+/** One daily copy of Baguette's data. */
+export interface Backup {
+  day: string;
+  bytes: number;
+}
+
+/** Settings → Your data. */
+export interface DataSafety {
+  folder: string;
+  backups: Backup[];
+  opened: { restored_from: string | null; imported: boolean };
+  /** Newest first. */
+  log: { at: number; text: string }[];
+}
+
 export interface SkillUpdate {
   name: string;
   scope: "project" | "everywhere";

@@ -18,6 +18,7 @@ pub mod pricing;
 pub mod product;
 pub mod quote;
 pub mod redact;
+pub mod safekeep;
 pub mod screens;
 pub mod secrets;
 pub mod settings;

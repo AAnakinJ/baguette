@@ -968,7 +968,8 @@
       "feedback": "意見を送る",
       "call": "プログラム向け：Baguette の機能を名前で呼び出す",
       "help": "このヘルプ",
-      "quit": "終了する"
+      "quit": "終了する",
+      "data": "あなたのデータ: 毎日のコピー、エラーログ、別のパソコンへの移行"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Batch API による非同期呼び出し（トークン単価 −50%、レイテンシ最大 1 時間）"
     }
+  },
+  "data": {
+    "title": "あなたのデータ",
+    "intro": "Baguette は 1 日 1 回データをコピーし、最新の 7 つを保管します。起動時にデータが読めない場合は、最新の正常なコピーから再開します。",
+    "restored": "起動時にデータを読み込めませんでした。Baguette は {{day}} のコピーを戻しました。読めなかったデータは削除せず「set-aside」フォルダーに移しました。",
+    "imported": "インポートしたデータを使用中です。以前のデータは削除せず「set-aside」フォルダーに移しました。",
+    "understood": "OK",
+    "backupsTitle": "毎日のコピー",
+    "backupNow": "今すぐコピー",
+    "backedUp": "コピーしました。",
+    "noBackup": "まだコピーはありません。",
+    "folder": "フォルダー: {{path}}",
+    "logTitle": "エラーログ",
+    "showLog": "表示 ({{count}})",
+    "hideLog": "隠す",
+    "copyLog": "コピー",
+    "copied": "コピーしました。報告に貼り付けられます。",
+    "logEmpty": "記録されたエラーはありません。",
+    "logHint": "うまくいかないときは、このログをコピーして報告に貼り付けてください。",
+    "moveTitle": "別のパソコンに移す",
+    "moveIntro": "エクスポートすると、設定・プロジェクト・履歴・支出が 1 つのファイルにまとまります。別のパソコンでそのファイルをインポートしてください。API キーと Claude のログインは含まれないので、移動先で再度ログインしてください。プロジェクトのフォルダーは別にコピーしてください。",
+    "export": "エクスポート…",
+    "exporting": "エクスポート中…",
+    "exported": "保存しました: {{path}}",
+    "import": "インポート…",
+    "importAsk": "このパソコンの Baguette データを {{path}} で置き換えますか？現在のデータは削除せず別に保管します。",
+    "importConfirm": "置き換える",
+    "importReady": "ファイルを確認しました。Baguette を再起動するとインポートが完了します。",
+    "importReadyCli": "ファイルを確認しました。次に Baguette を起動したときに使われます（ウィンドウが開いていれば閉じてください）。",
+    "importBad": "このファイルは Baguette のエクスポートではないか、壊れています。",
+    "restart": "今すぐ再起動",
+    "cliNext": "コピー: baguette data backup。ログ全体: baguette data log。パソコンの移行: baguette data export <ファイル> の後、移行先で baguette data import <ファイル>。"
   }
 }

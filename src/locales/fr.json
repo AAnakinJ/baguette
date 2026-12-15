@@ -968,7 +968,8 @@
       "feedback": "Donner ton avis",
       "call": "Pour les programmes : appeler une fonction de Baguette par son nom",
       "help": "Cette aide",
-      "quit": "Quitter"
+      "quit": "Quitter",
+      "data": "Tes données : copies du jour, journal d'erreurs, passage sur un autre ordinateur"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Appels asynchrones via la Batch API (−50 % par token, jusqu'à 1 h de latence)"
     }
+  },
+  "data": {
+    "title": "Tes données",
+    "intro": "Baguette copie ses données une fois par jour et garde les sept dernières copies. Si les données ne se lisent plus au démarrage, Baguette repart de la copie saine la plus récente.",
+    "restored": "Tes données ne se lisaient plus au démarrage. Baguette a remis la copie du {{day}}. Les données illisibles ont été rangées dans le dossier « set-aside », pas effacées.",
+    "imported": "Les données que tu as importées sont maintenant utilisées. Les anciennes ont été rangées dans le dossier « set-aside », pas effacées.",
+    "understood": "OK",
+    "backupsTitle": "Copies quotidiennes",
+    "backupNow": "Faire une copie maintenant",
+    "backedUp": "Copie faite.",
+    "noBackup": "Pas encore de copie.",
+    "folder": "Dossier : {{path}}",
+    "logTitle": "Journal d'erreurs",
+    "showLog": "Afficher ({{count}})",
+    "hideLog": "Masquer",
+    "copyLog": "Copier",
+    "copied": "Copié. Tu peux le coller dans ton message.",
+    "logEmpty": "Aucune erreur enregistrée.",
+    "logHint": "Si quelque chose ne marche pas, copie ce journal et colle-le dans ton message.",
+    "moveTitle": "Passer sur un autre ordinateur",
+    "moveIntro": "Exporter met tes réglages, tes projets, ton historique et tes dépenses dans un seul fichier. Sur l'autre ordinateur, importe ce fichier. Ta clé API et ta connexion Claude n'y sont pas : reconnecte-toi là-bas. Copie tes dossiers de projets à part.",
+    "export": "Exporter…",
+    "exporting": "Export en cours…",
+    "exported": "Enregistré : {{path}}",
+    "import": "Importer…",
+    "importAsk": "Remplacer les données Baguette de cet ordinateur par {{path}} ? Les données actuelles sont mises de côté, pas effacées.",
+    "importConfirm": "Remplacer",
+    "importReady": "Fichier vérifié. Redémarre Baguette pour finir l'import.",
+    "importReadyCli": "Fichier vérifié. Il sera utilisé au prochain démarrage de Baguette (ferme la fenêtre si elle est ouverte).",
+    "importBad": "Ce fichier n'est pas un export de Baguette, ou il est abîmé.",
+    "restart": "Redémarrer maintenant",
+    "cliNext": "Faire une copie : baguette data backup. Journal complet : baguette data log. Changer d'ordinateur : baguette data export <fichier>, puis baguette data import <fichier> là-bas."
   }
 }

@@ -968,7 +968,8 @@
       "feedback": "Give your opinion",
       "call": "For programs: call a function of Baguette by its name",
       "help": "This help",
-      "quit": "Leave"
+      "quit": "Leave",
+      "data": "Your data: daily copies, error log, move to another computer"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Asynchronous calls through the Batch API (−50% per token, up to 1 h of latency)"
     }
+  },
+  "data": {
+    "title": "Your data",
+    "intro": "Baguette copies its data once a day and keeps the last seven copies. If the data cannot be read when Baguette starts, it starts again from the newest good copy.",
+    "restored": "Your data could not be read at start. Baguette put back the copy of {{day}}. The unreadable data was moved to the “set-aside” folder, not deleted.",
+    "imported": "The data you imported is now in use. The previous data was moved to the “set-aside” folder, not deleted.",
+    "understood": "OK",
+    "backupsTitle": "Daily copies",
+    "backupNow": "Make a copy now",
+    "backedUp": "Copy made.",
+    "noBackup": "No copy yet.",
+    "folder": "Folder: {{path}}",
+    "logTitle": "Error log",
+    "showLog": "Show ({{count}})",
+    "hideLog": "Hide",
+    "copyLog": "Copy",
+    "copied": "Copied. You can paste it into your report.",
+    "logEmpty": "No error recorded.",
+    "logHint": "If something goes wrong, copy this log and paste it into your report.",
+    "moveTitle": "Move to another computer",
+    "moveIntro": "Export puts your settings, projects, history and spending in one file. On the other computer, import that file. Your API key and your Claude sign-in are not in it: sign in again there. Copy your project folders separately.",
+    "export": "Export…",
+    "exporting": "Exporting…",
+    "exported": "Saved: {{path}}",
+    "import": "Import…",
+    "importAsk": "Replace this computer's Baguette data with {{path}}? The current data is moved aside, not deleted.",
+    "importConfirm": "Replace",
+    "importReady": "File checked. Restart Baguette to finish the import.",
+    "importReadyCli": "File checked. It will be used the next time Baguette starts (close the window if it is open).",
+    "importBad": "This file is not a Baguette export, or it is damaged.",
+    "restart": "Restart now",
+    "cliNext": "Make a copy now: baguette data backup. Whole log: baguette data log. Move to another computer: baguette data export <file>, then baguette data import <file> there."
   }
 }

@@ -968,7 +968,8 @@
       "feedback": "Dar sua opinião",
       "call": "Para programas: chamar uma função do Baguette pelo nome",
       "help": "Esta ajuda",
-      "quit": "Sair"
+      "quit": "Sair",
+      "data": "Seus dados: cópias diárias, registro de erros, passar para outro computador"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Chamadas assíncronas pela Batch API (−50% por token, até 1 h de latência)"
     }
+  },
+  "data": {
+    "title": "Seus dados",
+    "intro": "O Baguette copia os dados uma vez por dia e guarda as sete últimas cópias. Se os dados não puderem ser lidos ao iniciar, o Baguette recomeça a partir da cópia boa mais recente.",
+    "restored": "Seus dados não podiam ser lidos ao iniciar. O Baguette recolocou a cópia de {{day}}. Os dados ilegíveis foram movidos para a pasta “set-aside”, não apagados.",
+    "imported": "Os dados que você importou já estão em uso. Os anteriores foram movidos para a pasta “set-aside”, não apagados.",
+    "understood": "Entendi",
+    "backupsTitle": "Cópias diárias",
+    "backupNow": "Fazer uma cópia agora",
+    "backedUp": "Cópia feita.",
+    "noBackup": "Ainda não há cópias.",
+    "folder": "Pasta: {{path}}",
+    "logTitle": "Registro de erros",
+    "showLog": "Mostrar ({{count}})",
+    "hideLog": "Ocultar",
+    "copyLog": "Copiar",
+    "copied": "Copiado. Você pode colar na sua mensagem.",
+    "logEmpty": "Nenhum erro registrado.",
+    "logHint": "Se algo der errado, copie este registro e cole na sua mensagem.",
+    "moveTitle": "Passar para outro computador",
+    "moveIntro": "Exportar coloca suas configurações, projetos, histórico e gastos em um só arquivo. No outro computador, importe esse arquivo. Sua chave de API e seu login do Claude não vão junto: entre de novo lá. Copie as pastas dos projetos à parte.",
+    "export": "Exportar…",
+    "exporting": "Exportando…",
+    "exported": "Salvo: {{path}}",
+    "import": "Importar…",
+    "importAsk": "Substituir os dados do Baguette deste computador por {{path}}? Os dados atuais são postos de lado, não apagados.",
+    "importConfirm": "Substituir",
+    "importReady": "Arquivo verificado. Reinicie o Baguette para concluir a importação.",
+    "importReadyCli": "Arquivo verificado. Ele será usado na próxima vez que o Baguette iniciar (feche a janela se estiver aberta).",
+    "importBad": "Este arquivo não é uma exportação do Baguette, ou está danificado.",
+    "restart": "Reiniciar agora",
+    "cliNext": "Fazer uma cópia: baguette data backup. Registro completo: baguette data log. Trocar de computador: baguette data export <arquivo>, depois baguette data import <arquivo> lá."
   }
 }

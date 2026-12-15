@@ -1,6 +1,6 @@
 // Calls into the Rust backend. Outside Tauri (plain browser preview, UI tests) a mock
 // backend answers instead, so every screen can be shown without Claude Code.
-import type { Answer, ApiError, AppStatus, DoctorItem, ScanReport, Snapshot, LiveEvent, ClientQuote, Conversation, ConversationsView, ConvMeta, SearchHit, FreelanceProfile, LicenceView, RefreshRequest, Statement, MemoryItem, NightOptions, NightReport, NightView, PastProject, Project, ProjectView, RouteOverrides, Settings, TaskRecord, WaitWhen, WaitingView, SkillSuggestion, SkillOutcome, Spending, Connector, ConnectorScope, FoundSkill, InstalledSkill, SkillUpdate } from "./types";
+import type { Answer, ApiError, AppStatus, DoctorItem, ScanReport, Snapshot, LiveEvent, ClientQuote, Conversation, ConversationsView, ConvMeta, SearchHit, FreelanceProfile, LicenceView, RefreshRequest, Statement, MemoryItem, NightOptions, NightReport, NightView, PastProject, Project, ProjectView, RouteOverrides, Settings, TaskRecord, WaitWhen, WaitingView, SkillSuggestion, SkillOutcome, Spending, Connector, ConnectorScope, FoundSkill, InstalledSkill, SkillUpdate, Backup, DataSafety } from "./types";
 import { mock } from "./mock";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -53,6 +53,31 @@ export async function saveGif(bytes: Uint8Array, name: string): Promise<boolean>
   if (!path) return false;
   await call<void>("demo_save", { path, data: Array.from(bytes) });
   return true;
+}
+
+/** Asks where to save a file (null: cancelled). Outside the app: a demo path. */
+export async function pickSavePath(name: string, ext: string): Promise<string | null> {
+  if (!inTauri) return `C:/Users/demo/Documents/${name}`;
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  return (await save({ defaultPath: name, filters: [{ name: ext, extensions: [ext] }] })) ?? null;
+}
+
+/** Asks for a file to open (null: cancelled). Outside the app: a demo path. */
+export async function pickFile(ext: string): Promise<string | null> {
+  if (!inTauri) return "C:/Users/demo/Documents/my-baguette.baguette";
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const r = await open({ multiple: false, directory: false, filters: [{ name: ext, extensions: [ext] }] });
+  return typeof r === "string" ? r : null;
+}
+
+/** Closes and opens Baguette again (outside the app: reloads the page). */
+export async function restartApp(): Promise<void> {
+  if (!inTauri) {
+    window.location.reload();
+    return;
+  }
+  const { relaunch } = await import("@tauri-apps/plugin-process");
+  await relaunch();
 }
 
 export const api = {
@@ -112,6 +137,10 @@ export const api = {
   skillFind: (query: string) => call<FoundSkill[]>("skill_find", { query }),
   skillInstallFound: (projectId: string | null, found: FoundSkill) => call<SkillOutcome>("skill_install_found", { projectId, found }),
   skillInstall: (path: string, projectId: string | null) => call<string>("skill_install", { path, projectId }),
+  dataSafety: () => call<DataSafety>("data_safety"),
+  dataBackup: () => call<Backup[]>("data_backup"),
+  dataExport: (path: string) => call<void>("data_export", { path }),
+  dataImport: (path: string) => call<void>("data_import", { path }),
   skillsInstalled: (projectId: string | null) => call<InstalledSkill[]>("skills_installed", { projectId }),
   skillRemove: (projectId: string | null, scope: string, name: string) => call<void>("skill_remove", { projectId, scope, name }),
   skillsUpdates: (projectId: string | null) => call<SkillUpdate[]>("skills_updates", { projectId }),

@@ -36,6 +36,17 @@ pub struct Store {
     path: Option<std::path::PathBuf>,
     /// Folder holding the database (snapshots live next to it). None for in-memory stores.
     data_dir: Option<std::path::PathBuf>,
+    /// What happened at the opening: the day of the copy put back, an import put in place.
+    opened: Opened,
+}
+
+/// What the opening of the database did on its own.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Opened {
+    /// The database could not be read: this day's copy took its place (the old one moved aside).
+    pub restored_from: Option<String>,
+    /// A database chosen to import took the place of this one (the old one moved aside).
+    pub imported: bool,
 }
 
 const SCHEMA: &str = r#"
@@ -120,13 +131,104 @@ fn is_corrupt(e: &rusqlite::Error) -> bool {
     matches!(e, rusqlite::Error::SqliteFailure(f, _) if f.code == rusqlite::ErrorCode::DatabaseCorrupt || f.code == rusqlite::ErrorCode::NotADatabase)
 }
 
+/// SQLite says the file is broken (not merely busy, held by another program or out of reach).
+fn unreadable(conn: &Result<Connection>) -> bool {
+    match conn {
+        Err(Error::Db(e)) => is_corrupt(e),
+        Err(_) => false,
+        Ok(c) => match c.query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0)) {
+            Ok(s) => s != "ok",
+            Err(e) => is_corrupt(&e),
+        },
+    }
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let conn = Self::connect(path)?;
-        Self::init(conn, path.parent().map(Path::to_path_buf), Some(path.to_path_buf()))
+        let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
+        let mut opened = Opened::default();
+        let mut notes = Vec::new();
+        // Baguette brought from another computer, chosen before the last close.
+        match crate::safekeep::apply_import(path, &dir) {
+            Ok(done) => opened.imported = done,
+            Err(e) => notes.push(format!("import not put in place: {e}")),
+        }
+        let mut conn = Self::connect(path);
+        if unreadable(&conn) {
+            // Read once more on a new connection (a stale view is not a broken file), then the last
+            // good copy is put back.
+            drop(conn);
+            conn = Self::connect(path);
+            if unreadable(&conn) {
+                drop(conn);
+                match crate::safekeep::restore(path, &dir) {
+                    Ok(Some(day)) => {
+                        notes.push(format!("database unreadable: moved aside, copy of {day} put back"));
+                        opened.restored_from = Some(day);
+                    }
+                    Ok(None) => notes.push("database unreadable and no good copy".into()),
+                    Err(e) => notes.push(format!("database unreadable, copy not put back: {e}")),
+                }
+                conn = Self::connect(path);
+            }
+        }
+        let mut store = Self::init(conn?, Some(dir), Some(path.to_path_buf()))?;
+        store.opened = opened;
+        for n in notes {
+            store.note(&n);
+        }
+        // After an import, today's copy is of the data now in use.
+        let imported = store.opened.imported;
+        if let Err(e) = store.backup(imported) {
+            store.note(&format!("daily copy not made: {e}"));
+        }
+        Ok(store)
+    }
+
+    /// Today's copy of the database (`force`: made again even if there is one). False: none needed.
+    pub fn backup(&self, force: bool) -> Result<bool> {
+        let Some(dir) = self.data_dir.clone() else { return Ok(false) };
+        let day = Local::now().format("%Y-%m-%d").to_string();
+        let conn = self.conn.lock().map_err(|_| Error::Invalid("database lock poisoned".into()))?;
+        crate::safekeep::daily(&conn, &dir, &day, force)
+    }
+
+    /// The daily copies, newest first.
+    pub fn backups(&self) -> Vec<crate::safekeep::Backup> {
+        self.data_dir.as_deref().map(crate::safekeep::list).unwrap_or_default()
+    }
+
+    /// What the opening did on its own (a copy put back, an import put in place).
+    pub fn opened(&self) -> &Opened {
+        &self.opened
+    }
+
+    /// A whole copy of the database in one file, to carry Baguette to another computer.
+    pub fn export_to(&self, to: &Path) -> Result<()> {
+        let conn = self.conn.lock().map_err(|_| Error::Invalid("database lock poisoned".into()))?;
+        crate::safekeep::copy_to(&conn, to)
+    }
+
+    /// Checks an exported file and keeps it to take this database's place at the next start.
+    pub fn stage_import(&self, from: &Path) -> Result<()> {
+        let dir = self.data_dir.as_deref().ok_or_else(|| Error::Invalid("no data folder".into()))?;
+        crate::safekeep::stage_import(from, dir)
+    }
+
+    /// The lines of `errors.log`, oldest first: (seconds since 1970, text).
+    pub fn error_log(&self) -> Vec<(i64, String)> {
+        let Some(path) = self.data_path("errors.log") else { return Vec::new() };
+        std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| {
+                let (at, text) = l.split_once(' ')?;
+                Some((at.parse().ok()?, text.to_string()))
+            })
+            .collect()
     }
 
     fn connect(path: &Path) -> Result<Connection> {
@@ -149,7 +251,7 @@ impl Store {
         if !has_model {
             conn.execute_batch("ALTER TABLE ledger ADD COLUMN model TEXT")?;
         }
-        Ok(Store { conn: Mutex::new(conn), path, data_dir })
+        Ok(Store { conn: Mutex::new(conn), path, data_dir, opened: Opened::default() })
     }
 
     /// A line in `errors.log`, next to the database (last 100 lines), for a report.
@@ -752,5 +854,47 @@ mod tests {
         assert!(s.lease("night", "terminal", 1_151, 90).unwrap(), "the window died: free again");
         s.release("night", "terminal").unwrap();
         assert!(!s.leased("night", 1_152).unwrap());
+    }
+    #[test]
+    fn a_broken_database_comes_back_from_its_daily_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("baguette.db");
+        {
+            let st = Store::open(&db).unwrap();
+            st.set_value("kept", "yes").unwrap();
+            assert!(st.backup(true).unwrap(), "today's copy made again with the value in it");
+            assert_eq!(st.backups().len(), 1);
+            assert_eq!(st.opened(), &Opened::default());
+        }
+        for side in ["baguette.db-wal", "baguette.db-shm"] {
+            let _ = std::fs::remove_file(dir.path().join(side));
+        }
+        std::fs::write(&db, vec![7u8; 8192]).unwrap();
+        let st = Store::open(&db).unwrap();
+        assert!(st.opened().restored_from.is_some());
+        assert_eq!(st.get_value("kept").unwrap().as_deref(), Some("yes"));
+        assert!(st.error_log().iter().any(|(_, l)| l.contains("put back")), "{:?}", st.error_log());
+        assert!(dir.path().join(crate::safekeep::SET_ASIDE).exists());
+    }
+
+    #[test]
+    fn an_export_takes_the_place_of_the_database_at_the_next_start() {
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let file = a.path().join("me.baguette");
+        {
+            let st = Store::open(&a.path().join("baguette.db")).unwrap();
+            st.set_value("from", "first computer").unwrap();
+            st.export_to(&file).unwrap();
+        }
+        let db = b.path().join("baguette.db");
+        {
+            let st = Store::open(&db).unwrap();
+            st.set_value("from", "second computer").unwrap();
+            assert!(st.stage_import(&a.path().join("missing")).is_err());
+            st.stage_import(&file).unwrap();
+        }
+        let st = Store::open(&db).unwrap();
+        assert!(st.opened().imported);
+        assert_eq!(st.get_value("from").unwrap().as_deref(), Some("first computer"));
     }
 }

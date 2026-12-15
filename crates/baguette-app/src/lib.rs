@@ -1127,6 +1127,56 @@ pub fn skill_remove(state: &AppState, project_id: Option<String>, scope: String,
     baguette_core::skillhub::remove_installed(&root, &name).map_err(fail)
 }
 
+// ---------- the safety of the data ----------
+
+/// A line of the error log.
+#[derive(Serialize)]
+pub struct LogLine {
+    /// Seconds since 1970.
+    pub at: i64,
+    pub text: String,
+}
+
+/// Settings → Data: the daily copies, what the opening did, the error log.
+#[derive(Serialize)]
+pub struct DataSafety {
+    /// Baguette's data folder (the database, its copies and errors.log).
+    pub folder: String,
+    pub backups: Vec<baguette_core::safekeep::Backup>,
+    pub opened: baguette_core::store::Opened,
+    /// Newest first.
+    pub log: Vec<LogLine>,
+}
+
+pub fn data_safety(state: &AppState) -> CmdResult<DataSafety> {
+    let mut log: Vec<LogLine> = state.store.error_log().into_iter().map(|(at, text)| LogLine { at, text }).collect();
+    log.reverse();
+    Ok(DataSafety {
+        folder: state.store.data_path("").map(|p| p.to_string_lossy().trim_end_matches(['/', '\\']).to_string()).unwrap_or_default(),
+        backups: state.store.backups(),
+        opened: state.store.opened().clone(),
+        log,
+    })
+}
+
+/// A copy of the database made now (today's is replaced).
+pub fn data_backup(state: &AppState) -> CmdResult<Vec<baguette_core::safekeep::Backup>> {
+    state.store.backup(true).map_err(fail)?;
+    Ok(state.store.backups())
+}
+
+/// Everything Baguette keeps (settings, projects, history, spending) in one file. No secret is in it:
+/// the API key and the Claude sign-in stay in the system's keychain.
+pub fn data_export(state: &AppState, path: String) -> CmdResult<()> {
+    state.store.export_to(Path::new(&path)).map_err(fail)
+}
+
+/// A file made by `data_export` replaces this computer's data at the next start (the current data
+/// is moved aside, not deleted).
+pub fn data_import(state: &AppState, path: String) -> CmdResult<()> {
+    state.store.stage_import(Path::new(&path)).map_err(fail)
+}
+
 /// A newer version of an installed skill.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct SkillUpdate {
@@ -1549,6 +1599,10 @@ commands! {
     wait skills_install_suggested(project_id, ids);
     wait skill_find(query);
     now skills_installed(project_id);
+    now data_safety();
+    now data_backup();
+    now data_export(path);
+    now data_import(path);
     now skill_remove(project_id, scope, name);
     wait skills_updates(project_id);
     wait skill_update(project_id, scope, name);

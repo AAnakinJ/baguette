@@ -968,7 +968,8 @@
       "feedback": "Deine Meinung sagen",
       "call": "Für Programme: eine Funktion von Baguette beim Namen aufrufen",
       "help": "Diese Hilfe",
-      "quit": "Beenden"
+      "quit": "Beenden",
+      "data": "Deine Daten: tägliche Kopien, Fehlerprotokoll, Umzug auf einen anderen Computer"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Asynchrone Aufrufe über die Batch API (−50 % pro Token, bis zu 1 h Latenz)"
     }
+  },
+  "data": {
+    "title": "Deine Daten",
+    "intro": "Baguette kopiert seine Daten einmal am Tag und behält die letzten sieben Kopien. Wenn die Daten beim Start nicht lesbar sind, startet Baguette mit der neuesten fehlerfreien Kopie.",
+    "restored": "Deine Daten waren beim Start nicht lesbar. Baguette hat die Kopie vom {{day}} zurückgelegt. Die unlesbaren Daten wurden in den Ordner „set-aside“ verschoben, nicht gelöscht.",
+    "imported": "Die importierten Daten werden jetzt verwendet. Die bisherigen wurden in den Ordner „set-aside“ verschoben, nicht gelöscht.",
+    "understood": "OK",
+    "backupsTitle": "Tägliche Kopien",
+    "backupNow": "Jetzt eine Kopie machen",
+    "backedUp": "Kopie erstellt.",
+    "noBackup": "Noch keine Kopie.",
+    "folder": "Ordner: {{path}}",
+    "logTitle": "Fehlerprotokoll",
+    "showLog": "Anzeigen ({{count}})",
+    "hideLog": "Ausblenden",
+    "copyLog": "Kopieren",
+    "copied": "Kopiert. Du kannst es in deine Nachricht einfügen.",
+    "logEmpty": "Kein Fehler aufgezeichnet.",
+    "logHint": "Wenn etwas nicht klappt, kopiere dieses Protokoll und füge es in deine Nachricht ein.",
+    "moveTitle": "Auf einen anderen Computer umziehen",
+    "moveIntro": "Exportieren legt deine Einstellungen, Projekte, deinen Verlauf und deine Ausgaben in eine einzige Datei. Importiere diese Datei auf dem anderen Computer. Dein API-Schlüssel und deine Claude-Anmeldung sind nicht darin: melde dich dort neu an. Kopiere deine Projektordner separat.",
+    "export": "Exportieren…",
+    "exporting": "Wird exportiert…",
+    "exported": "Gespeichert: {{path}}",
+    "import": "Importieren…",
+    "importAsk": "Die Baguette-Daten dieses Computers durch {{path}} ersetzen? Die aktuellen Daten werden beiseitegelegt, nicht gelöscht.",
+    "importConfirm": "Ersetzen",
+    "importReady": "Datei geprüft. Starte Baguette neu, um den Import abzuschließen.",
+    "importReadyCli": "Datei geprüft. Sie wird beim nächsten Start von Baguette verwendet (schließe das Fenster, falls es offen ist).",
+    "importBad": "Diese Datei ist kein Baguette-Export oder sie ist beschädigt.",
+    "restart": "Jetzt neu starten",
+    "cliNext": "Kopie machen: baguette data backup. Ganzes Protokoll: baguette data log. Computer wechseln: baguette data export <Datei>, dann dort baguette data import <Datei>."
   }
 }

@@ -7,6 +7,7 @@ import { Card, ErrorBanner, Explained, Segmented, settingName } from "../lib/ui"
 import { ConnectionChooser } from "./Onboarding";
 import { LicenceCard } from "./LicenceCard";
 import { UpdateCard } from "./Updates";
+import { DataCard } from "./DataCard";
 
 /** The draft with what was saved elsewhere since `before` (only the fields that changed). */
 export function mergeSaved(draft: Settings, before: Settings, now: Settings): Settings {
@@ -189,6 +190,8 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
       <LicenceCard onChanged={refresh} />
 
       <UpdateCard status={status} />
+
+      <DataCard />
 
       <Card title={name("settings.caps")}>
         <p className="muted small">{t("settings.capsHelp")}</p>

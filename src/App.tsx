@@ -23,6 +23,8 @@ import { Moon } from "./components/Logo";
 import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
+import { DataNotice } from "./components/DataCard";
+import { useSkillUpdates } from "./lib/skillUpdates";
 
 type View = "task" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills" | "spending" | "connectors";
 
@@ -66,6 +68,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState("");
   const [error, setError] = useState<unknown>(null);
+  const skillUpdates = useSkillUpdates(project?.project.id ?? null);
 
   const refresh = useCallback(async () => {
     try {
@@ -255,6 +258,11 @@ export default function App() {
           </button>
           <button className={view === "skills" ? "active" : ""} onClick={() => setView("skills")}>
             {t("nav.skills")}
+            {skillUpdates > 0 && (
+              <span className="nav-count" title={t("skills.mine.updatesFound", { count: skillUpdates })}>
+                {skillUpdates}
+              </span>
+            )}
           </button>
           <button className={view === "connectors" ? "active" : ""} onClick={() => setView("connectors")}>
             {t("nav.connectors")}
@@ -276,6 +284,7 @@ export default function App() {
       </aside>
       <main className="main">
         <UpdateBanner status={status} />
+        <DataNotice />
         <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
         {project && !["settings", "health", "skills", "night", "open", "spending", "connectors"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
         {view === "settings" ? (

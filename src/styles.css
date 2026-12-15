@@ -2080,3 +2080,32 @@ ul.conv-files .mono {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+/* Skills tab: how many installed skills have a newer version. */
+.nav-count {
+  display: inline-block;
+  min-width: 1.2rem;
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2rem;
+  text-align: center;
+}
+
+/* Settings → Your data: the error log. */
+.data-log {
+  max-height: 14rem;
+  overflow: auto;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

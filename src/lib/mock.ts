@@ -966,6 +966,19 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       if (args.scope === "project") demoSkills.delete(String(args.name));
       else demoMine.delete(String(args.name));
       return r(null);
+    case "data_safety":
+      return r({
+        folder: "C:/Users/demo/AppData/Roaming/dev.baguette.desktop",
+        backups: [0, 1, 2].map((d) => ({ day: new Date(Date.now() - d * 86400000).toISOString().slice(0, 10), bytes: 1_310_720 - d * 20_000 })),
+        opened: { restored_from: null, imported: false },
+        log: [{ at: Math.floor(Date.now() / 1000) - 3600, text: "0.1.27 app_status: database: database is locked" }],
+      });
+    case "data_backup":
+      return r([{ day: new Date().toISOString().slice(0, 10), bytes: 1_310_720 }]);
+    case "data_export":
+    case "data_import":
+      await new Promise((ok) => setTimeout(ok, 400));
+      return r(null);
     case "skills_updates":
       await new Promise((ok) => setTimeout(ok, 500));
       return r(demoMine.has("notes") && !demoUpdated ? [{ name: "notes", scope: "everywhere", commit: "89abcdef0123456789abcdef0123456789abcdef" }] : []);

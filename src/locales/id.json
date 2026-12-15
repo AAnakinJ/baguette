@@ -968,7 +968,8 @@
       "feedback": "Memberi pendapat",
       "call": "Untuk program: memanggil fungsi Baguette dengan namanya",
       "help": "Bantuan ini",
-      "quit": "Keluar"
+      "quit": "Keluar",
+      "data": "Data kamu: salinan harian, log kesalahan, pindah ke komputer lain"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Panggilan asinkron lewat Batch API (−50% per token, latensi hingga 1 jam)"
     }
+  },
+  "data": {
+    "title": "Data kamu",
+    "intro": "Baguette menyalin datanya sekali sehari dan menyimpan tujuh salinan terakhir. Jika data tidak bisa dibaca saat mulai, Baguette mulai lagi dari salinan baik yang terbaru.",
+    "restored": "Data kamu tidak bisa dibaca saat mulai. Baguette memasang kembali salinan tanggal {{day}}. Data yang tidak terbaca dipindahkan ke folder “set-aside”, tidak dihapus.",
+    "imported": "Data yang kamu impor sekarang dipakai. Data sebelumnya dipindahkan ke folder “set-aside”, tidak dihapus.",
+    "understood": "Oke",
+    "backupsTitle": "Salinan harian",
+    "backupNow": "Buat salinan sekarang",
+    "backedUp": "Salinan dibuat.",
+    "noBackup": "Belum ada salinan.",
+    "folder": "Folder: {{path}}",
+    "logTitle": "Log kesalahan",
+    "showLog": "Tampilkan ({{count}})",
+    "hideLog": "Sembunyikan",
+    "copyLog": "Salin",
+    "copied": "Tersalin. Kamu bisa menempelkannya di pesanmu.",
+    "logEmpty": "Tidak ada kesalahan tercatat.",
+    "logHint": "Jika ada yang salah, salin log ini dan tempelkan di pesanmu.",
+    "moveTitle": "Pindah ke komputer lain",
+    "moveIntro": "Ekspor menyimpan pengaturan, proyek, riwayat, dan pengeluaranmu dalam satu file. Di komputer lain, impor file itu. Kunci API dan login Claude tidak ikut: masuk lagi di sana. Salin folder proyekmu secara terpisah.",
+    "export": "Ekspor…",
+    "exporting": "Mengekspor…",
+    "exported": "Tersimpan: {{path}}",
+    "import": "Impor…",
+    "importAsk": "Ganti data Baguette di komputer ini dengan {{path}}? Data sekarang disisihkan, tidak dihapus.",
+    "importConfirm": "Ganti",
+    "importReady": "File sudah diperiksa. Mulai ulang Baguette untuk menyelesaikan impor.",
+    "importReadyCli": "File sudah diperiksa. File ini dipakai saat Baguette dimulai lagi (tutup jendelanya jika terbuka).",
+    "importBad": "File ini bukan ekspor Baguette, atau rusak.",
+    "restart": "Mulai ulang sekarang",
+    "cliNext": "Buat salinan: baguette data backup. Log lengkap: baguette data log. Pindah komputer: baguette data export <file>, lalu baguette data import <file> di sana."
   }
 }

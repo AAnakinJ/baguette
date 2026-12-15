@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api, openUrl, pickFolder } from "../lib/api";
+import { savedUpdates, saveUpdates } from "../lib/skillUpdates";
 import type { AppStatus, FoundSkill, InstalledSkill, ProjectView, ScanReport, Settings, SkillOutcome, SkillPolicy, SkillSuggest, SkillSuggestion, SkillUpdate } from "../lib/types";
 import { Card, Explained, ErrorBanner, Segmented, Spinner, settingName } from "../lib/ui";
 
@@ -140,7 +141,16 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
 function InstalledSkills({ projectId, installs }: { projectId: string | null; installs: number }) {
   const { t } = useTranslation();
   const [list, setList] = useState<InstalledSkill[] | null>(null);
-  const [updates, setUpdates] = useState<SkillUpdate[] | null>(null);
+  // What the daily check found is shown at once.
+  const [updates, setUpdatesNow] = useState<SkillUpdate[] | null>(() => savedUpdates(projectId));
+  const setUpdates = (f: (u: SkillUpdate[] | null) => SkillUpdate[] | null) =>
+    setUpdatesNow((u) => {
+      const next = f(u);
+      // Saved after this drawing: the Skills tab count changes with it.
+      if (next) queueMicrotask(() => saveUpdates(projectId, next, false));
+      return next;
+    });
+  useEffect(() => setUpdatesNow(savedUpdates(projectId)), [projectId]);
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [done, setDone] = useState<{ ok: boolean; text: string } | null>(null);
@@ -169,7 +179,8 @@ function InstalledSkills({ projectId, installs }: { projectId: string | null; in
   const check = () =>
     act("check", async () => {
       const u = await api.skillsUpdates(projectId);
-      setUpdates(u);
+      saveUpdates(projectId, u);
+      setUpdatesNow(u);
       return { ok: true, text: u.length ? t("skills.mine.updatesFound", { count: u.length }) : t("skills.mine.upToDate") };
     });
 

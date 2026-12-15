@@ -968,7 +968,8 @@
       "feedback": "의견 보내기",
       "call": "프로그램용: Baguette 기능을 이름으로 호출",
       "help": "이 도움말",
-      "quit": "나가기"
+      "quit": "나가기",
+      "data": "내 데이터: 일일 복사본, 오류 기록, 다른 컴퓨터로 옮기기"
     }
   },
   "pro": {
@@ -1009,5 +1010,37 @@
       "title": "Batch API",
       "setting": "Batch API 비동기 호출(토큰당 −50%, 지연 최대 1시간)"
     }
+  },
+  "data": {
+    "title": "내 데이터",
+    "intro": "Baguette는 하루에 한 번 데이터를 복사하고 최근 7개를 보관합니다. 시작할 때 데이터를 읽을 수 없으면 가장 최근의 정상 복사본으로 다시 시작합니다.",
+    "restored": "시작할 때 데이터를 읽을 수 없었습니다. Baguette가 {{day}} 복사본을 되돌려 놓았습니다. 읽을 수 없던 데이터는 삭제하지 않고 “set-aside” 폴더로 옮겼습니다.",
+    "imported": "가져온 데이터를 사용 중입니다. 이전 데이터는 삭제하지 않고 “set-aside” 폴더로 옮겼습니다.",
+    "understood": "확인",
+    "backupsTitle": "일일 복사본",
+    "backupNow": "지금 복사하기",
+    "backedUp": "복사했습니다.",
+    "noBackup": "아직 복사본이 없습니다.",
+    "folder": "폴더: {{path}}",
+    "logTitle": "오류 기록",
+    "showLog": "보기 ({{count}})",
+    "hideLog": "숨기기",
+    "copyLog": "복사",
+    "copied": "복사했습니다. 메시지에 붙여 넣을 수 있습니다.",
+    "logEmpty": "기록된 오류가 없습니다.",
+    "logHint": "문제가 생기면 이 기록을 복사해 메시지에 붙여 넣으세요.",
+    "moveTitle": "다른 컴퓨터로 옮기기",
+    "moveIntro": "내보내기는 설정, 프로젝트, 기록, 지출을 파일 하나에 담습니다. 다른 컴퓨터에서 그 파일을 가져오세요. API 키와 Claude 로그인은 포함되지 않으니 그곳에서 다시 로그인하세요. 프로젝트 폴더는 따로 복사하세요.",
+    "export": "내보내기…",
+    "exporting": "내보내는 중…",
+    "exported": "저장됨: {{path}}",
+    "import": "가져오기…",
+    "importAsk": "이 컴퓨터의 Baguette 데이터를 {{path}}(으)로 바꿀까요? 현재 데이터는 삭제하지 않고 따로 보관합니다.",
+    "importConfirm": "바꾸기",
+    "importReady": "파일을 확인했습니다. Baguette를 다시 시작하면 가져오기가 끝납니다.",
+    "importReadyCli": "파일을 확인했습니다. 다음에 Baguette를 시작할 때 사용됩니다(창이 열려 있으면 닫으세요).",
+    "importBad": "이 파일은 Baguette 내보내기 파일이 아니거나 손상되었습니다.",
+    "restart": "지금 다시 시작",
+    "cliNext": "복사하기: baguette data backup. 전체 기록: baguette data log. 컴퓨터 옮기기: baguette data export <파일> 후 그곳에서 baguette data import <파일>."
   }
 }

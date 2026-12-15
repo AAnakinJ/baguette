@@ -981,6 +981,72 @@ impl Cli {
     }
 
     /// When a project opens: what suits it, suggested or installed as the settings say.
+    /// The daily copies, the error log, and moving Baguette to another computer.
+    pub async fn data(&mut self, a: &Args) -> Res {
+        let size = |b: u64| if b >= 1_048_576 { format!("{:.1} MB", b as f64 / 1_048_576.0) } else { format!("{} kB", b.div_ceil(1024)) };
+        match a.word(1).unwrap_or("show") {
+            "show" | "log" => {
+                let d = baguette_app::data_safety(&self.state)?;
+                if self.json(&d) {
+                    return Ok(());
+                }
+                if a.word(1) != Some("log") {
+                    self.title(self.t("data.title"));
+                    self.hint(self.t("data.intro"));
+                    if let Some(day) = &d.opened.restored_from {
+                        self.warn(self.tv("data.restored", &[("day", day)]));
+                    }
+                    if d.opened.imported {
+                        self.ok(self.t("data.imported"));
+                    }
+                    self.say(strong(self.t("data.backupsTitle")));
+                    if d.backups.is_empty() {
+                        self.hint(self.t("data.noBackup"));
+                    }
+                    for b in &d.backups {
+                        self.say(format!("  {}  {}", b.day, faint(size(b.bytes))));
+                    }
+                    self.hint(self.tv("data.folder", &[("path", &d.folder)]));
+                    self.ui().gap();
+                }
+                self.say(strong(self.t("data.logTitle")));
+                if d.log.is_empty() {
+                    self.hint(self.t("data.logEmpty"));
+                }
+                let all = a.word(1) == Some("log") || a.has("all");
+                for l in d.log.iter().take(if all { usize::MAX } else { 10 }) {
+                    self.say(format!("  {}  {}", faint(date(l.at)), l.text));
+                }
+                self.ui().gap();
+                self.hint(self.t("data.cliNext"));
+            }
+            "backup" => {
+                let list = baguette_app::data_backup(&self.state)?;
+                if self.json(&list) {
+                    return Ok(());
+                }
+                self.ok(self.t("data.backedUp"));
+            }
+            "export" => {
+                let Some(to) = a.word(2) else { return Err(Stop::Usage("data")) };
+                let to = expand(to);
+                baguette_app::data_export(&self.state, to.to_string_lossy().to_string())?;
+                self.ok(self.tv("data.exported", &[("path", &to.to_string_lossy())]));
+            }
+            "import" => {
+                let Some(from) = a.word(2) else { return Err(Stop::Usage("data")) };
+                let from = expand(from);
+                if !self.confirm(&self.tv("data.importAsk", &[("path", &from.to_string_lossy())]), a).await? {
+                    return Ok(());
+                }
+                baguette_app::data_import(&self.state, from.to_string_lossy().to_string()).map_err(|_| Stop::Said(self.t("data.importBad")))?;
+                self.ok(self.t("data.importReadyCli"));
+            }
+            _ => return Err(Stop::Usage("data")),
+        }
+        Ok(())
+    }
+
     pub async fn skills_banner(&mut self) -> Res {
         let mode = self.settings().skill_suggest;
         let p = self.project()?;
