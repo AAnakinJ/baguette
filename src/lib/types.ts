@@ -66,6 +66,7 @@ export interface Settings {
   express: boolean;
   /** Small and medium tasks load only the built-in tools they can use. */
   lean: boolean;
+  connectors_when_needed?: boolean;
   /** With an API key: requests can be marked "not urgent" and deferred at half price. */
   batch?: boolean;
   /** With a subscription: at most this share of the weekly limit per day (percent); null = off. */

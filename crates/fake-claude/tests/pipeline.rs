@@ -1469,6 +1469,8 @@ async fn small_tasks_load_a_lean_context_and_large_ones_everything() {
             }
             assert!(!list.contains(&"Artifact") && !list.contains(&"CronCreate"));
         }
+        // Lean or not, a task that needs no connector starts without them (the setting is on by default).
+        assert!(args_of(&main_runs(e.dir.path())[0]).iter().any(|a| a == "--strict-mcp-config"));
         // Lean or not, the irreversible actions stay denied.
         assert!(denied(&args_of(&main_runs(e.dir.path())[0])).iter().any(|a| a == "Bash(git push *)"));
     }
@@ -1528,9 +1530,13 @@ async fn a_correction_goes_straight_to_the_session() {
     assert!(!full.spec.as_ref().unwrap().express);
     let off = Settings { express: false, ..e.settings.clone() };
     let p2 = Pipeline { settings: &off, ..p };
-    let n2 = p2.follow_up(&t.id, "Add a map.", rx).await.unwrap();
+    let n2 = p2.follow_up(&t.id, "Add a map.", rx.clone()).await.unwrap();
     assert!(!n2.spec.as_ref().unwrap().express, "full preparation");
     assert_eq!(n2.route.as_ref().unwrap().lean, t.route.as_ref().unwrap().lean, "even then, the session keeps its tools");
+    // A correction that names a connected service gets the connectors; one that does not keeps the session's.
+    assert!(t.route.as_ref().unwrap().no_connectors && n.route.as_ref().unwrap().no_connectors);
+    let mail = p.follow_up(&t.id, "Send the page to my Gmail.", rx).await.unwrap();
+    assert!(!mail.route.as_ref().unwrap().no_connectors);
 }
 
 #[tokio::test]

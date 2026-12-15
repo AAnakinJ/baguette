@@ -873,6 +873,7 @@ mod tests {
             risks: vec![],
             direct: false,
             express: false,
+            connectors: false,
         };
         let mut r = manual_checklist(&spec);
         assert_eq!(r.verdict, Verdict::Pending);

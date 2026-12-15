@@ -1,6 +1,6 @@
 //! ROUTING: model, effort, permissions and guard-rails for the main run.
 
-use super::spec::TaskSpec;
+use super::spec::{Risk, TaskSpec};
 use crate::claude::{Effort, PermissionMode};
 use crate::quote::TaskSize;
 use crate::settings::{Autonomy, Irreversible, Settings};
@@ -24,13 +24,16 @@ pub struct Route {
     /// of one throws its cache away.
     #[serde(default)]
     pub lean: bool,
+    /// None of the person's connectors are loaded (`--strict-mcp-config`): see `needs_connectors`.
+    #[serde(default)]
+    pub no_connectors: bool,
 }
 
 /// Built-in tools of a lean task. The instructions of the other built-in tools (publishing pages,
 /// scheduling, worktrees, notifications, subagents...) are read again at every call. Measured on
 /// 2026-12-01 (Claude Code 2.1.220, folder outside any repository, 3 tasks): 25,780 tokens at the
 /// start instead of 30,940 for Claude Code alone. Nothing of the user's is taken away: project
-/// rules, skills (Skill), connectors (ToolSearch, loaded on demand), permissions and deny rules.
+/// rules, skills (Skill), permissions and deny rules. Connectors: see `needs_connectors`.
 pub const LEAN_TOOLS: &[&str] = &["Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "Bash", "PowerShell", "WebFetch", "WebSearch", "Skill", "ToolSearch"];
 
 /// Expert overrides from the UI.
@@ -155,7 +158,46 @@ pub fn route(spec: &TaskSpec, settings: &Settings, overrides: &RouteOverrides) -
         plan_first: !spec.direct && matches!(size, TaskSize::Large | TaskSize::Huge),
         // Large tasks keep everything: subagents and task lists can help them.
         lean: settings.lean && !matches!(size, TaskSize::Large | TaskSize::Huge),
+        no_connectors: settings.connectors_when_needed && !needs_connectors(spec),
     }
+}
+
+/// Names of services people connect to Claude, the same in every language, and the word
+/// "connector" in the 10 languages of the app. A safety net for the brief's own `connectors`.
+const SERVICE_WORDS: &[&str] = &[
+    "gmail", "outlook", "google drive", "google docs", "google sheets", "google calendar", "onedrive", "dropbox",
+    "canva", "figma", "gamma", "notion", "slack", "discord", "telegram", "hubspot", "klaviyo", "airtable", "jira",
+    "asana", "trello", "blender", "hugging face", "supabase", "cloudflare", "ahrefs", "amplitude",
+    "supermetrics", "similarweb", "perplexity", "mcp",
+];
+
+/// "connector" in the 10 languages of the app; a plural or a gendered ending may follow.
+const CONNECTOR_WORDS: &[&str] = &["connector", "connecteur", "conector", "konnektor", "konektor", "コネクタ", "커넥터", "कनेक्टर", "موصل"];
+
+/// The task may use one of the person's connectors: the brief says so, it may send messages, or
+/// it names a connected service. Whole words only, so that "mcp" is not found in "mcpherson".
+pub fn needs_connectors(spec: &TaskSpec) -> bool {
+    if spec.connectors || spec.risks.contains(&Risk::ExternalMessages) {
+        return true;
+    }
+    let mut text = [spec.title.as_str(), &spec.context, &spec.objective].join("\n");
+    for s in spec.constraints.iter().chain(&spec.deliverables) {
+        text.push('\n');
+        text.push_str(s);
+    }
+    let text = text.to_lowercase();
+    let edge = |c: Option<char>| c.map_or(true, |c| !c.is_alphanumeric());
+    let found = |w: &str, ending: bool| {
+        // Japanese, Korean, Hindi and Arabic words are not cut by spaces the same way.
+        if !w.is_ascii() {
+            return text.contains(w);
+        }
+        text.match_indices(w).any(|(i, _)| {
+            let after = text[i + w.len()..].chars().next();
+            edge(text[..i].chars().next_back()) && (edge(after) || (ending && after.is_some_and(|c| c.is_alphabetic())))
+        })
+    };
+    SERVICE_WORDS.iter().any(|w| found(w, false)) || CONNECTOR_WORDS.iter().any(|w| found(w, true))
 }
 
 /// Share of the cap from which the rest can go to a cheaper model.
@@ -220,6 +262,7 @@ mod tests {
             risks: vec![],
             direct: false,
             express: false,
+            connectors: false,
         }
     }
 
@@ -234,6 +277,35 @@ mod tests {
             for rule in r.allowed_tools.iter().chain(&r.disallowed_tools) {
                 assert!(!rule.contains(','), "{rule}");
             }
+        }
+    }
+
+    #[test]
+    fn connectors_are_loaded_only_when_the_task_needs_one() {
+        let s = Settings::default();
+        assert!(s.connectors_when_needed, "on by default");
+        let plain = spec(TaskSize::Small);
+        assert!(route(&plain, &s, &RouteOverrides::default()).no_connectors);
+        let off = Settings { connectors_when_needed: false, ..Settings::default() };
+        assert!(!route(&plain, &off, &RouteOverrides::default()).no_connectors, "the setting turns it off");
+        let mut flagged = spec(TaskSize::Small);
+        flagged.connectors = true;
+        assert!(!route(&flagged, &s, &RouteOverrides::default()).no_connectors, "the brief says so");
+        let mut messages = spec(TaskSize::Small);
+        messages.risks = vec![Risk::ExternalMessages];
+        assert!(needs_connectors(&messages));
+        let mut big = spec(TaskSize::Huge);
+        big.objective = "Build the whole app".into();
+        assert!(route(&big, &s, &RouteOverrides::default()).no_connectors, "large tasks too");
+        for text in ["Send the menu to my Gmail", "Make a poster in Canva", "Utilise mon connecteur Notion", "Usa mis conectores", "Use the MCP server", "Konnektoren nutzen", "Figma のデザイン", "Gmailのコネクタで送って"] {
+            let mut t = spec(TaskSize::Small);
+            t.objective = text.into();
+            assert!(needs_connectors(&t), "{text}");
+        }
+        for text in ["Draw on a canvas element", "A linear-gradient background", "The McPherson family bakery", "Contact: hello@example.com", "Add a calendar of events to the page"] {
+            let mut t = spec(TaskSize::Small);
+            t.objective = text.into();
+            assert!(!needs_connectors(&t), "{text}");
         }
     }
 

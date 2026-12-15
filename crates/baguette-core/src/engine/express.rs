@@ -130,6 +130,7 @@ pub fn plan(request: &str, dir: &Path) -> Option<TaskSpec> {
         risks: vec![],
         direct: true,
         express: true,
+        connectors: false,
     })
 }
 
@@ -161,6 +162,7 @@ pub fn follow_up(request: &str, parent: &TaskSpec, dir: &Path) -> Option<TaskSpe
         risks: vec![],
         direct: true,
         express: true,
+        connectors: false,
     })
 }
 

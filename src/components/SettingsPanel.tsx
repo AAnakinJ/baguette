@@ -280,6 +280,12 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
             <span>{name("settings.lean")}</span>
           </label>
         </Explained>
+        <Explained t={t} name={name("settings.connectors")} help={t("settings.connectorsHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.connectors_when_needed ?? true} onChange={(e) => set("connectors_when_needed", e.target.checked)} />
+            <span>{name("settings.connectors")}</span>
+          </label>
+        </Explained>
       </Card>
 
       <Card title={name("settings.irreversible")}>

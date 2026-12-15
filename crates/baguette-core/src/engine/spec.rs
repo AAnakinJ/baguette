@@ -25,6 +25,10 @@ pub struct TaskSpec {
     /// tests only. Implies `direct`.
     #[serde(default)]
     pub express: bool,
+    /// The task needs a service the person connected to Claude (mailbox, calendar, online files,
+    /// design tools...). Otherwise their connectors are not loaded (see `routing::needs_connectors`).
+    #[serde(default)]
+    pub connectors: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

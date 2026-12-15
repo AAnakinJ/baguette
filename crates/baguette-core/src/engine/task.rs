@@ -562,6 +562,8 @@ impl<'a> Pipeline<'a> {
         // A session keeps the tools it started with: changing them would throw its cache away.
         if let Some(parent) = t.parent_id.as_deref().and_then(|id| self.load(id).ok()).and_then(|p| p.route) {
             route.lean = parent.lean;
+            // Connectors already loaded stay loaded; a correction that needs one gets them.
+            route.no_connectors &= parent.no_connectors;
         }
         let model_id = self.price_model(&route.model);
         // Until Baguette has measured tasks of its own, what the person's history says.
@@ -641,6 +643,7 @@ impl<'a> Pipeline<'a> {
         inv.short_cache = !resume.as_deref().is_some_and(|r| r.ends_with(".jsonl"));
         inv.resume_session = resume;
         inv.partial_messages = true;
+        inv.no_connectors = route.no_connectors;
         if route.lean {
             inv.tools = Some(routing::LEAN_TOOLS.iter().map(|t| t.to_string()).collect());
         }
@@ -919,6 +922,7 @@ impl<'a> Pipeline<'a> {
         // Also when the brief was written before the parent was known (full preparation).
         if let (Some(route), Some(parent)) = (t.route.as_mut(), parent.route.as_ref()) {
             route.lean = parent.lean;
+            route.no_connectors &= parent.no_connectors;
         }
         self.save(&t)?;
         Ok(t)

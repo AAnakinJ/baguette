@@ -103,6 +103,10 @@ pub struct Settings {
     pub express: bool,
     /// Lean context: small and medium tasks load only the built-in tools they can use.
     pub lean: bool,
+    /// The person's connectors (MCP servers, claude.ai connectors) are loaded only for the tasks
+    /// that need one. Measured on 2026-12-15 (Claude Code 2.1.335, the owner's connectors, 3 runs
+    /// each side): about half the cost of a small task.
+    pub connectors_when_needed: bool,
     /// With an API key: each request can be marked "not urgent", and the steps that allow it are
     /// then deferred (half price, up to an hour longer). Off: nothing is ever deferred.
     pub batch: bool,
@@ -137,6 +141,7 @@ impl Default for Settings {
             cheaper_near_cap: false,
             express: true,
             lean: true,
+            connectors_when_needed: true,
             batch: false,
             daily_week_pct: None,
             notify: true,

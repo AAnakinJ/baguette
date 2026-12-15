@@ -30,6 +30,6 @@ site/dist/
 site/legal.local.json
 
 
-# Public copy of the repository (separate git history), see scripts/publish.mjs
+# Public copy of the repository (separate git history).
 publish/
 
