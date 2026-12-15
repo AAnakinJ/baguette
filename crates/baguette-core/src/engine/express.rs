@@ -131,6 +131,7 @@ pub fn plan(request: &str, dir: &Path) -> Option<TaskSpec> {
         direct: true,
         express: true,
         connectors: false,
+        skills: false,
     })
 }
 
@@ -163,6 +164,7 @@ pub fn follow_up(request: &str, parent: &TaskSpec, dir: &Path) -> Option<TaskSpe
         direct: true,
         express: true,
         connectors: false,
+        skills: false,
     })
 }
 

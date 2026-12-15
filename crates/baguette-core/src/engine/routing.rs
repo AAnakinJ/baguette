@@ -27,6 +27,10 @@ pub struct Route {
     /// None of the person's connectors are loaded (`--strict-mcp-config`): see `needs_connectors`.
     #[serde(default)]
     pub no_connectors: bool,
+    /// A lean task starts without the Skill tool, so without the list of every skill the person
+    /// has installed (see `needs_skills`). Skills of the project itself keep it.
+    #[serde(default)]
+    pub no_skills: bool,
 }
 
 /// Built-in tools of a lean task. The instructions of the other built-in tools (publishing pages,
@@ -159,6 +163,7 @@ pub fn route(spec: &TaskSpec, settings: &Settings, overrides: &RouteOverrides) -
         // Large tasks keep everything: subagents and task lists can help them.
         lean: settings.lean && !matches!(size, TaskSize::Large | TaskSize::Huge),
         no_connectors: settings.connectors_when_needed && !needs_connectors(spec),
+        no_skills: settings.skills_when_needed && !needs_skills(spec),
     }
 }
 
@@ -174,12 +179,30 @@ const SERVICE_WORDS: &[&str] = &[
 /// "connector" in the 10 languages of the app; a plural or a gendered ending may follow.
 const CONNECTOR_WORDS: &[&str] = &["connector", "connecteur", "conector", "konnektor", "konektor", "コネクタ", "커넥터", "कनेक्टर", "موصل"];
 
+/// "skill" in the 10 languages of the app.
+const SKILL_WORDS: &[&str] = &["skill", "compétence", "スキル", "스킬", "स्किल", "مهار"];
+
+/// A ready-made skill may help: the brief says so, or the request speaks of skills.
+pub fn needs_skills(spec: &TaskSpec) -> bool {
+    spec.skills || mentions(spec, &[], SKILL_WORDS)
+}
+
 /// The task may use one of the person's connectors: the brief says so, it may send messages, or
 /// it names a connected service. Whole words only, so that "mcp" is not found in "mcpherson".
 pub fn needs_connectors(spec: &TaskSpec) -> bool {
-    if spec.connectors || spec.risks.contains(&Risk::ExternalMessages) {
-        return true;
-    }
+    spec.connectors || spec.risks.contains(&Risk::ExternalMessages) || mentions(spec, SERVICE_WORDS, CONNECTOR_WORDS)
+}
+
+/// The brief names one of the person's connectors (their names as Claude Code lists them, 3
+/// letters at least, whole words).
+pub fn names_one_of(spec: &TaskSpec, names: &[String]) -> bool {
+    let words: Vec<String> = names.iter().map(|n| n.trim().to_lowercase()).filter(|n| n.chars().count() >= 3).collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    mentions(spec, &words, &[])
+}
+
+/// The brief names one of `exact` (whole words), or one of `stems` (a word that starts so).
+fn mentions(spec: &TaskSpec, exact: &[&str], stems: &[&str]) -> bool {
     let mut text = [spec.title.as_str(), &spec.context, &spec.objective].join("\n");
     for s in spec.constraints.iter().chain(&spec.deliverables) {
         text.push('\n');
@@ -197,7 +220,7 @@ pub fn needs_connectors(spec: &TaskSpec) -> bool {
             edge(text[..i].chars().next_back()) && (edge(after) || (ending && after.is_some_and(|c| c.is_alphabetic())))
         })
     };
-    SERVICE_WORDS.iter().any(|w| found(w, false)) || CONNECTOR_WORDS.iter().any(|w| found(w, true))
+    exact.iter().any(|w| found(w, false)) || stems.iter().any(|w| found(w, true))
 }
 
 /// Share of the cap from which the rest can go to a cheaper model.
@@ -263,6 +286,7 @@ mod tests {
             direct: false,
             express: false,
             connectors: false,
+            skills: false,
         }
     }
 
@@ -307,6 +331,38 @@ mod tests {
             t.objective = text.into();
             assert!(!needs_connectors(&t), "{text}");
         }
+    }
+
+    #[test]
+    fn the_person_s_own_connectors_are_known_by_name() {
+        let names = vec!["Stripe".to_string(), "sentry".to_string(), "x".to_string()];
+        let mut t = spec(TaskSize::Small);
+        t.objective = "Check the last Stripe payments".into();
+        assert!(names_one_of(&t, &names));
+        t.objective = "A page about stripes and a sentryman".into();
+        assert!(!names_one_of(&t, &names), "whole words");
+        t.objective = "x marks the spot".into();
+        assert!(!names_one_of(&t, &names), "too short to mean anything");
+    }
+
+    #[test]
+    fn skills_are_offered_only_when_one_may_help() {
+        let s = Settings::default();
+        assert!(s.skills_when_needed, "on by default");
+        assert!(route(&spec(TaskSize::Small), &s, &RouteOverrides::default()).no_skills);
+        let off = Settings { skills_when_needed: false, ..Settings::default() };
+        assert!(!route(&spec(TaskSize::Small), &off, &RouteOverrides::default()).no_skills);
+        let mut flagged = spec(TaskSize::Small);
+        flagged.skills = true;
+        assert!(needs_skills(&flagged), "the brief says so");
+        for text in ["Use my pdf skill", "Utilise mes compétences", "スキルを使って"] {
+            let mut t = spec(TaskSize::Small);
+            t.objective = text.into();
+            assert!(needs_skills(&t), "{text}");
+        }
+        let mut t = spec(TaskSize::Small);
+        t.objective = "A page for my bakery".into();
+        assert!(!needs_skills(&t));
     }
 
     #[test]

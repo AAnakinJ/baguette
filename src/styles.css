@@ -2011,3 +2011,72 @@ ul.conv-files .mono {
   border-radius: var(--radius-sm);
   gap: 0.6rem;
 }
+
+/* Spending: one column per month, then lists with a bar for each share. */
+.spend-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.6rem;
+  align-items: end;
+}
+.spend-month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  text-align: center;
+}
+.spend-col {
+  width: 100%;
+  max-width: 3rem;
+  height: 7rem;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 4px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.spend-col span {
+  display: block;
+  width: 100%;
+  background: var(--text);
+  opacity: 0.45;
+}
+.spend-month.current .spend-col span {
+  opacity: 1;
+}
+.spend-month.current > .muted {
+  color: var(--text);
+  font-weight: 600;
+}
+.spend-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+@media (max-width: 640px) {
+  .spend-months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* The month has reached the spending alert. */
+.spend b.warn-text {
+  color: var(--warn);
+}
+
+/* Connectors: one line each, actions on the right. */
+.connector-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.connector-list .row {
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}

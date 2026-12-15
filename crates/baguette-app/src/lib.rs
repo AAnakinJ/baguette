@@ -4,7 +4,7 @@
 //! Errors cross the boundary as `{ code, message }` (message redacted, code translated by the UI).
 
 use baguette_core::budget::Spent;
-use baguette_core::claude::{auth, conversations, history, locate, AuthEnv, ConnectionMode, Event, RateLimitHook, Runner};
+use baguette_core::claude::{auth, conversations, history, locate, mcp, AuthEnv, ConnectionMode, Event, RateLimitHook, Runner};
 use baguette_core::engine::grill::Answer;
 use baguette_core::engine::{freelance, night};
 use baguette_core::licence;
@@ -15,7 +15,7 @@ use baguette_core::entitlements::{Entitlements, Plan};
 use baguette_core::error::ErrorPayload;
 use baguette_core::secrets::{self, Secret, SecretStore};
 use baguette_core::settings::{Settings, SubscriptionPlan};
-use baguette_core::store::{MemoryItem, Project, Store};
+use baguette_core::store::{MemoryItem, Project, Spending, Store};
 use baguette_core::{product, usage, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -599,6 +599,45 @@ pub fn task_get(state: &AppState, task_id: String) -> CmdResult<TaskRecord> {
     sync_pipeline(state, |p| p.load(&task_id))
 }
 
+/// The folder a project's connectors are read in (its own come with it), or the home folder.
+fn connector_folder(state: &AppState, project_id: Option<&str>) -> CmdResult<PathBuf> {
+    match project_id {
+        Some(id) => Ok(PathBuf::from(state.store.get_project(id).map_err(fail)?.path)),
+        None => home_dir().ok_or_else(|| fail(Error::NotFound("home folder".into()))),
+    }
+}
+
+/// The person's connectors, checked by Claude Code (a few seconds). Their names are kept so that
+/// a request naming one keeps the connectors (see `routing::names_one_of`).
+pub async fn connectors_list(state: &AppState, project_id: Option<String>) -> CmdResult<Vec<mcp::Connector>> {
+    let bin = locate::find_claude().ok_or(Error::ClaudeNotFound).map_err(fail)?;
+    let list = mcp::list(&bin, &connector_folder(state, project_id.as_deref())?).await.map_err(fail)?;
+    let names: Vec<String> = list.iter().map(|c| c.label.clone()).collect();
+    state.store.set_connector_names(&names).map_err(fail)?;
+    Ok(list)
+}
+
+pub async fn connector_add(state: &AppState, project_id: Option<String>, name: String, url: String, scope: mcp::Scope) -> CmdResult<()> {
+    let bin = locate::find_claude().ok_or(Error::ClaudeNotFound).map_err(fail)?;
+    mcp::add(&bin, &connector_folder(state, project_id.as_deref())?, name.trim(), url.trim(), scope).await.map_err(fail)
+}
+
+pub async fn connector_remove(state: &AppState, project_id: Option<String>, name: String) -> CmdResult<()> {
+    let bin = locate::find_claude().ok_or(Error::ClaudeNotFound).map_err(fail)?;
+    mcp::remove(&bin, &connector_folder(state, project_id.as_deref())?, &name).await.map_err(fail)
+}
+
+/// Opens the service's sign-in page (Claude Code does it) and waits for the person.
+pub async fn connector_sign_in(state: &AppState, project_id: Option<String>, name: String) -> CmdResult<()> {
+    let bin = locate::find_claude().ok_or(Error::ClaudeNotFound).map_err(fail)?;
+    mcp::sign_in(&bin, &connector_folder(state, project_id.as_deref())?, &name).await.map_err(fail)
+}
+
+/// Where the money went: the last 6 months, and this month by project, model and step.
+pub fn spending(state: &AppState) -> CmdResult<Spending> {
+    state.store.spending(6).map_err(fail)
+}
+
 pub fn task_list(state: &AppState, project_id: Option<String>) -> CmdResult<Vec<TaskRecord>> {
     sync_pipeline(state, |p| p.list(project_id.as_deref(), 100))
 }
@@ -625,7 +664,7 @@ fn emitter(state: &AppState) -> impl FnMut(LiveEvent) + Send {
 #[derive(Serialize, Clone)]
 struct Notice {
     /// "task_done", "task_failed", "answered", "waiting_sent", "waiting_failed", "night_done",
-    /// "prepared".
+    /// "prepared", "spend_alert" (the title is then the month's spending in USD).
     kind: &'static str,
     /// The request, in the person's words.
     title: String,
@@ -636,11 +675,28 @@ struct Notice {
 fn notify(state: &AppState, kind: &'static str, title: &str, project_id: Option<&str>, task_id: Option<&str>) {
     let title: String = title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
     state.emit("notice", Notice { kind, title, project_id: project_id.map(str::to_string), task_id: task_id.map(str::to_string) });
+    if kind != "spend_alert" {
+        notify_spending(state);
+    }
+}
+
+/// The month's spending reached the amount chosen in the settings: said once a month.
+fn notify_spending(state: &AppState) {
+    let alert = state.store.load_settings().ok().and_then(|s| s.spend_alert_usd);
+    if let Ok(Some(spent)) = state.store.spend_alert_due(alert) {
+        notify(state, "spend_alert", &format!("{spent:.4}"), None, None);
+    }
 }
 
 /// After a run: done, or failed (a stopped run was stopped by the person: nothing to say).
 fn notify_run(state: &AppState, r: &Result<TaskRecord, Error>) {
-    let Ok(t) = r else { return };
+    let Ok(t) = r else {
+        notify_spending(state);
+        return;
+    };
+    if t.status == TaskStatus::Stopped {
+        notify_spending(state);
+    }
     let kind = match (t.kind, t.status) {
         (_, TaskStatus::Stopped) => return,
         (TaskKind::Question, _) => "answered",
@@ -997,6 +1053,37 @@ pub async fn skills_install_suggested(state: &AppState, project_id: String, ids:
     Ok(out)
 }
 
+/// Skills for a name or a GitHub link, from the repositories Baguette knows and public GitHub.
+pub async fn skill_find(state: &AppState, query: String) -> CmdResult<Vec<baguette_core::skillhub::Found>> {
+    let found = baguette_core::skillhub::find(&baguette_core::skillhub::Curl, &query).await.map_err(|e| {
+        let mut p = fail(e);
+        // Its own words: GitHub out of reach, or a link that is not a GitHub one.
+        if let Some(code) = ["github_unreachable", "skill_link", "skill_query"].into_iter().find(|c| p.message.contains(c)) {
+            p.code = code.into();
+        }
+        p
+    })?;
+    let _ = state.store.set_value(SKILLS_FOUND, &serde_json::to_string(&found).unwrap_or_default());
+    Ok(found)
+}
+
+const SKILLS_FOUND: &str = "skills.found";
+
+/// The skills the last search found (for the terminal's `skills get <n>`).
+pub fn skills_found(state: &AppState) -> Vec<baguette_core::skillhub::Found> {
+    state.store.get_value(SKILLS_FOUND).ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
+}
+
+/// Installs a found skill in the project (or for every project), after the antivirus.
+pub async fn skill_install_found(state: &AppState, project_id: Option<String>, found: baguette_core::skillhub::Found) -> CmdResult<baguette_core::skillhub::Outcome> {
+    let settings = state.store.load_settings().map_err(fail)?;
+    let root = match project_id {
+        Some(id) => PathBuf::from(state.store.get_project(&id).map_err(fail)?.path),
+        None => home_dir().ok_or_else(|| fail(Error::NotFound("home folder".into())))?,
+    };
+    Ok(baguette_core::skillhub::install_found(&baguette_core::skillhub::Curl, &found, &root, settings.skill_policy).await)
+}
+
 // ---------- Phase 4: screenshots, night pilot, freelance ----------
 
 /// Returns a screenshot as a data URL. Only PNG files inside the app's screens folder.
@@ -1317,6 +1404,11 @@ commands! {
     now task_edit_prompt(task_id, prompt);
     now task_get(task_id);
     now task_list(project_id);
+    now spending();
+    wait connectors_list(project_id);
+    wait connector_add(project_id, name, url, scope);
+    wait connector_remove(project_id, name);
+    wait connector_sign_in(project_id, name);
     wait task_run(task_id);
     wait task_retry(task_id);
     wait task_verify(task_id);
@@ -1335,6 +1427,8 @@ commands! {
     now skill_install(path, project_id);
     now skills_suggested(project_id);
     wait skills_install_suggested(project_id, ids);
+    wait skill_find(query);
+    wait skill_install_found(project_id, found);
     now task_screenshot(path);
     now batch_hurry(key);
     now night_get();

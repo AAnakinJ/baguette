@@ -132,7 +132,7 @@ fn excerpt(line: &str) -> String {
     }
 }
 
-fn frontmatter_field(md: &str, field: &str) -> String {
+pub fn frontmatter_field(md: &str, field: &str) -> String {
     let mut lines = md.lines();
     if lines.next().map(str::trim) != Some("---") {
         return String::new();

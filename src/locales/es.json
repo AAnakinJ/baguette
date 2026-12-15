@@ -17,7 +17,9 @@
     "settings": "Ajustes",
     "health": "Estado",
     "skills": "Skills",
+    "connectors": "Conectores",
     "night": "Noche",
+    "spending": "Gastos",
     "client": "Cliente"
   },
   "mode": {
@@ -252,6 +254,8 @@
     "perTask": "Por tarea",
     "perDay": "Por día",
     "perMonth": "Por mes",
+    "spendAlert": "Alerta de gastos mensual",
+    "spendAlertHelp": "Baguette te avisa una vez al mes cuando los gastos del mes llegan a este importe. No detiene nada: para detener, usa el tope mensual. Vacío: sin alerta.",
     "noCap": "Sin límite",
     "proOnly": "Pro",
     "irreversible": "Acciones irreversibles",
@@ -274,9 +278,11 @@
     "express": "Vía exprés para peticiones pequeñas y precisas",
     "expressHelp": "Cuando una petición nombra código (una función, un archivo, un comando) y el proyecto tiene tests, Baguette se salta la preparación y verifica el resultado solo con los tests del proyecto. Las correcciones («Continuar esta tarea») también van directamente a la misma sesión.",
     "lean": "Contexto ligero",
-    "leanHelp": "Las tareas pequeñas y medianas cargan solo las herramientas integradas de Claude Code que pueden usar. Se conservan las reglas del proyecto, tus skills y tus permisos.",
+    "leanHelp": "Las tareas pequeñas y medianas cargan solo las herramientas integradas de Claude Code que pueden usar. Se conservan las reglas del proyecto y tus permisos.",
     "connectors": "Conectores solo cuando hacen falta",
     "connectorsHelp": "Tus conectores (Gmail, Canva, tu calendario…) solo se cargan para las peticiones que necesitan uno. Las demás tareas empiezan más ligeras y cuestan menos, sobre todo si tienes muchos conectores. Desmárcalo para cargarlos siempre.",
+    "skillsNeeded": "Skills solo cuando hacen falta",
+    "skillsNeededHelp": "Las tareas pequeñas y medianas solo ven tus skills instaladas cuando una puede ayudar (archivos Word o PDF, imágenes, 3D, una plataforma concreta…) o cuando el proyecto tiene las suyas. Las demás tareas empiezan mucho más ligeras y cuestan menos, sobre todo si tienes muchas skills. Desmárcalo para ofrecerlas siempre.",
     "fallback": "Modelo de respaldo",
     "fallbackHelp": "Si el modelo elegido está saturado o no disponible, responde un modelo un nivel más barato en lugar de fallar la tarea (Opus → Sonnet, Sonnet → Haiku). El modelo elegido se vuelve a intentar en cada paso. No cuesta nada más; el informe dice cuándo ocurrió.",
     "unsaved": "Cambios sin guardar",
@@ -324,7 +330,10 @@
     "json": "Error de datos.",
     "database": "Error de la base de datos local.",
     "unknown": "Algo salió mal.",
-    "daily_limit": "La parte de hoy del límite semanal está usada. Pon la solicitud en espera o cambia el límite en Ajustes."
+    "daily_limit": "La parte de hoy del límite semanal está usada. Pon la solicitud en espera o cambia el límite en Ajustes.",
+    "github_unreachable": "GitHub no responde ahora o se alcanzó su límite de búsquedas de esta hora. Inténtalo más tarde o pega el enlace de GitHub del skill.",
+    "skill_link": "No es un enlace de GitHub a un repositorio o a una de sus carpetas.",
+    "skill_query": "Escribe al menos una palabra de dos letras o más."
   },
   "health": {
     "title": "Estado",
@@ -469,7 +478,20 @@
       "fix-3d-physics-collisions": "Arregla colisiones, triggers y raycasts en 3D.",
       "create-ui": "Crea menús, HUD y ventanas del editor de Unity."
     },
-    "policyHelp": "La nota de confianza que un skill debe alcanzar para instalarse. Estricto rechaza más; Abierto acepta skills que conviene mirar de cerca."
+    "policyHelp": "La nota de confianza que un skill debe alcanzar para instalarse. Estricto rechaza más; Abierto acepta skills que conviene mirar de cerca.",
+    "find": {
+      "title": "Añadir cualquier skill",
+      "intro": "Escribe el nombre de un skill o pega un enlace de GitHub. Baguette busca en las colecciones que ya conoce y luego en GitHub público, y te muestra lo que encontró. El que elijas se descarga en una versión fija y el antivirus lo lee antes de instalarlo.",
+      "placeholder": "p. ej. facturas, o https://github.com/autor/repo",
+      "search": "Buscar",
+      "searching": "Buscando en GitHub…",
+      "none": "No se encontró nada. Prueba otro nombre o pega el enlace de GitHub del skill.",
+      "known": "colección conocida",
+      "noLicense": "sin licencia indicada",
+      "installing": "Descargando y comprobando…",
+      "unknownNote": "Los skills fuera de las colecciones conocidas los escribe cualquiera: el antivirus lee cada archivo, pero mira quién lo hizo antes de usarlo en trabajo real.",
+      "cliNext": "Para instalar uno: baguette skills get <número> (añade --everywhere para todos los proyectos)."
+    }
   },
   "night": {
     "title": "Piloto nocturno",
@@ -776,7 +798,77 @@
     "waiting_sent": "Solicitud en espera enviada",
     "waiting_failed": "Una solicitud en espera no pudo salir",
     "night_done": "Trabajo nocturno terminado: {{count}} tareas",
-    "prepared": "Tu petición está lista"
+    "prepared": "Tu petición está lista",
+    "spend_alert": "Alerta de gastos: {{amount}} gastados este mes"
+  },
+  "spending": {
+    "title": "Gastos",
+    "subscriptionNote": "Con una suscripción, estos importes son el valor a precio público: no los pagas aparte, pero muestran en qué se va tu límite.",
+    "alertLabel": "Alerta mensual",
+    "alert": "Se te avisará cuando este mes llegue a {{amount}}.",
+    "alertReached": "Este mes ha llegado a tu alerta de {{amount}}.",
+    "alertNone": "Ninguna alerta definida.",
+    "alertChange": "Cambiar en los ajustes",
+    "months": "Últimos 6 meses",
+    "byProject": "Este mes, por proyecto",
+    "byModel": "Este mes, por modelo",
+    "byStep": "Este mes, por etapa",
+    "step": {
+      "work": "Trabajo y preguntas",
+      "prepare": "Preparación (preguntas y pliego)",
+      "review": "Revisión"
+    },
+    "noProject": "Sin proyecto",
+    "unknownModel": "Modelo no registrado (antes de la 0.1.26)",
+    "tasks": "solicitudes: {{count}}",
+    "empty": "Nada gastado este mes."
+  },
+  "connectors": {
+    "title": "Conectores",
+    "intro": "Los servicios que Claude puede usar por ti (correo, documentos, pagos…). Baguette solo se los da a una tarea cuando los necesita.",
+    "checking": "Comprobando tus conectores…",
+    "cliHint": "baguette connectors add <nombre> <dirección> · sign-in <n> · remove <n>",
+    "origin": {
+      "account": "cuenta de claude.ai",
+      "plugin": "del plugin {{name}}",
+      "own": "añadido a Claude Code"
+    },
+    "state": {
+      "connected": "conectado",
+      "needs_sign_in": "hay que iniciar sesión",
+      "failed": "no funciona",
+      "not_configured": "sin configurar",
+      "pending": "espera tu sí en Claude Code",
+      "unknown": "estado desconocido"
+    },
+    "adding": "Añadiendo…",
+    "added": "{{name}} añadido.",
+    "signInNext": "Si el servicio lo pide: baguette connectors sign-in {{name}}",
+    "signingIn": "Tu navegador abre la página de inicio de sesión de {{name}}.",
+    "waitingBrowser": "Esperando a que inicies sesión en el navegador…",
+    "signedIn": "Sesión iniciada en {{name}}.",
+    "accountRemove": "Este conector pertenece a tu cuenta de claude.ai: se quita allí.",
+    "pluginRemove": "Este conector viene con el plugin {{name}}: se va con el plugin.",
+    "removeAsk": "¿Quitar el conector {{name}}? Las tareas ya no podrán usarlo.",
+    "removing": "Quitando…",
+    "removed": "{{name}} quitado.",
+    "add": "Añadir un conector",
+    "name": "Nombre",
+    "address": "Dirección (https://…)",
+    "scope": {
+      "project": "Solo este proyecto",
+      "everywhere": "Todos mis proyectos",
+      "account": "Mi cuenta de claude.ai (planes de pago)"
+    },
+    "trust": "Añade solo servicios que conoces y en los que confías: un conector puede leer y actuar sobre tus datos allí. Inicias sesión en la propia página del servicio; Baguette nunca ve tu contraseña.",
+    "signIn": "Iniciar sesión",
+    "remove": "Quitar",
+    "manage": "Gestionar en claude.ai",
+    "suggestions": "Sugerencias",
+    "refresh": "Volver a comprobar",
+    "empty": "Aún no hay conectores.",
+    "badName": "Un nombre de letras, cifras, - o _ (40 como máximo).",
+    "badAddress": "Una dirección que empiece por https://."
   },
   "thread": {
     "title": "Todo el hilo",
@@ -838,12 +930,14 @@
       "timeline": "Volver a un estado anterior del proyecto",
       "waiting": "Las peticiones que esperan a tus límites",
       "night": "Encadenar varias tareas por la noche",
-      "skills": "Skills sugeridas y control de una skill antes de instalarla",
+      "skills": "Skills sugeridas y control de una skill antes de instalarla; buscar cualquier skill en GitHub",
+      "connectors": "Tus conectores: verlos, añadir, quitar, iniciar sesión",
       "client": "Tu cliente: precio, tarifa, resumen del mes",
       "settings": "Ver, entender y cambiar los ajustes",
       "connect": "Conectar Claude: suscripción o clave API",
       "health": "Comprobar la instalación y repararla",
       "status": "Conexión, gasto, límites de uso",
+      "spending": "En qué se va el dinero: por mes, por proyecto, por modelo",
       "licence": "Tu licencia",
       "update": "Instalar la última versión",
       "feedback": "Dar tu opinión",
@@ -870,6 +964,7 @@
       "express": "Fast path: sin llamada previa, solo la suite de tests",
       "lean": "Conjunto de herramientas reducido (--tools)",
       "connectors": "Servidores MCP bajo demanda (--strict-mcp-config)",
+      "skillsNeeded": "Herramienta Skill bajo demanda (--tools sin Skill)",
       "fallback": "Modelo de respaldo (--fallback-model)",
       "irreversible": "Reglas de denegación (--disallowedTools)",
       "allowGitPush": "Permitir git push, gh release create…",

@@ -68,6 +68,7 @@ fn brief_rules(lang: &str, mode: UiMode) -> String {
 - size: tiny (a few lines), small (one file or a small feature), medium (several files), large (a full feature or a small app), huge (a complete product or a large refactor).
 - risks: irreversible actions the task might require, among: delete_files, git_push, deploy, publish_package, payment, external_messages, database_migration. Empty list if none.
 - connectors: true only when the task needs a service the user connected to Claude, outside this folder: their mailbox, calendar, online documents or drives, design tools such as Canva or Figma, a team chat, a CRM, a 3D app... false when everything happens in the project's files, the terminal and the public web.
+- skills: true when a ready-made skill would clearly help with this task: office documents (Word, Excel, PowerPoint), PDF files, images, art or video, 3D, a game engine, or a named platform or service (Unity, Blender, Cloudflare...), or when the user mentions a skill. false for ordinary code, web pages and text.
 
 Scope and accuracy rules (they matter more than anything else):
 - Everything the user answered must appear in the brief, word for word when it is a fact (name, number, address, price, colour code) and as a constraint when it is a wish or a refusal.
@@ -436,6 +437,7 @@ mod tests {
             direct: false,
             express: false,
             connectors: false,
+            skills: false,
         }
     }
 

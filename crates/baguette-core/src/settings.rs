@@ -110,6 +110,11 @@ pub struct Settings {
     /// When the chosen model is busy or unavailable, the model one step cheaper answers instead
     /// of the task failing (Claude Code's `--fallback-model`).
     pub fallback_model: bool,
+    /// Small and medium tasks get the Skill tool, and so the list of every installed skill, only
+    /// when one may help or the project has its own. Measured on 2026-12-15 (Claude Code 2.1.335,
+    /// the owner's 122 skills, 3 runs each side): 26,000 tokens at the start instead of 14,000, and
+    /// about 44 to 63 % of the cost of a small task.
+    pub skills_when_needed: bool,
     /// With an API key: each request can be marked "not urgent", and the steps that allow it are
     /// then deferred (half price, up to an hour longer). Off: nothing is ever deferred.
     pub batch: bool,
@@ -118,6 +123,9 @@ pub struct Settings {
     /// With a subscription: use at most this share of the weekly limit per day (percent).
     /// Reached, it stops new requests only; work already started goes on. None = off.
     pub daily_week_pct: Option<f64>,
+    /// A notification once a month when the month's spending reaches this amount (USD at list
+    /// price, like the caps). It stops nothing. None = off.
+    pub spend_alert_usd: Option<f64>,
     /// A desktop notification when a task finishes or a waiting request goes out, while the
     /// window is not in front.
     pub notify: bool,
@@ -146,8 +154,10 @@ impl Default for Settings {
             lean: true,
             connectors_when_needed: true,
             fallback_model: true,
+            skills_when_needed: true,
             batch: false,
             daily_week_pct: None,
+            spend_alert_usd: None,
             notify: true,
             onboarded: false,
         }

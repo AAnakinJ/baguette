@@ -144,6 +144,46 @@ fn one_command_does_it_all_for_a_program() {
 }
 
 #[test]
+fn where_the_money_went_and_the_monthly_alert() {
+    let c = Computer::new(bakery());
+    assert_eq!(c.run(&["settings", "spend-alert", "0.01"]).code, 0);
+    let first = c.run(&["run", "a site for my bakery", "--answer", "1", "--yes"]);
+    assert!(first.text.contains("Spending alert"), "{}\n{}", first.text, first.errors);
+    let again = c.run(&["run", "a second page", "--answer", "1", "--yes"]);
+    assert!(!again.text.contains("Spending alert"), "once a month: {}", again.text);
+    let s = c.json(&["spending"]);
+    assert_eq!(s["months"].as_array().unwrap().len(), 6);
+    assert!(s["month_usd"].as_f64().unwrap() > 0.2, "{s}");
+    assert_eq!(s["by_project"][0]["key"], "bakery");
+    assert_eq!(s["by_project"][0]["tasks"], 2);
+    assert!(s["by_model"].as_array().unwrap().iter().all(|l| l["key"].as_str().is_some_and(|k| k.starts_with("claude-"))), "every line knows its model: {s}");
+    let text = c.run(&["spending"]).text;
+    assert!(text.contains("This month, by model") && text.contains("has reached your alert"), "{text}");
+}
+
+#[test]
+fn connectors_without_opening_claude_code() {
+    let c = Computer::new(bakery());
+    let names = |c: &Computer| c.json(&["connectors"]).as_array().unwrap().iter().map(|x| format!("{}={}", x["label"].as_str().unwrap(), x["state"].as_str().unwrap())).collect::<Vec<_>>();
+    assert_eq!(names(&c), ["Gmail=connected"]);
+    // Checked before Claude Code sees them.
+    assert_ne!(c.run(&["connectors", "add", "--scope", "https://x.example/mcp"]).code, 0);
+    assert_eq!(c.run(&["connectors", "add", "evil", "http://example.com/mcp"]).code, 1);
+    assert_eq!(c.run(&["connectors", "add", "stripe", "https://mcp.stripe.com"]).code, 0);
+    assert_eq!(names(&c), ["Gmail=connected", "stripe=needs_sign_in"]);
+    assert_eq!(c.run(&["connectors", "sign-in", "stripe"]).code, 0);
+    assert_eq!(names(&c), ["Gmail=connected", "stripe=connected"]);
+    // The account's connectors are removed on claude.ai; ours only with a yes.
+    assert!(c.run(&["connectors", "remove", "1"]).text.contains("claude.ai/settings/connectors"));
+    assert_eq!(c.run(&["connectors", "remove", "2"]).code, 1);
+    assert_eq!(c.run(&["connectors", "remove", "2", "--yes"]).code, 0);
+    assert_eq!(names(&c), ["Gmail=connected"]);
+    let log = std::fs::read_to_string(c.project().join(".fake-claude-mcp.log")).unwrap();
+    assert!(log.contains(r#"["add","--transport","http","--scope","local","stripe","https://mcp.stripe.com"]"#), "{log}");
+    assert!(!log.contains("evil") && !log.contains("Gmail\",\"remove"), "{log}");
+}
+
+#[test]
 fn a_quote_alone_starts_nothing() {
     let c = Computer::new(bakery());
     assert_eq!(c.run(&["run", "a site", "--answer", "1", "--quote"]).code, 0);

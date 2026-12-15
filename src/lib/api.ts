@@ -1,6 +1,6 @@
 // Calls into the Rust backend. Outside Tauri (plain browser preview, UI tests) a mock
 // backend answers instead, so every screen can be shown without Claude Code.
-import type { Answer, ApiError, AppStatus, DoctorItem, ScanReport, Snapshot, LiveEvent, ClientQuote, Conversation, ConversationsView, ConvMeta, SearchHit, FreelanceProfile, LicenceView, RefreshRequest, Statement, MemoryItem, NightOptions, NightReport, NightView, PastProject, Project, ProjectView, RouteOverrides, Settings, TaskRecord, WaitWhen, WaitingView, SkillSuggestion, SkillOutcome } from "./types";
+import type { Answer, ApiError, AppStatus, DoctorItem, ScanReport, Snapshot, LiveEvent, ClientQuote, Conversation, ConversationsView, ConvMeta, SearchHit, FreelanceProfile, LicenceView, RefreshRequest, Statement, MemoryItem, NightOptions, NightReport, NightView, PastProject, Project, ProjectView, RouteOverrides, Settings, TaskRecord, WaitWhen, WaitingView, SkillSuggestion, SkillOutcome, Spending, Connector, ConnectorScope, FoundSkill } from "./types";
 import { mock } from "./mock";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -72,6 +72,11 @@ export const api = {
   taskEditPrompt: (taskId: string, prompt: string) => call<TaskRecord>("task_edit_prompt", { taskId, prompt }),
   taskGet: (taskId: string) => call<TaskRecord>("task_get", { taskId }),
   taskList: (projectId: string | null) => call<TaskRecord[]>("task_list", { projectId }),
+  spending: () => call<Spending>("spending"),
+  connectorsList: (projectId: string | null) => call<Connector[]>("connectors_list", { projectId }),
+  connectorAdd: (projectId: string | null, name: string, url: string, scope: ConnectorScope) => call<void>("connector_add", { projectId, name, url, scope }),
+  connectorRemove: (projectId: string | null, name: string) => call<void>("connector_remove", { projectId, name }),
+  connectorSignIn: (projectId: string | null, name: string) => call<void>("connector_sign_in", { projectId, name }),
   taskRun: (taskId: string) => call<TaskRecord>("task_run", { taskId }),
   taskRetry: (taskId: string) => call<TaskRecord>("task_retry", { taskId }),
   taskVerify: (taskId: string) => call<TaskRecord>("task_verify", { taskId }),
@@ -103,6 +108,8 @@ export const api = {
   timelineList: (projectId: string) => call<Snapshot[]>("timeline_list", { projectId }),
   timelineRestore: (projectId: string, snapshotId: string) => call<string>("timeline_restore", { projectId, snapshotId }),
   skillScan: (path: string) => call<ScanReport>("skill_scan", { path }),
+  skillFind: (query: string) => call<FoundSkill[]>("skill_find", { query }),
+  skillInstallFound: (projectId: string | null, found: FoundSkill) => call<SkillOutcome>("skill_install_found", { projectId, found }),
   skillInstall: (path: string, projectId: string | null) => call<string>("skill_install", { path, projectId }),
   skillsSuggested: (projectId: string) => call<SkillSuggestion[]>("skills_suggested", { projectId }),
   skillsInstallSuggested: (projectId: string, ids: string[]) => call<SkillOutcome[]>("skills_install_suggested", { projectId, ids }),

@@ -17,7 +17,9 @@
     "settings": "設定",
     "health": "状態",
     "skills": "スキル",
+    "connectors": "コネクタ",
     "night": "夜間",
+    "spending": "支出",
     "client": "クライアント"
   },
   "mode": {
@@ -252,6 +254,8 @@
     "perTask": "タスクごと",
     "perDay": "1 日あたり",
     "perMonth": "1 か月あたり",
+    "spendAlert": "月間支出アラート",
+    "spendAlertHelp": "今月の支出がこの金額に達すると、Baguette が月に一度お知らせします。何も止めません。止めるには月間上限を使ってください。空欄：アラートなし。",
     "noCap": "上限なし",
     "proOnly": "Pro",
     "irreversible": "取り消せない操作",
@@ -274,9 +278,11 @@
     "express": "小さく具体的な依頼にはエクスプレスを使う",
     "expressHelp": "依頼にコード（関数、ファイル、コマンド）が含まれ、プロジェクトにテストがある場合、Baguette は準備を省き、プロジェクトのテストだけで結果を確認します。修正（「このタスクを続ける」）も同じセッションに直接送られます。",
     "lean": "軽量コンテキスト",
-    "leanHelp": "小・中規模のタスクは、使う可能性のある Claude Code 組み込みツールだけを読み込みます。プロジェクトのルール、スキル、権限はそのままです。",
+    "leanHelp": "小・中規模のタスクは、使う可能性のある Claude Code 組み込みツールだけを読み込みます。プロジェクトのルールと権限はそのままです。",
     "connectors": "コネクタは必要なときだけ",
     "connectorsHelp": "コネクタ（Gmail、Canva、カレンダーなど）は、必要な依頼のときだけ読み込みます。ほかのタスクは軽く始まり、費用も下がります。コネクタが多いほど効果が大きくなります。常に読み込むにはチェックを外してください。",
+    "skillsNeeded": "スキルは必要なときだけ",
+    "skillsNeededHelp": "小・中規模のタスクでは、役立ちそうなとき（Word や PDF ファイル、画像、3D、特定のプラットフォームなど）やプロジェクト独自のスキルがあるときだけ、インストール済みのスキルを使えます。ほかのタスクはずっと軽く始まり、費用も下がります。スキルが多いほど効果が大きくなります。常に使えるようにするにはチェックを外してください。",
     "fallback": "予備のモデル",
     "fallbackHelp": "選んだモデルが混雑していたり使えなかったりするとき、タスクを失敗させずに一段安いモデルが代わりに答えます（Opus → Sonnet、Sonnet → Haiku）。選んだモデルは各ステップで再び試されます。追加の費用はかからず、使われたときはレポートに表示されます。",
     "unsaved": "未保存の変更があります",
@@ -324,7 +330,10 @@
     "json": "データエラー。",
     "database": "ローカルデータベースのエラー。",
     "unknown": "問題が発生しました。",
-    "daily_limit": "週の上限のうち今日の割り当てを使い切りました。依頼を保留するか、設定で上限を変更してください。"
+    "daily_limit": "週の上限のうち今日の割り当てを使い切りました。依頼を保留するか、設定で上限を変更してください。",
+    "github_unreachable": "GitHub に今は接続できないか、この1時間の検索上限に達しました。しばらくしてから試すか、スキルの GitHub リンクを貼り付けてください。",
+    "skill_link": "リポジトリまたはそのフォルダーへの GitHub リンクではありません。",
+    "skill_query": "2文字以上の単語を1つ以上入力してください。"
   },
   "health": {
     "title": "状態",
@@ -469,7 +478,20 @@
       "fix-3d-physics-collisions": "3D の衝突、トリガー、レイキャストを修正します。",
       "create-ui": "Unity のメニュー、HUD、エディターウィンドウを作ります。"
     },
-    "policyHelp": "スキルをインストールするために必要な信頼スコアです。厳格はより多くを拒否し、緩和は自分でよく確認したほうがよいスキルも受け入れます。"
+    "policyHelp": "スキルをインストールするために必要な信頼スコアです。厳格はより多くを拒否し、緩和は自分でよく確認したほうがよいスキルも受け入れます。",
+    "find": {
+      "title": "好きなスキルを追加",
+      "intro": "スキルの名前を入力するか、GitHub のリンクを貼り付けてください。Baguette は既知のコレクション、次に公開 GitHub を探し、見つかったものを表示します。選んだスキルは固定バージョンでダウンロードされ、インストール前にウイルス対策が読みます。",
+      "placeholder": "例: 請求書、または https://github.com/owner/repo",
+      "search": "検索",
+      "searching": "GitHub を検索中…",
+      "none": "見つかりませんでした。別の名前を試すか、スキルの GitHub リンクを貼り付けてください。",
+      "known": "既知のコレクション",
+      "noLicense": "ライセンス記載なし",
+      "installing": "ダウンロードして確認中…",
+      "unknownNote": "既知のコレクション以外のスキルは誰でも書けます。ウイルス対策はすべてのファイルを読みますが、実際の作業に使う前に作者を確認してください。",
+      "cliNext": "インストール: baguette skills get <番号>(すべてのプロジェクトには --everywhere)。"
+    }
   },
   "night": {
     "title": "夜間パイロット",
@@ -776,7 +798,77 @@
     "waiting_sent": "待機中のリクエストを送りました",
     "waiting_failed": "待機中のリクエストを送れませんでした",
     "night_done": "夜間の作業が終わりました：{{count}} 件",
-    "prepared": "リクエストの準備ができました"
+    "prepared": "リクエストの準備ができました",
+    "spend_alert": "支出アラート：今月 {{amount}} を使いました"
+  },
+  "spending": {
+    "title": "支出",
+    "subscriptionNote": "サブスクリプションの場合、これらの金額は公開価格での値です。追加で支払うことはありませんが、利用上限がどこで使われているかがわかります。",
+    "alertLabel": "月間アラート",
+    "alert": "今月の支出が {{amount}} に達するとお知らせします。",
+    "alertReached": "今月の支出がアラートの {{amount}} に達しました。",
+    "alertNone": "アラートは設定されていません。",
+    "alertChange": "設定で変更",
+    "months": "過去6か月",
+    "byProject": "今月・プロジェクト別",
+    "byModel": "今月・モデル別",
+    "byStep": "今月・段階別",
+    "step": {
+      "work": "作業と質問",
+      "prepare": "準備（質問と指示書）",
+      "review": "レビュー"
+    },
+    "noProject": "プロジェクトなし",
+    "unknownModel": "モデル未記録（0.1.26 より前）",
+    "tasks": "依頼数: {{count}}",
+    "empty": "今月の支出はありません。"
+  },
+  "connectors": {
+    "title": "コネクタ",
+    "intro": "Claude があなたの代わりに使えるサービス（メール、ドキュメント、支払いなど）です。Baguette は必要なタスクにだけ渡します。",
+    "checking": "コネクタを確認しています…",
+    "cliHint": "baguette connectors add <名前> <アドレス> · sign-in <n> · remove <n>",
+    "origin": {
+      "account": "claude.ai アカウント",
+      "plugin": "プラグイン {{name}} から",
+      "own": "Claude Code に追加済み"
+    },
+    "state": {
+      "connected": "接続済み",
+      "needs_sign_in": "サインインが必要",
+      "failed": "動作していません",
+      "not_configured": "未設定",
+      "pending": "Claude Code での承認待ち",
+      "unknown": "状態不明"
+    },
+    "adding": "追加しています…",
+    "added": "{{name}} を追加しました。",
+    "signInNext": "サービスが求める場合: baguette connectors sign-in {{name}}",
+    "signingIn": "ブラウザで {{name}} のサインインページが開きます。",
+    "waitingBrowser": "ブラウザでのサインインを待っています…",
+    "signedIn": "{{name}} にサインインしました。",
+    "accountRemove": "このコネクタは claude.ai アカウントのものです。削除はそちらで行います。",
+    "pluginRemove": "このコネクタはプラグイン {{name}} に含まれています。プラグインと一緒に消えます。",
+    "removeAsk": "コネクタ {{name}} を削除しますか？ タスクで使えなくなります。",
+    "removing": "削除しています…",
+    "removed": "{{name}} を削除しました。",
+    "add": "コネクタを追加",
+    "name": "名前",
+    "address": "アドレス (https://…)",
+    "scope": {
+      "project": "このプロジェクトのみ",
+      "everywhere": "すべてのプロジェクト",
+      "account": "claude.ai アカウント（有料プラン）"
+    },
+    "trust": "知っていて信頼できるサービスだけを追加してください。コネクタはそのサービス上のデータを読んだり操作したりできます。サインインはサービス自身のページで行い、Baguette がパスワードを見ることはありません。",
+    "signIn": "サインイン",
+    "remove": "削除",
+    "manage": "claude.ai で管理",
+    "suggestions": "候補",
+    "refresh": "再確認",
+    "empty": "コネクタはまだありません。",
+    "badName": "英数字、- または _ の名前（40 文字まで）。",
+    "badAddress": "https:// で始まるアドレス。"
   },
   "thread": {
     "title": "スレッド全体",
@@ -838,12 +930,14 @@
       "timeline": "プロジェクトを以前の状態に戻す",
       "waiting": "上限の回復を待っている依頼",
       "night": "夜に複数の作業を続けて実行する",
-      "skills": "おすすめのスキルと、インストール前のスキル検査",
+      "skills": "おすすめのスキルと、インストール前のスキル検査。GitHub で好きなスキルを探す",
+      "connectors": "コネクタの確認・追加・削除・サインイン",
       "client": "クライアント：価格、時給、月の明細",
       "settings": "設定を見る、理解する、変更する",
       "connect": "Claude に接続する：サブスクリプションまたは API キー",
       "health": "インストールを確認して修復する",
       "status": "接続、支出、利用上限",
+      "spending": "お金の使い道：月別・プロジェクト別・モデル別",
       "licence": "ライセンス",
       "update": "最新バージョンをインストールする",
       "feedback": "意見を送る",
@@ -870,6 +964,7 @@
       "express": "ファストパス：事前呼び出しなし、テストスイートのみ",
       "lean": "ツールセットの縮小（--tools）",
       "connectors": "MCP サーバーをオンデマンドで（--strict-mcp-config）",
+      "skillsNeeded": "Skill ツールをオンデマンドで（Skill なしの --tools）",
       "fallback": "フォールバックモデル（--fallback-model）",
       "irreversible": "拒否ルール（--disallowedTools）",
       "allowGitPush": "git push, gh release create… を許可",

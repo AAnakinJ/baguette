@@ -45,6 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             direct: false,
             express: false,
             connectors: false,
+            skills: false,
     };
     let judge_criteria: Vec<(&Criterion, Option<String>)> = spec.success_criteria.iter().map(|c| (c, None)).collect();
     let judge_prompt = prompts::judge(&spec, &judge_criteria, "", "fr");

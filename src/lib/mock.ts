@@ -1,6 +1,6 @@
 // In-browser stand-in for the Rust backend: lets the whole interface run in a normal browser
 // (design work, screenshots, UI tests). It never talks to Claude.
-import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView, Conversation, ConversationsView, ConversationSummary, ConvEntry, SearchHit } from "./types";
+import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView, Conversation, ConversationsView, ConversationSummary, ConvEntry, SearchHit, Connector, FoundSkill } from "./types";
 
 type Handler = (payload: unknown) => void;
 const listeners = new Map<string, Set<Handler>>();
@@ -27,6 +27,7 @@ const settings: Settings = {
   lean: true,
   batch: false,
   daily_week_pct: null,
+  spend_alert_usd: null,
   onboarded: false,
 };
 
@@ -293,6 +294,11 @@ function conversationOf(id: string): Conversation {
   };
 }
 let spent = 0.42;
+let connectors: Connector[] = [
+  { name: "claude.ai Gmail", label: "Gmail", origin: "account", plugin: null, target: "https://gmailmcp.googleapis.com/mcp/v1", state: "connected", detail: null },
+  { name: "plugin:marketing:notion", label: "notion", origin: "plugin", plugin: "marketing", target: "https://mcp.notion.com/mcp (HTTP)", state: "needs_sign_in", detail: null },
+  { name: "sentry", label: "sentry", origin: "own", plugin: null, target: "https://mcp.sentry.dev/mcp (HTTP)", state: "connected", detail: null },
+];
 
 // Licence demo data: day 3 of the 14-day trial.
 const licence: LicenceView = {
@@ -669,6 +675,45 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       return r({ ...tasks.get(String(args.taskId))! });
     case "task_list":
       return r([...tasks.values()].reverse());
+    case "connectors_list":
+      return r(connectors.map((c) => ({ ...c })));
+    case "connector_add":
+      connectors.push({ name: String(args.name), label: String(args.name), origin: "own", plugin: null, target: `${String(args.url)} (HTTP)`, state: "needs_sign_in", detail: null });
+      return r(null);
+    case "connector_remove":
+      connectors = connectors.filter((c) => c.name !== args.name);
+      return r(null);
+    case "connector_sign_in":
+      connectors = connectors.map((c) => (c.name === args.name ? { ...c, state: "connected" } : c));
+      return r(null);
+    case "spending": {
+      const d = new Date();
+      const key = (back: number) => {
+        const m = new Date(d.getFullYear(), d.getMonth() - back, 1);
+        return `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}`;
+      };
+      const month = spent + 3.1;
+      const months = [0, 0, 1.2, 4.8, 6.3, month].map((usd, i) => ({ key: key(5 - i), usd, tasks: usd > 0 ? Math.round(usd * 3) : 0 }));
+      return r({
+        month: key(0),
+        today_usd: spent,
+        month_usd: month,
+        months,
+        by_project: [
+          { key: "boulangerie-site", usd: month * 0.7, tasks: 6 },
+          { key: "", usd: month * 0.3, tasks: 3 },
+        ],
+        by_model: [
+          { key: "claude-opus-5-5", usd: month * 0.8, tasks: 5 },
+          { key: "claude-haiku-5-5", usd: month * 0.2, tasks: 9 },
+        ],
+        by_step: [
+          { key: "work", usd: month * 0.82, tasks: 9 },
+          { key: "prepare", usd: month * 0.12, tasks: 7 },
+          { key: "review", usd: month * 0.06, tasks: 6 },
+        ],
+      });
+    }
     case "task_run": {
       const t = tasks.get(String(args.taskId))!;
       const steps: LiveEvent["event"][] = [
@@ -893,6 +938,20 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
           installed: demoSkills.has(id),
         })),
       );
+    case "skill_find": {
+      await new Promise((ok) => setTimeout(ok, 500));
+      const q = String(args.query).toLowerCase();
+      const all: FoundSkill[] = [
+        { id: "pdf", name: "pdf", description: "Read, fill and make PDF files.", repo: "anthropics/skills", commit: "c82f95bc9d46711013adb11f692bcd915f559ce0", path: "skills/pdf", url: "https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/pdf", license: "Apache-2.0", stars: 21000, known: true },
+        { id: "invoice-maker", name: "invoice-maker", description: "Makes clean invoices from a list of items.", repo: "jane/invoice-maker", commit: "0123456789abcdef0123456789abcdef01234567", path: "", url: "https://github.com/jane/invoice-maker", license: "MIT", stars: 7, known: false },
+      ];
+      return r(all.filter((s) => q.split(/\W+/).some((w) => w.length > 1 && (s.name.includes(w) || s.description.toLowerCase().includes(w)))));
+    }
+    case "skill_install_found": {
+      await new Promise((ok) => setTimeout(ok, 600));
+      const f = args.found as FoundSkill;
+      return r({ id: f.id, path: `.claude/skills/${f.id}`, report: { name: f.name, description: f.description, score: 96, verdict: "trusted", files: 3, findings: [], has_skill_md: true }, error: null });
+    }
     case "skills_install_suggested": {
       const ids = args.ids as string[];
       await new Promise((ok) => setTimeout(ok, 600));

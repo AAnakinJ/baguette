@@ -97,7 +97,11 @@ impl Screen {
                 if self.settings.read().expect("lock").notify && (long || !busy) {
                     self.ui.bell();
                 }
-                if !busy || kind.starts_with("waiting_") {
+                if kind == "spend_alert" {
+                    let usd: f64 = title.parse().unwrap_or_default();
+                    let amount = t.money(usd, &self.settings.read().expect("lock"));
+                    self.ui.line(yellow(format!("● {}", t.tv("notice.spend_alert", &[("amount", &amount)]))));
+                } else if !busy || kind.starts_with("waiting_") {
                     self.ui.line(cyan(format!("● {}: {title}", t.tv(&format!("notice.{kind}"), &[("count", title)]))));
                 }
             }

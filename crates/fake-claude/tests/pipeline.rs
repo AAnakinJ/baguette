@@ -217,8 +217,9 @@ async fn helpers_use_haiku_with_a_claude_code_that_has_haiku_5_5() {
         assert!(main_runs(e.dir.path()).iter().all(|c| model(c) != "haiku"), "the work itself keeps its own model");
     }
 
-    // Large work, or work that may need an irreversible action: Sonnet reviews, Haiku still prepares.
-    for (size, risks) in [("large", json!([])), ("small", json!(["deploy"]))] {
+    // Work that may need an irreversible action: Sonnet reviews, Haiku still prepares. Large work
+    // without one keeps Haiku (planted defects, 2026-12-15).
+    for (size, risks, reviewer) in [("large", json!([]), "haiku"), ("small", json!(["deploy"]), "sonnet")] {
         let mut b = brief(json!([{"id": "c1", "description": "ok", "check": {"kind": "judge"}}]), size);
         b["risks"] = risks;
         let e = env(json!({
@@ -243,7 +244,7 @@ async fn helpers_use_haiku_with_a_claude_code_that_has_haiku_5_5() {
         let helpers: Vec<Value> = log(e.dir.path()).into_iter().filter(|c| args_of(c).iter().any(|a| a == "--json-schema")).collect();
         let (reviews, prepared): (Vec<&Value>, Vec<&Value>) = helpers.iter().partition(|c| c["prompt"].as_str().unwrap_or("").contains("You are a strict reviewer"));
         assert!(!reviews.is_empty() && !prepared.is_empty(), "{size}: {} reviews, {} other helper calls", reviews.len(), prepared.len());
-        assert!(reviews.iter().all(|c| model(c) == "sonnet"), "{size} {}: the review", b["risks"]);
+        assert!(reviews.iter().all(|c| model(c) == reviewer), "{size} {}: the review", b["risks"]);
         assert!(prepared.iter().all(|c| model(c) == "haiku"), "{size}: the preparation does not know the size yet");
     }
 }
@@ -1467,9 +1468,10 @@ async fn small_tasks_load_a_lean_context_and_large_ones_everything() {
         assert_eq!(tools.is_some(), expected, "{size}, setting {lean_setting}: {tools:?}");
         if let Some(t) = tools {
             let list: Vec<&str> = t.split(',').collect();
-            for kept in ["Read", "Edit", "Write", "Bash", "Skill", "ToolSearch"] {
-                assert!(list.contains(&kept), "{kept} is needed: skills and connectors must stay usable ({t})");
+            for kept in ["Read", "Edit", "Write", "Bash", "ToolSearch"] {
+                assert!(list.contains(&kept), "{kept} is needed ({t})");
             }
+            assert!(!list.contains(&"Skill"), "no skill can help a plain file: their list is not loaded ({t})");
             assert!(!list.contains(&"Artifact") && !list.contains(&"CronCreate"));
         }
         // A backup model one step cheaper, on by default; never a fallback on itself.
@@ -1481,6 +1483,31 @@ async fn small_tasks_load_a_lean_context_and_large_ones_everything() {
         assert!(args_of(&main_runs(e.dir.path())[0]).iter().any(|a| a == "--strict-mcp-config"));
         // Lean or not, the irreversible actions stay denied.
         assert!(denied(&args_of(&main_runs(e.dir.path())[0])).iter().any(|a| a == "Bash(git push *)"));
+    }
+}
+
+#[tokio::test]
+async fn skills_stay_when_they_may_help_or_the_project_has_its_own() {
+    let scenario = |skills: bool| {
+        let mut b = brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "a.txt"}}]), "small");
+        b["skills"] = json!(skills);
+        json!({"grill": {"ready": true, "questions": []}, "brief": b, "task": {"files": {"a.txt": "x"}}})
+    };
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    // (brief says a skill helps, the project has one, the setting) -> the Skill tool is there
+    for (brief_skills, own, on, expected) in [(false, false, true, false), (true, false, true, true), (false, true, true, true), (false, false, false, true)] {
+        let e = env(scenario(brief_skills));
+        if own {
+            std::fs::create_dir_all(e.dir.path().join(".claude/skills/bakery-style")).unwrap();
+            std::fs::write(e.dir.path().join(".claude/skills/bakery-style/SKILL.md"), "x").unwrap();
+        }
+        let (_tx, rx) = watch::channel(false);
+        let settings = Settings { skills_when_needed: on, ..e.settings.clone() };
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Add a file", rx.clone()).await.unwrap();
+        p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        let tools = tools_of(&main_runs(e.dir.path())[0]).unwrap();
+        assert_eq!(tools.split(',').any(|x| x == "Skill"), expected, "brief {brief_skills}, own skills {own}, setting {on}: {tools}");
     }
 }
 

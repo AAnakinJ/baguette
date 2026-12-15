@@ -204,6 +204,9 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
             <CapInput label={name("settings.perMonth")} value={draft.caps.per_month_usd} onChange={(v) => setCap("per_month_usd", v)} locked={community} rate={draft.usd_to_eur} currency={draft.currency} />
           </Explained>
         </div>
+        <Explained t={t} name={name("settings.spendAlert")} help={t("settings.spendAlertHelp")}>
+          <CapInput label={name("settings.spendAlert")} value={draft.spend_alert_usd ?? null} onChange={(v) => set("spend_alert_usd", v)} locked={false} rate={draft.usd_to_eur} currency={draft.currency} />
+        </Explained>
         <Explained t={t} name={name("settings.cheaperNearCap")} help={t("settings.cheaperNearCapHelp")}>
           <label className="toggle">
             <input type="checkbox" checked={!!draft.cheaper_near_cap} onChange={(e) => set("cheaper_near_cap", e.target.checked)} />
@@ -284,6 +287,12 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
           <label className="toggle">
             <input type="checkbox" checked={draft.connectors_when_needed ?? true} onChange={(e) => set("connectors_when_needed", e.target.checked)} />
             <span>{name("settings.connectors")}</span>
+          </label>
+        </Explained>
+        <Explained t={t} name={name("settings.skillsNeeded")} help={t("settings.skillsNeededHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.skills_when_needed ?? true} onChange={(e) => set("skills_when_needed", e.target.checked)} />
+            <span>{name("settings.skillsNeeded")}</span>
           </label>
         </Explained>
         <Explained t={t} name={name("settings.fallback")} help={t("settings.fallbackHelp")}>

@@ -22,6 +22,14 @@ function unit(value: number, u: "hour" | "minute" | "second", lang: string): str
   return new Intl.NumberFormat(locale(lang), { style: "unit", unit: u, unitDisplay: "short" }).format(value);
 }
 
+/** A model id as people say it: "claude-opus-5-5[1m]" -> "Opus 5.5", "claude-haiku-4-5-20251001" -> "Haiku 4.5". */
+export function modelName(id: string): string {
+  const m = id.split("[")[0].match(/^claude-([a-z]+)((?:-\d{1,2})*)/);
+  if (!m) return id;
+  const version = m[2].split("-").filter(Boolean).join(".");
+  return `${m[1][0].toUpperCase()}${m[1].slice(1)}${version ? ` ${version}` : ""}`;
+}
+
 /** Minutes as "1 h 5 min" or "45 min". */
 export function minutes(total: number, lang: string): string {
   const h = Math.floor(total / 60);

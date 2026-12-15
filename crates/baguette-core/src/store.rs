@@ -5,7 +5,7 @@ use crate::budget::Spent;
 use crate::redact::redact;
 use crate::settings::Settings;
 use crate::{Error, Result};
-use chrono::Local;
+use chrono::{Datelike, Local};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -84,6 +84,33 @@ fn project_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
     Ok(Project { id: r.get(0)?, path: on_disk(&stored), name: r.get(2)?, created_at: r.get(3)? })
 }
 
+/// Settings key of the last spending alert ("2026-12:20.0000": month and amount).
+const SPEND_ALERT: &str = "spend_alert.sent";
+/// Settings key of the names of the person's connectors (a JSON list).
+const CONNECTOR_NAMES: &str = "connectors.names";
+
+/// One line of the spending view: a month, a project, a model or a step.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpendLine {
+    /// "2026-12", the project's name, the model ("claude-opus-5-5") or the step ("work",
+    /// "prepare", "review"). Empty: not known (older lines, a request without a project).
+    pub key: String,
+    pub usd: f64,
+    /// Requests that spent something there.
+    pub tasks: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spending {
+    pub month: String,
+    pub today_usd: f64,
+    pub month_usd: f64,
+    pub months: Vec<SpendLine>,
+    pub by_project: Vec<SpendLine>,
+    pub by_model: Vec<SpendLine>,
+    pub by_step: Vec<SpendLine>,
+}
+
 /// Settings key of the calibration read from the Claude Code history.
 const HISTORY_CALIBRATION: &str = "calibration.history";
 
@@ -103,6 +130,11 @@ impl Store {
 
     fn init(conn: Connection, data_dir: Option<std::path::PathBuf>) -> Result<Self> {
         conn.execute_batch(SCHEMA)?;
+        // The model of each spending, added in 0.1.26: older lines have none.
+        let has_model = conn.prepare("SELECT 1 FROM pragma_table_info('ledger') WHERE name = 'model'")?.exists([])?;
+        if !has_model {
+            conn.execute_batch("ALTER TABLE ledger ADD COLUMN model TEXT")?;
+        }
         Ok(Store { conn: Mutex::new(conn), data_dir })
     }
 
@@ -302,7 +334,7 @@ impl Store {
 
     // ---------- spending ledger ----------
 
-    pub fn add_spend(&self, task_id: Option<&str>, usd: f64, mode: &str, kind: &str) -> Result<()> {
+    pub fn add_spend(&self, task_id: Option<&str>, usd: f64, mode: &str, kind: &str, model: Option<&str>) -> Result<()> {
         if !(usd.is_finite() && usd > 0.0) {
             return Ok(());
         }
@@ -310,8 +342,8 @@ impl Store {
         let (day, month) = (now.format("%Y-%m-%d").to_string(), now.format("%Y-%m").to_string());
         self.with(|c| {
             c.execute(
-                "INSERT INTO ledger (task_id, at, day, month, usd, mode, kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![task_id, now_ts(), day, month, usd, mode, kind],
+                "INSERT INTO ledger (task_id, at, day, month, usd, mode, kind, model) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![task_id, now_ts(), day, month, usd, mode, kind, model.filter(|m| !m.is_empty())],
             )
         })?;
         Ok(())
@@ -325,6 +357,73 @@ impl Store {
             let month: f64 = c.query_row("SELECT COALESCE(SUM(usd), 0) FROM ledger WHERE month = ?1", params![month], |r| r.get(0))?;
             Ok(Spent { today_usd: today, month_usd: month })
         })
+    }
+
+    /// Where the money went: the last `months` months (oldest first, empty months included), and
+    /// this month by project, by model and by step.
+    pub fn spending(&self, months: u32) -> Result<Spending> {
+        let now = Local::now();
+        let month = now.format("%Y-%m").to_string();
+        let spent = self.spent()?;
+        let lines = |c: &Connection, sql: &str| -> rusqlite::Result<Vec<SpendLine>> {
+            let mut st = c.prepare(sql)?;
+            let rows = st.query_map(params![month], |r| Ok(SpendLine { key: r.get(0)?, usd: r.get(1)?, tasks: r.get(2)? }))?;
+            rows.collect()
+        };
+        let (by_project, by_model, by_step, past) = self.with(|c| {
+            let by_project = lines(
+                c,
+                "SELECT COALESCE(p.name, ''), SUM(l.usd), COUNT(DISTINCT l.task_id) FROM ledger l LEFT JOIN tasks t ON t.id = l.task_id \
+                 LEFT JOIN projects p ON p.id = t.project_id WHERE l.month = ?1 GROUP BY p.id ORDER BY 2 DESC",
+            )?;
+            let by_model = lines(c, "SELECT COALESCE(model, ''), SUM(usd), COUNT(DISTINCT task_id) FROM ledger WHERE month = ?1 GROUP BY 1 ORDER BY 2 DESC")?;
+            let by_step = lines(
+                c,
+                "SELECT CASE WHEN kind IN ('grill', 'brief') THEN 'prepare' WHEN kind = 'verify' THEN 'review' ELSE 'work' END, \
+                 SUM(usd), COUNT(DISTINCT task_id) FROM ledger WHERE month = ?1 GROUP BY 1 ORDER BY 2 DESC",
+            )?;
+            let mut st = c.prepare("SELECT month, SUM(usd), COUNT(DISTINCT task_id) FROM ledger GROUP BY month")?;
+            let past: Vec<SpendLine> = st.query_map([], |r| Ok(SpendLine { key: r.get(0)?, usd: r.get(1)?, tasks: r.get(2)? }))?.collect::<rusqlite::Result<_>>()?;
+            Ok((by_project, by_model, by_step, past))
+        })?;
+        // The last months, each one even without spending.
+        let mut keys = Vec::new();
+        let mut d = now.date_naive().with_day(1).unwrap_or(now.date_naive());
+        for _ in 0..months.max(1) {
+            keys.push(d.format("%Y-%m").to_string());
+            d = d.pred_opt().and_then(|p| p.with_day(1)).unwrap_or(d);
+        }
+        keys.reverse();
+        let months = keys
+            .into_iter()
+            .map(|k| past.iter().find(|l| l.key == k).cloned().unwrap_or(SpendLine { key: k, usd: 0.0, tasks: 0 }))
+            .collect();
+        Ok(Spending { month, today_usd: spent.today_usd, month_usd: spent.month_usd, months, by_project, by_model, by_step })
+    }
+
+    /// The month's spending has reached the alert amount and nobody was told yet this month (or
+    /// the amount changed since): returns what was spent, once.
+    pub fn spend_alert_due(&self, alert_usd: Option<f64>) -> Result<Option<f64>> {
+        let Some(alert) = alert_usd.filter(|a| a.is_finite() && *a > 0.0) else { return Ok(None) };
+        let spent = self.spent()?.month_usd;
+        if spent < alert {
+            return Ok(None);
+        }
+        let mark = format!("{}:{alert:.4}", Local::now().format("%Y-%m"));
+        if self.get_value(SPEND_ALERT)?.as_deref() == Some(mark.as_str()) {
+            return Ok(None);
+        }
+        self.set_value(SPEND_ALERT, &mark)?;
+        Ok(Some(spent))
+    }
+
+    /// The names of the person's connectors, as last listed (see `claude::mcp`).
+    pub fn connector_names(&self) -> Vec<String> {
+        self.get_value(CONNECTOR_NAMES).ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
+    }
+
+    pub fn set_connector_names(&self, names: &[String]) -> Result<()> {
+        self.set_value(CONNECTOR_NAMES, &serde_json::to_string(names)?)
     }
 
     /// Per-task totals of one ledger kind (grill, brief, verify...), most recent first.
@@ -498,12 +597,62 @@ mod tests {
     #[test]
     fn ledger_sums() {
         let st = Store::open_in_memory().unwrap();
-        st.add_spend(Some("t"), 0.5, "api_key", "run").unwrap();
-        st.add_spend(None, 0.25, "api_key", "grill").unwrap();
-        st.add_spend(None, -3.0, "api_key", "bogus").unwrap();
+        st.add_spend(Some("t"), 0.5, "api_key", "run", Some("claude-opus-5-5")).unwrap();
+        st.add_spend(None, 0.25, "api_key", "grill", None).unwrap();
+        st.add_spend(None, -3.0, "api_key", "bogus", None).unwrap();
         let s = st.spent().unwrap();
         assert!((s.today_usd - 0.75).abs() < 1e-9);
         assert!((s.month_usd - 0.75).abs() < 1e-9);
+    }
+
+    #[test]
+    fn spending_by_month_project_model_and_step() {
+        let dir = tempfile::tempdir().unwrap();
+        let st = Store::open_in_memory().unwrap();
+        let p = st.upsert_project(dir.path()).unwrap();
+        st.put_task_json("t1", &p.id, "done", 0, 0.0, "{}").unwrap();
+        st.add_spend(Some("t1"), 1.0, "api_key", "run", Some("claude-opus-5-5")).unwrap();
+        st.add_spend(Some("t1"), 0.1, "api_key", "brief", Some("claude-haiku-5-5")).unwrap();
+        st.add_spend(Some("t1"), 0.05, "api_key", "verify", Some("claude-haiku-5-5")).unwrap();
+        st.add_spend(None, 0.2, "api_key", "question", None).unwrap();
+        let s = st.spending(6).unwrap();
+        assert_eq!(s.months.len(), 6);
+        assert_eq!(s.months.last().unwrap().key, s.month);
+        assert!((s.months.last().unwrap().usd - 1.35).abs() < 1e-9);
+        assert!(s.months[..5].iter().all(|m| m.usd == 0.0 && m.key < s.month), "{:?}", s.months);
+        assert_eq!(s.by_project[0].key, p.name);
+        assert!((s.by_project[0].usd - 1.15).abs() < 1e-9 && s.by_project[0].tasks == 1);
+        assert_eq!(s.by_project[1].key, "", "a request outside any project");
+        assert_eq!(s.by_model.iter().map(|l| l.key.as_str()).collect::<Vec<_>>(), ["claude-opus-5-5", "", "claude-haiku-5-5"]);
+        let step = |k: &str| s.by_step.iter().find(|l| l.key == k).unwrap().usd;
+        assert!((step("work") - 1.2).abs() < 1e-9 && (step("prepare") - 0.1).abs() < 1e-9 && (step("review") - 0.05).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_spending_alert_comes_once_per_month_and_amount() {
+        let st = Store::open_in_memory().unwrap();
+        assert_eq!(st.spend_alert_due(Some(1.0)).unwrap(), None);
+        st.add_spend(None, 1.2, "api_key", "run", None).unwrap();
+        assert_eq!(st.spend_alert_due(None).unwrap(), None, "no alert set");
+        assert!((st.spend_alert_due(Some(1.0)).unwrap().unwrap() - 1.2).abs() < 1e-9);
+        assert_eq!(st.spend_alert_due(Some(1.0)).unwrap(), None, "once");
+        assert!(st.spend_alert_due(Some(1.1)).unwrap().is_some(), "a new amount, reached too");
+        assert_eq!(st.spend_alert_due(Some(5.0)).unwrap(), None, "not reached");
+    }
+
+    #[test]
+    fn older_databases_get_the_model_column() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.db");
+        let c = Connection::open(&path).unwrap();
+        c.execute_batch("CREATE TABLE ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT, at INTEGER NOT NULL, day TEXT NOT NULL, month TEXT NOT NULL, usd REAL NOT NULL, mode TEXT NOT NULL, kind TEXT NOT NULL); \
+             INSERT INTO ledger (task_id, at, day, month, usd, mode, kind) VALUES (NULL, 0, '2026-01-01', '2026-01', 2.0, 'api_key', 'run');").unwrap();
+        drop(c);
+        let st = Store::open(&path).unwrap();
+        st.add_spend(None, 0.5, "api_key", "run", Some("claude-opus-5-5")).unwrap();
+        assert_eq!(st.spending(1).unwrap().by_model[0].key, "claude-opus-5-5");
+        drop(st);
+        Store::open(&path).unwrap();
     }
 
     #[test]

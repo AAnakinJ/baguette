@@ -38,6 +38,14 @@ fn with_context(request: &str, context: Option<&str>) -> String {
 }
 
 /// Without git (no timeline): files modified since `since`, for the anti-leak scan.
+/// The project has skills of its own (`.claude/skills/<name>/SKILL.md`, where Baguette installs
+/// the ones it suggests): they were chosen for it, so a task keeps the Skill tool.
+fn project_skills(dir: &Path) -> bool {
+    std::fs::read_dir(dir.join(".claude").join("skills"))
+        .map(|entries| entries.flatten().any(|e| e.path().join("SKILL.md").is_file()))
+        .unwrap_or(false)
+}
+
 fn recently_modified(root: &Path, since: std::time::SystemTime) -> Vec<FileChange> {
     const SKIP: &[&str] = &[".git", "node_modules", "target", "dist", "build", ".venv", "venv", "__pycache__"];
     let mut out = Vec::new();
@@ -286,7 +294,7 @@ impl<'a> Pipeline<'a> {
         if !resumed {
             t.warm_tokens += outcome.first_cache_read;
         }
-        self.store.add_spend(Some(&t.id), usd, mode_str(self.runner.mode), kind)?;
+        self.store.add_spend(Some(&t.id), usd, mode_str(self.runner.mode), kind, Some(&model))?;
         Ok(usd)
     }
 
@@ -567,6 +575,10 @@ impl<'a> Pipeline<'a> {
     fn reroute(&self, t: &mut TaskRecord, overrides: &RouteOverrides, stats: &ProjectStats) -> Result<()> {
         let spec = t.spec.as_ref().ok_or_else(|| Error::Invalid("task has no brief yet".into()))?;
         let mut route = routing::route(spec, self.settings, overrides);
+        // The request names one of the person's own connectors ("Stripe", "sentry").
+        if route.no_connectors && routing::names_one_of(spec, &self.store.connector_names()) {
+            route.no_connectors = false;
+        }
         // Claude Code keeps the model of a conversation it goes on with: priced at that model.
         if let (None, Some(m)) = (&overrides.model, &t.resume_model) {
             route.model = m.clone();
@@ -576,6 +588,7 @@ impl<'a> Pipeline<'a> {
             route.lean = parent.lean;
             // Connectors already loaded stay loaded; a correction that needs one gets them.
             route.no_connectors &= parent.no_connectors;
+            route.no_skills &= parent.no_skills;
         }
         let model_id = self.price_model(&route.model);
         // Until Baguette has measured tasks of its own, what the person's history says.
@@ -658,7 +671,11 @@ impl<'a> Pipeline<'a> {
         inv.no_connectors = route.no_connectors;
         inv.fallback_model = self.fallback_for(inv.model.as_deref());
         if route.lean {
-            inv.tools = Some(routing::LEAN_TOOLS.iter().map(|t| t.to_string()).collect());
+            let mut tools: Vec<String> = routing::LEAN_TOOLS.iter().map(|t| t.to_string()).collect();
+            if route.no_skills && !project_skills(dir) {
+                tools.retain(|t| t != "Skill");
+            }
+            inv.tools = Some(tools);
         }
         Ok(inv)
     }
@@ -939,6 +956,7 @@ impl<'a> Pipeline<'a> {
         if let (Some(route), Some(parent)) = (t.route.as_mut(), parent.route.as_ref()) {
             route.lean = parent.lean;
             route.no_connectors &= parent.no_connectors;
+            route.no_skills &= parent.no_skills;
         }
         self.save(&t)?;
         Ok(t)
@@ -1187,7 +1205,8 @@ impl<'a> Pipeline<'a> {
             t.saved_usd += r.judge_saved_usd;
             if r.judge_cost_usd > 0.0 {
                 t.total_cost_usd += r.judge_cost_usd;
-                self.store.add_spend(Some(&t.id), r.judge_cost_usd, mode_str(self.runner.mode), "verify")?;
+                let model = self.store.resolve_model(helper);
+                self.store.add_spend(Some(&t.id), r.judge_cost_usd, mode_str(self.runner.mode), "verify", Some(&model))?;
             }
             r
         } else {

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, applyTheme, notifyDesktop, on, openUrl, pickFolder } from "./lib/api";
 import { feedbackUrl } from "./lib/feedback";
+import { money } from "./lib/format";
 import { syncLicence } from "./lib/licence";
 import type { AppStatus, Notice, Project, ProjectView, Settings } from "./lib/types";
 import { applyLanguage } from "./i18n";
@@ -14,6 +15,8 @@ import { History } from "./components/History";
 import { ConversationDetail, Conversations, ProjectThread, SearchResults } from "./components/Conversations";
 import { ProjectTree } from "./components/ProjectTree";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { SpendingPanel } from "./components/SpendingPanel";
+import { ConnectorsPanel } from "./components/ConnectorsPanel";
 import { HealthPanel } from "./components/HealthPanel";
 import { SkillsBanner, SkillsPanel } from "./components/SkillsPanel";
 import { Moon } from "./components/Logo";
@@ -21,10 +24,10 @@ import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
 
-type View = "task" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills";
+type View = "task" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills" | "spending" | "connectors";
 
 export default function App() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<ProjectView | null>(null);
@@ -72,12 +75,20 @@ export default function App() {
   // A task finished, a waiting request went out: a desktop notification when Baguette is not in
   // front (the setting can turn it off).
   const notifyOn = status?.settings.notify !== false;
+  // The alert's amount, in the person's currency (read when it comes, not when listening starts).
+  const moneyRef = useRef((usd: number) => `${usd.toFixed(2)}`);
+  moneyRef.current = (usd: number) => (status ? money(usd, status.settings, i18n.language) : `${usd.toFixed(2)}`);
   useEffect(() => {
     if (!notifyOn) return;
     let off: (() => void) | undefined;
     let gone = false;
     void on<Notice>("notice", (n) => {
       setConvReload((k) => k + 1);
+      if (n.kind === "spend_alert") {
+        void refresh();
+        void notifyDesktop(t("notice.spend_alert", { amount: moneyRef.current(Number(n.title)) }), "Baguette");
+        return;
+      }
       if (document.hasFocus()) return;
       const title = n.kind === "night_done" ? t("notice.night_done", { count: Number(n.title) }) : t(`notice.${n.kind}`);
       void notifyDesktop(title, n.kind === "night_done" ? "Baguette" : n.title);
@@ -86,7 +97,7 @@ export default function App() {
       gone = true;
       off?.();
     };
-  }, [notifyOn, t]);
+  }, [notifyOn, t, refresh]);
 
   const saveSettings = useCallback(
     async (next: Settings) => {
@@ -205,6 +216,12 @@ export default function App() {
           <button className={view === "skills" ? "active" : ""} onClick={() => setView("skills")}>
             {t("nav.skills")}
           </button>
+          <button className={view === "connectors" ? "active" : ""} onClick={() => setView("connectors")}>
+            {t("nav.connectors")}
+          </button>
+          <button className={view === "spending" ? "active" : ""} onClick={() => setView("spending")}>
+            {t("nav.spending")}
+          </button>
           <button className={view === "health" ? "active" : ""} onClick={() => setView("health")}>
             {t("nav.health")}
           </button>
@@ -220,9 +237,13 @@ export default function App() {
       <main className="main">
         <UpdateBanner status={status} />
         <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
-        {project && !["settings", "health", "skills", "night", "open"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
+        {project && !["settings", "health", "skills", "night", "open", "spending", "connectors"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
         {view === "settings" ? (
           <SettingsPanel status={status} save={saveSettings} refresh={refresh} />
+        ) : view === "connectors" ? (
+          <ConnectorsPanel key={project?.project.id ?? "none"} projectId={project?.project.id ?? null} />
+        ) : view === "spending" ? (
+          <SpendingPanel status={status} goSettings={() => setView("settings")} />
         ) : view === "health" ? (
           <HealthPanel refresh={refresh} goSettings={() => setView("settings")} />
         ) : view === "night" ? (

@@ -29,6 +29,10 @@ pub struct TaskSpec {
     /// design tools...). Otherwise their connectors are not loaded (see `routing::needs_connectors`).
     #[serde(default)]
     pub connectors: bool,
+    /// A ready-made skill would clearly help (office documents, PDF, images, 3D, a named
+    /// platform...). Otherwise a small task starts without the Skill tool (see `routing::needs_skills`).
+    #[serde(default)]
+    pub skills: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

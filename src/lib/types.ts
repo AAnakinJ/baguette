@@ -34,6 +34,20 @@ export interface SkillSuggestion {
   installed: boolean;
 }
 
+/** A skill found on GitHub for a name or a link, at a fixed commit. */
+export interface FoundSkill {
+  id: string;
+  name: string;
+  description: string;
+  repo: string;
+  commit: string;
+  path: string;
+  url: string;
+  license: string | null;
+  stars: number | null;
+  known: boolean;
+}
+
 export interface SkillOutcome {
   id: string;
   path: string | null;
@@ -68,10 +82,13 @@ export interface Settings {
   lean: boolean;
   connectors_when_needed?: boolean;
   fallback_model?: boolean;
+  skills_when_needed?: boolean;
   /** With an API key: requests can be marked "not urgent" and deferred at half price. */
   batch?: boolean;
   /** With a subscription: at most this share of the weekly limit per day (percent); null = off. */
   daily_week_pct: number | null;
+  /** A notification once a month when the month's spending reaches it (USD). */
+  spend_alert_usd?: number | null;
   onboarded: boolean;
 }
 
@@ -330,6 +347,37 @@ export interface ClaudeStatus {
   subscription_signed_in: boolean;
   auth_method: string;
   plan: SubscriptionPlan | null;
+}
+
+/** A connector (MCP server) as Claude Code lists it. */
+export interface Connector {
+  /** The name Claude Code knows it by ("claude.ai Gmail", "plugin:marketing:notion", "sentry"). */
+  name: string;
+  label: string;
+  origin: "account" | "plugin" | "own";
+  plugin: string | null;
+  target: string;
+  state: "connected" | "needs_sign_in" | "failed" | "not_configured" | "pending" | "unknown";
+  detail: string | null;
+}
+
+export type ConnectorScope = "project" | "everywhere" | "account";
+
+/** One line of the spending view: a month ("2026-12"), a project, a model id or a step. */
+export interface SpendLine {
+  key: string;
+  usd: number;
+  tasks: number;
+}
+
+export interface Spending {
+  month: string;
+  today_usd: number;
+  month_usd: number;
+  months: SpendLine[];
+  by_project: SpendLine[];
+  by_model: SpendLine[];
+  by_step: SpendLine[];
 }
 
 export interface Spent {
@@ -661,7 +709,7 @@ export interface SearchHit {
 
 /** "A task finished", "a waiting request went out": shown as a desktop notification. */
 export interface Notice {
-  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared";
+  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared" | "spend_alert";
   title: string;
   project_id: string | null;
   task_id: string | null;

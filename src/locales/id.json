@@ -17,7 +17,9 @@
     "settings": "Pengaturan",
     "health": "Kesehatan",
     "skills": "Skill",
+    "connectors": "Konektor",
     "night": "Malam",
+    "spending": "Pengeluaran",
     "client": "Klien"
   },
   "mode": {
@@ -252,6 +254,8 @@
     "perTask": "Per tugas",
     "perDay": "Per hari",
     "perMonth": "Per bulan",
+    "spendAlert": "Peringatan pengeluaran bulanan",
+    "spendAlertHelp": "Baguette memberi tahu sekali sebulan saat pengeluaran bulan ini mencapai jumlah ini. Tidak menghentikan apa pun: untuk menghentikan, gunakan batas bulanan. Kosong: tanpa peringatan.",
     "noCap": "Tanpa batas",
     "proOnly": "Pro",
     "irreversible": "Tindakan yang tidak bisa dibatalkan",
@@ -274,9 +278,11 @@
     "express": "Jalur ekspres untuk permintaan kecil yang jelas",
     "expressHelp": "Jika permintaan menyebut kode (fungsi, file, atau perintah) dan proyek punya tes, Baguette melewati persiapan dan memeriksa hasil hanya dengan tes proyek. Koreksi (“Lanjutkan tugas ini”) juga langsung masuk ke sesi yang sama.",
     "lean": "Konteks ringan",
-    "leanHelp": "Tugas kecil dan sedang hanya memuat alat bawaan Claude Code yang mungkin dipakai. Aturan proyek, skill, dan izinmu tetap ada.",
+    "leanHelp": "Tugas kecil dan sedang hanya memuat alat bawaan Claude Code yang mungkin dipakai. Aturan proyek dan izinmu tetap ada.",
     "connectors": "Konektor hanya saat diperlukan",
     "connectorsHelp": "Konektormu (Gmail, Canva, kalendermu…) hanya dimuat untuk permintaan yang memerlukannya. Tugas lain dimulai lebih ringan dan lebih murah, terutama jika kamu punya banyak konektor. Hapus centang untuk selalu memuatnya.",
+    "skillsNeeded": "Skill hanya saat diperlukan",
+    "skillsNeededHelp": "Tugas kecil dan sedang hanya melihat skill yang terpasang jika salah satunya bisa membantu (file Word atau PDF, gambar, 3D, platform tertentu…) atau jika proyek punya skill sendiri. Tugas lain dimulai jauh lebih ringan dan lebih murah, terutama jika kamu punya banyak skill. Hapus centang untuk selalu menawarkannya.",
     "fallback": "Model cadangan",
     "fallbackHelp": "Jika model yang dipilih sedang sibuk atau tidak tersedia, model satu tingkat lebih murah menjawab alih-alih tugas gagal (Opus → Sonnet, Sonnet → Haiku). Model yang dipilih dicoba lagi di setiap langkah. Tanpa biaya tambahan; laporan menyebutkan kapan itu terjadi.",
     "unsaved": "Perubahan belum disimpan",
@@ -324,7 +330,10 @@
     "json": "Kesalahan data.",
     "database": "Kesalahan basis data lokal.",
     "unknown": "Terjadi kesalahan.",
-    "daily_limit": "Jatah hari ini dari batas mingguan sudah terpakai. Tunda permintaan, atau ubah batasnya di Pengaturan."
+    "daily_limit": "Jatah hari ini dari batas mingguan sudah terpakai. Tunda permintaan, atau ubah batasnya di Pengaturan.",
+    "github_unreachable": "GitHub tidak bisa dijangkau sekarang, atau batas pencarian jam ini sudah tercapai. Coba lagi nanti, atau tempel tautan GitHub skill itu.",
+    "skill_link": "Ini bukan tautan GitHub ke repositori atau salah satu foldernya.",
+    "skill_query": "Ketik paling tidak satu kata dengan dua huruf atau lebih."
   },
   "health": {
     "title": "Kesehatan",
@@ -469,7 +478,20 @@
       "fix-3d-physics-collisions": "Memperbaiki tabrakan, trigger, dan raycast 3D.",
       "create-ui": "Membuat menu, HUD, dan jendela editor Unity."
     },
-    "policyHelp": "Skor kepercayaan yang harus dicapai sebuah skill agar bisa dipasang. Ketat menolak lebih banyak; Terbuka menerima skill yang perlu Anda lihat lebih teliti."
+    "policyHelp": "Skor kepercayaan yang harus dicapai sebuah skill agar bisa dipasang. Ketat menolak lebih banyak; Terbuka menerima skill yang perlu Anda lihat lebih teliti.",
+    "find": {
+      "title": "Tambah skill apa saja",
+      "intro": "Ketik nama skill atau tempel tautan GitHub. Baguette mencari di koleksi yang sudah dikenalnya, lalu di GitHub publik, dan menunjukkan hasilnya. Skill yang kamu pilih diunduh pada versi tetap dan dibaca antivirus sebelum dipasang.",
+      "placeholder": "mis. faktur, atau https://github.com/owner/repo",
+      "search": "Cari",
+      "searching": "Mencari di GitHub…",
+      "none": "Tidak ada yang ditemukan. Coba nama lain, atau tempel tautan GitHub skill itu.",
+      "known": "koleksi dikenal",
+      "noLicense": "lisensi tidak disebut",
+      "installing": "Mengunduh dan memeriksa…",
+      "unknownNote": "Skill di luar koleksi yang dikenal bisa ditulis siapa saja: antivirus membaca setiap file, tapi periksa siapa pembuatnya sebelum dipakai untuk pekerjaan sungguhan.",
+      "cliNext": "Pasang satu dengan: baguette skills get <nomor> (tambah --everywhere untuk semua proyek)."
+    }
   },
   "night": {
     "title": "Pilot malam",
@@ -776,7 +798,77 @@
     "waiting_sent": "Permintaan yang menunggu terkirim",
     "waiting_failed": "Permintaan yang menunggu tidak bisa dikirim",
     "night_done": "Kerja malam selesai: {{count}} tugas",
-    "prepared": "Permintaan Anda sudah siap"
+    "prepared": "Permintaan Anda sudah siap",
+    "spend_alert": "Peringatan pengeluaran: {{amount}} terpakai bulan ini"
+  },
+  "spending": {
+    "title": "Pengeluaran",
+    "subscriptionNote": "Dengan langganan, jumlah ini adalah nilai pada harga publik: kamu tidak membayarnya lagi, tetapi ini menunjukkan ke mana batasmu terpakai.",
+    "alertLabel": "Peringatan bulanan",
+    "alert": "Kamu akan diberi tahu saat bulan ini mencapai {{amount}}.",
+    "alertReached": "Bulan ini sudah mencapai peringatanmu sebesar {{amount}}.",
+    "alertNone": "Belum ada peringatan.",
+    "alertChange": "Ubah di pengaturan",
+    "months": "6 bulan terakhir",
+    "byProject": "Bulan ini, per proyek",
+    "byModel": "Bulan ini, per model",
+    "byStep": "Bulan ini, per tahap",
+    "step": {
+      "work": "Pekerjaan dan pertanyaan",
+      "prepare": "Persiapan (pertanyaan dan brief)",
+      "review": "Pemeriksaan"
+    },
+    "noProject": "Tanpa proyek",
+    "unknownModel": "Model tidak dicatat (sebelum 0.1.26)",
+    "tasks": "permintaan: {{count}}",
+    "empty": "Tidak ada pengeluaran bulan ini."
+  },
+  "connectors": {
+    "title": "Konektor",
+    "intro": "Layanan yang bisa dipakai Claude untukmu (email, dokumen, pembayaran…). Baguette hanya memberikannya ke tugas yang membutuhkannya.",
+    "checking": "Memeriksa konektormu…",
+    "cliHint": "baguette connectors add <nama> <alamat> · sign-in <n> · remove <n>",
+    "origin": {
+      "account": "akun claude.ai",
+      "plugin": "dari plugin {{name}}",
+      "own": "ditambahkan ke Claude Code"
+    },
+    "state": {
+      "connected": "terhubung",
+      "needs_sign_in": "perlu masuk",
+      "failed": "tidak berfungsi",
+      "not_configured": "belum diatur",
+      "pending": "menunggu persetujuanmu di Claude Code",
+      "unknown": "status tidak diketahui"
+    },
+    "adding": "Menambahkan…",
+    "added": "{{name}} ditambahkan.",
+    "signInNext": "Jika layanan memintanya: baguette connectors sign-in {{name}}",
+    "signingIn": "Browser-mu membuka halaman masuk {{name}}.",
+    "waitingBrowser": "Menunggu kamu masuk di browser…",
+    "signedIn": "Sudah masuk ke {{name}}.",
+    "accountRemove": "Konektor ini milik akun claude.ai-mu: dihapus di sana.",
+    "pluginRemove": "Konektor ini datang bersama plugin {{name}}: ikut hilang bersama plugin.",
+    "removeAsk": "Hapus konektor {{name}}? Tugas tidak bisa memakainya lagi.",
+    "removing": "Menghapus…",
+    "removed": "{{name}} dihapus.",
+    "add": "Tambah konektor",
+    "name": "Nama",
+    "address": "Alamat (https://…)",
+    "scope": {
+      "project": "Proyek ini saja",
+      "everywhere": "Semua proyekku",
+      "account": "Akun claude.ai-ku (paket berbayar)"
+    },
+    "trust": "Tambahkan hanya layanan yang kamu kenal dan percayai: konektor bisa membaca dan mengubah datamu di sana. Kamu masuk di halaman layanan itu sendiri; Baguette tidak pernah melihat kata sandimu.",
+    "signIn": "Masuk",
+    "remove": "Hapus",
+    "manage": "Kelola di claude.ai",
+    "suggestions": "Saran",
+    "refresh": "Periksa lagi",
+    "empty": "Belum ada konektor.",
+    "badName": "Nama dari huruf, angka, - atau _ (paling banyak 40).",
+    "badAddress": "Alamat yang diawali https://."
   },
   "thread": {
     "title": "Seluruh alur",
@@ -838,12 +930,14 @@
       "timeline": "Kembali ke keadaan proyek sebelumnya",
       "waiting": "Permintaan yang menunggu batas pemakaianmu",
       "night": "Menjalankan beberapa tugas berurutan di malam hari",
-      "skills": "Skill yang disarankan, dan pemeriksaan skill sebelum dipasang",
+      "skills": "Skill yang disarankan, dan pemeriksaan skill sebelum dipasang; cari skill apa saja di GitHub",
+      "connectors": "Konektormu: lihat, tambah, hapus, masuk",
       "client": "Klienmu: harga, tarif, laporan bulanan",
       "settings": "Melihat, memahami, dan mengubah pengaturan",
       "connect": "Menghubungkan Claude: langganan atau kunci API",
       "health": "Memeriksa instalasi dan memperbaikinya",
       "status": "Koneksi, pengeluaran, batas pemakaian",
+      "spending": "Ke mana uang pergi: per bulan, per proyek, per model",
       "licence": "Lisensimu",
       "update": "Memasang versi terbaru",
       "feedback": "Memberi pendapat",
@@ -870,6 +964,7 @@
       "express": "Fast path: tanpa panggilan pra-kerja, hanya test suite",
       "lean": "Toolset diperkecil (--tools)",
       "connectors": "Server MCP sesuai kebutuhan (--strict-mcp-config)",
+      "skillsNeeded": "Alat Skill sesuai kebutuhan (--tools tanpa Skill)",
       "fallback": "Model fallback (--fallback-model)",
       "irreversible": "Aturan tolak (--disallowedTools)",
       "allowGitPush": "Izinkan git push, gh release create…",

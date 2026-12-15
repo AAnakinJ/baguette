@@ -17,7 +17,7 @@ pub fn schema() -> Value {
     let strings = json!({"type": "array", "items": {"type": "string"}});
     json!({
         "type": "object",
-        "required": ["title", "role", "context", "objective", "constraints", "deliverables", "success_criteria", "output_format", "size", "risks", "connectors"],
+        "required": ["title", "role", "context", "objective", "constraints", "deliverables", "success_criteria", "output_format", "size", "risks", "connectors", "skills"],
         "properties": {
             "title": {"type": "string"},
             "role": {"type": "string"},
@@ -29,6 +29,7 @@ pub fn schema() -> Value {
             "size": {"type": "string", "enum": ["tiny", "small", "medium", "large", "huge"]},
             "risks": {"type": "array", "items": {"type": "string", "enum": ["delete_files", "git_push", "deploy", "publish_package", "payment", "external_messages", "database_migration"]}},
             "connectors": {"type": "boolean"},
+            "skills": {"type": "boolean"},
             "success_criteria": {
                 "type": "array",
                 "minItems": 1,
@@ -98,6 +99,8 @@ struct RawSpec {
     risks: Vec<String>,
     #[serde(default)]
     connectors: bool,
+    #[serde(default)]
+    skills: bool,
 }
 
 /// A relative path that stays inside the project.
@@ -156,6 +159,7 @@ pub fn from_value(v: Value) -> Result<TaskSpec> {
         direct: false,
         express: false,
         connectors: raw.connectors,
+        skills: raw.skills,
     })
 }
 

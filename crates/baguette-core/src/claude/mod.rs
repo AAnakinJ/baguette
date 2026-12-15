@@ -14,6 +14,7 @@ pub mod command;
 pub mod conversations;
 pub mod history;
 pub mod locate;
+pub mod mcp;
 pub mod runner;
 pub mod stream;
 

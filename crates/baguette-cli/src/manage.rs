@@ -6,7 +6,11 @@ use crate::flow::{name, title};
 use crate::text::{self, compact, date, one_line};
 use baguette_app::{ConversationsView, MetaChange, WaitingView};
 use baguette_core::claude::conversations::{Conversation, Entry, HEAVY_CONTEXT};
+use baguette_core::claude::mcp::{Origin, Scope, State};
 use baguette_core::claude::ConnectionMode;
+
+/// Where the connectors of a claude.ai account are managed.
+pub const ACCOUNT_CONNECTORS: &str = "https://claude.ai/settings/connectors";
 use baguette_core::engine::night::{ItemOutcome, NightOptions, NightReport};
 use baguette_core::engine::task::{TaskRecord, TaskStatus};
 use baguette_core::skillhub::SkillSuggest;
@@ -675,6 +679,72 @@ impl Cli {
 
     // ---------- skills ----------
 
+    /// The person's connectors, through Claude Code's own commands.
+    pub async fn connectors(&mut self, a: &Args) -> Res {
+        let p = self.project()?;
+        let list = || baguette_app::connectors_list(&self.state, Some(p.id.clone()));
+        let pid = Some(p.id.clone());
+        match a.word(1).unwrap_or("list") {
+            "list" => {
+                let all = self.work(&self.t("connectors.checking"), "", Cost::default(), list()).await?;
+                if self.json(&all) {
+                    return Ok(());
+                }
+                self.title(self.t("connectors.title"));
+                self.hint(self.t("connectors.intro"));
+                for (i, c) in all.iter().enumerate() {
+                    let from = match c.origin {
+                        Origin::Account => self.t("connectors.origin.account"),
+                        Origin::Plugin => self.tv("connectors.origin.plugin", &[("name", c.plugin.as_deref().unwrap_or_default())]),
+                        Origin::Own => self.t("connectors.origin.own"),
+                    };
+                    let state = self.t(&format!("connectors.state.{}", name(c.state)));
+                    let state = if c.state == State::Connected { format!("{} {state}", mark(true)) } else { caution(state) };
+                    self.say(format!("{:>3}  {}  {state}  {}", i + 1, strong(&c.label), faint(from)));
+                    if let Some(d) = &c.detail {
+                        self.hint(format!("     {d}"));
+                    }
+                }
+                self.ui().gap();
+                self.hint(self.t("connectors.cliHint"));
+            }
+            "add" => {
+                let (Some(n), Some(url)) = (a.word(2), a.word(3)) else { return Err(Stop::Usage("connectors")) };
+                let scope = if a.has("account") { Scope::Account } else if a.has("everywhere") { Scope::Everywhere } else { Scope::Project };
+                self.work(&self.t("connectors.adding"), "", Cost::default(), baguette_app::connector_add(&self.state, pid, n.to_string(), url.to_string(), scope)).await?;
+                self.ok(self.tv("connectors.added", &[("name", n)]));
+                self.hint(self.tv("connectors.signInNext", &[("name", n)]));
+            }
+            what @ ("remove" | "sign-in") => {
+                let Some(n) = a.word(2) else { return Err(Stop::Usage("connectors")) };
+                let all = self.work(&self.t("connectors.checking"), "", Cost::default(), list()).await?;
+                let c = self.found(pick(&all, n, |c| &c.label).or_else(|| all.iter().find(|c| c.name == n || c.label.eq_ignore_ascii_case(n))), n)?.clone();
+                if what == "sign-in" {
+                    self.say(self.tv("connectors.signingIn", &[("name", &c.label)]));
+                    self.work(&self.t("connectors.waitingBrowser"), "", Cost::default(), baguette_app::connector_sign_in(&self.state, pid, c.name.clone())).await?;
+                    self.ok(self.tv("connectors.signedIn", &[("name", &c.label)]));
+                    return Ok(());
+                }
+                match c.origin {
+                    Origin::Account => {
+                        self.say(self.t("connectors.accountRemove"));
+                        self.open(ACCOUNT_CONNECTORS);
+                        return Ok(());
+                    }
+                    Origin::Plugin => return Err(Stop::Said(self.tv("connectors.pluginRemove", &[("name", c.plugin.as_deref().unwrap_or_default())]))),
+                    Origin::Own => {}
+                }
+                if !self.confirm(&self.tv("connectors.removeAsk", &[("name", &c.label)]), a).await? {
+                    return Ok(());
+                }
+                self.work(&self.t("connectors.removing"), "", Cost::default(), baguette_app::connector_remove(&self.state, pid, c.name.clone())).await?;
+                self.ok(self.tv("connectors.removed", &[("name", &c.label)]));
+            }
+            _ => return Err(Stop::Usage("connectors")),
+        }
+        Ok(())
+    }
+
     pub async fn skills(&mut self, a: &Args) -> Res {
         match a.word(1).unwrap_or("list") {
             "list" => {
@@ -690,6 +760,49 @@ impl Cli {
                     self.say(format!("{:>3}  {}{state} {}", i + 1, strong(&s.id), faint(format!("{} · {}", self.t(&format!("skills.source.{}", s.source)), s.license))));
                     self.say(format!("     {}", self.t(&format!("skills.catalog.{}", s.id))));
                     self.hint(format!("     {}", s.url));
+                }
+            }
+            "find" => {
+                let q = a.rest(2);
+                if q.trim().is_empty() {
+                    return Err(Stop::Usage("skills"));
+                }
+                let found = self.work(&self.t("skills.find.searching"), "", Cost::default(), baguette_app::skill_find(&self.state, q)).await?;
+                if self.json(&found) {
+                    return Ok(());
+                }
+                self.title(self.t("skills.find.title"));
+                if found.is_empty() {
+                    self.hint(self.t("skills.find.none"));
+                    return Ok(());
+                }
+                for (i, s) in found.iter().enumerate() {
+                    let known = if s.known { format!(" {}", mark(true)) } else { String::new() };
+                    let lic = s.license.clone().unwrap_or_else(|| self.t("skills.find.noLicense"));
+                    let stars = s.stars.map_or(String::new(), |n| format!(" · ★ {n}"));
+                    self.say(format!("{:>3}  {}{known} {}", i + 1, strong(&s.name), faint(format!("{} · {lic}{stars}", s.repo))));
+                    if !s.description.is_empty() {
+                        self.say(format!("     {}", s.description));
+                    }
+                    self.hint(format!("     {}", s.url));
+                }
+                self.ui().gap();
+                self.hint(self.t("skills.find.cliNext"));
+            }
+            "get" => {
+                let Some(n) = a.word(2) else { return Err(Stop::Usage("skills")) };
+                let found = baguette_app::skills_found(&self.state);
+                let s = self.found(pick(&found, n, |s| &s.name), n)?.clone();
+                let pid = if a.has("everywhere") { None } else { Some(self.project()?.id) };
+                let o = self.work(&self.t("skills.find.installing"), "", Cost::default(), baguette_app::skill_install_found(&self.state, pid, s.clone())).await?;
+                if self.json(&o) {
+                    return Ok(());
+                }
+                match (&o.path, o.error.as_deref()) {
+                    (Some(p), _) => self.ok(self.tv("skills.installed", &[("path", p)])),
+                    (_, Some("skill_blocked_by_policy")) => self.warn(self.tv("skills.suggest.blocked", &[("score", &o.report.as_ref().map_or(0, |r| r.score).to_string())])),
+                    (_, Some("skill_exists")) => self.ok(self.t("skills.suggest.installed")),
+                    _ => self.warn(self.t("skills.suggest.failed")),
                 }
             }
             "install" => {

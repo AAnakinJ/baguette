@@ -46,6 +46,56 @@ fn bump_counter(dir: &Path, name: &str) -> usize {
     n
 }
 
+/// `claude mcp list | add | remove | login`, kept in `.fake-claude-mcp.json` in the folder (first
+/// from the scenario's "mcp": [{"name", "target", "state"}]). Every call is added to
+/// `.fake-claude-mcp.log`.
+fn fake_mcp(args: &[String], cwd: &std::path::Path, scenario: &Value) {
+    let file = cwd.join(".fake-claude-mcp.json");
+    let mut list: Vec<Value> = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .or_else(|| scenario["mcp"].as_array().cloned())
+        .unwrap_or_else(|| vec![json!({"name": "claude.ai Gmail", "target": "https://gmailmcp.googleapis.com/mcp/v1", "state": "✔ Connected"})]);
+    let mut log = std::fs::OpenOptions::new().create(true).append(true).open(cwd.join(".fake-claude-mcp.log")).unwrap();
+    let _ = writeln!(log, "{}", json!(args));
+    let pos = |list: &[Value], n: &str| list.iter().position(|c| c["name"] == n);
+    match args.first().map(String::as_str) {
+        Some("list") => {
+            println!("Checking MCP server health…\n");
+            for c in &list {
+                println!("{}: {} - {}", c["name"].as_str().unwrap_or_default(), c["target"].as_str().unwrap_or_default(), c["state"].as_str().unwrap_or_default());
+            }
+        }
+        Some("add") => {
+            let plain: Vec<&String> = args[1..].iter().filter(|a| !a.starts_with("--")).collect();
+            // Option values (--transport http, --scope user) come before the name and address.
+            let (name, url) = (plain[plain.len() - 2], plain[plain.len() - 1]);
+            if pos(&list, name).is_some() {
+                eprintln!("MCP server {name} already exists");
+                std::process::exit(1);
+            }
+            list.push(json!({"name": name, "target": format!("{url} (HTTP)"), "state": "! Needs authentication"}));
+            println!("Added HTTP MCP server {name}");
+        }
+        Some("remove") => match pos(&list, &args[1]) {
+            Some(i) => {
+                list.remove(i);
+                println!("Removed MCP server {}", args[1]);
+            }
+            None => {
+                eprintln!("No MCP server named \"{}\"", args[1]);
+                std::process::exit(1);
+            }
+        },
+        Some("login") => match pos(&list, &args[1]) {
+            Some(i) => list[i]["state"] = json!("✔ Connected"),
+            None => std::process::exit(1),
+        },
+        _ => std::process::exit(2),
+    }
+    std::fs::write(&file, serde_json::to_string(&list).unwrap()).unwrap();
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cwd = std::env::current_dir().unwrap_or_else(|_| ".".into());
@@ -65,6 +115,10 @@ fn main() {
     }
     if args.len() >= 2 && args[0] == "auth" && args[1] == "login" {
         println!("Login successful.");
+        return;
+    }
+    if args.first().map(String::as_str) == Some("mcp") {
+        fake_mcp(&args[1..], &cwd, &scenario);
         return;
     }
     if !args.iter().any(|a| a == "-p") {

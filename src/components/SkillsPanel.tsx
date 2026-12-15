@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api, openUrl, pickFolder } from "../lib/api";
-import type { AppStatus, ProjectView, ScanReport, Settings, SkillOutcome, SkillPolicy, SkillSuggest, SkillSuggestion } from "../lib/types";
+import type { AppStatus, FoundSkill, ProjectView, ScanReport, Settings, SkillOutcome, SkillPolicy, SkillSuggest, SkillSuggestion } from "../lib/types";
 import { Card, Explained, ErrorBanner, Segmented, Spinner, settingName } from "../lib/ui";
 
 const MIN: Record<SkillPolicy, number> = { strict: 90, standard: 70, open: 40 };
@@ -46,6 +46,7 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
   return (
     <div className="stack narrow">
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      <FindSkill key={project?.project.id ?? "none"} project={project} />
       {project && <SuggestedSkills key={project.project.id} status={status} project={project} save={save} />}
       <Card title={t("skills.title")}>
         <p className="muted small">{t("skills.intro")}</p>
@@ -127,6 +128,102 @@ export function SkillsPanel({ status, project, save }: { status: AppStatus; proj
         </Card>
       )}
     </div>
+  );
+}
+
+/** "I want this skill": a name or a GitHub link, found, then installed after the antivirus. */
+function FindSkill({ project }: { project: ProjectView | null }) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<FoundSkill[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [outcomes, setOutcomes] = useState<Record<string, SkillOutcome>>({});
+  const [error, setError] = useState<unknown>(null);
+  const key = (s: FoundSkill) => `${s.repo}/${s.path}`;
+
+  async function search() {
+    if (!query.trim()) return;
+    setBusy("search");
+    setError(null);
+    setFound(null);
+    try {
+      setFound(await api.skillFind(query.trim()));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function install(s: FoundSkill, projectId: string | null) {
+    setBusy(key(s));
+    try {
+      const o = await api.skillInstallFound(projectId, s);
+      setOutcomes((m) => ({ ...m, [key(s)]: o }));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card title={t("skills.find.title")}>
+      <p className="muted small">{t("skills.find.intro")}</p>
+      <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search();
+        }}
+      >
+        <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("skills.find.placeholder")} aria-label={t("skills.find.title")} />
+        <button type="submit" disabled={busy !== null || !query.trim()}>
+          {t("skills.find.search")}
+        </button>
+      </form>
+      {busy === "search" && <Spinner label={t("skills.find.searching")} />}
+      {found && found.length === 0 && <p className="muted small">{t("skills.find.none")}</p>}
+      {found && found.length > 0 && (
+        <ul className="connector-list">
+          {found.map((s) => {
+            const o = outcomes[key(s)];
+            const res = o ? outcomeText(o, t) : null;
+            return (
+              <li key={key(s)}>
+                <div className="row between">
+                  <div>
+                    <b>{s.name}</b> {s.known && <span className="tag">{t("skills.find.known")}</span>}
+                    {s.description && <div className="small">{s.description}</div>}
+                    <div className="small muted">
+                      <button className="link" onClick={() => openUrl(s.url)}>
+                        {s.repo}
+                        {s.path ? `/${s.path}` : ""}
+                      </button>
+                      {s.license ? ` · ${s.license}` : ` · ${t("skills.find.noLicense")}`}
+                      {s.stars !== null ? ` · ★ ${s.stars}` : ""}
+                    </div>
+                    {res && <div className={`small ${res.ok ? "ok-text" : "warn-text"}`}>{res.ok ? "✓ " : "! "}{res.text}</div>}
+                  </div>
+                  {!o?.path && (
+                    <div className="row">
+                      <button className="btn-ghost" disabled={busy !== null} onClick={() => void install(s, null)}>
+                        {t("skills.installUser")}
+                      </button>
+                      <button disabled={busy !== null || !project} onClick={() => void install(s, project!.project.id)}>
+                        {busy === key(s) ? t("skills.find.installing") : t("skills.installProject")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {found && found.some((s) => !s.known) && <p className="muted small">{t("skills.find.unknownNote")}</p>}
+    </Card>
   );
 }
 

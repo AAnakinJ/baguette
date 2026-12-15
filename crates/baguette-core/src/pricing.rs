@@ -59,6 +59,21 @@ pub fn default_alias_target(alias: &str) -> Option<&'static str> {
     }
 }
 
+/// A model id as people say it: "claude-opus-5-5[1m]" -> "Opus 5.5", "claude-haiku-4-5-20251001"
+/// -> "Haiku 4.5". Anything else is returned as it is.
+pub fn display_name(id: &str) -> String {
+    let base = id.split('[').next().unwrap_or(id);
+    let Some(rest) = base.strip_prefix("claude-") else { return id.to_string() };
+    let mut parts = rest.split('-');
+    let Some(family) = parts.next().filter(|f| !f.is_empty() && f.chars().all(|c| c.is_ascii_alphabetic())) else { return id.to_string() };
+    let version: Vec<&str> = parts.take_while(|p| p.len() <= 2 && p.chars().all(|c| c.is_ascii_digit())).collect();
+    let mut name: String = family[..1].to_uppercase() + &family[1..];
+    if !version.is_empty() {
+        name = format!("{name} {}", version.join("."));
+    }
+    name
+}
+
 /// Claude Code version from which a subscription runs Opus when no model is named (it was
 /// Sonnet on Pro and Team before; monthly watch of December 2026).
 pub const OPUS_BY_DEFAULT_SINCE: (u32, u32, u32) = (2, 1, 280);
@@ -106,6 +121,16 @@ pub fn request_cost_usd(model: &str, u: &TokenUsage) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn models_are_named_as_people_say_them() {
+        assert_eq!(display_name("claude-opus-5-5"), "Opus 5.5");
+        assert_eq!(display_name("claude-opus-5-5[1m]"), "Opus 5.5");
+        assert_eq!(display_name("claude-haiku-4-5-20251001"), "Haiku 4.5");
+        assert_eq!(display_name("claude-fable-5"), "Fable 5");
+        assert_eq!(display_name("<synthetic>"), "<synthetic>");
+        assert_eq!(display_name(""), "");
+    }
 
     #[test]
     fn the_first_guess_follows_the_connection_and_the_version() {

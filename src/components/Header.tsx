@@ -8,6 +8,7 @@ export function Header({ status, save, onSettings }: { status: AppStatus; save: 
   const { t, i18n } = useTranslation();
   const s = status.settings;
   const sub = s.connection_mode === "subscription";
+  const over = s.spend_alert_usd != null && status.spent.month_usd >= s.spend_alert_usd;
   const ready = status.claude.found && status.claude.version_ok && (sub ? status.claude.subscription_signed_in : status.api_key_set);
   const problem = !status.claude.found ? t("status.missing") : sub && !status.claude.subscription_signed_in ? t("status.signedOut") : !sub && !status.api_key_set ? t("status.noKey") : null;
   const days = status.licence?.days_left;
@@ -37,7 +38,10 @@ export function Header({ status, save, onSettings }: { status: AppStatus; save: 
             {t("status.today")} <b>{money(status.spent.today_usd, s, i18n.language)}</b>
           </span>
           <span>
-            {t("status.month")} <b>{money(status.spent.month_usd, s, i18n.language)}</b>
+            {t("status.month")}{" "}
+            <b className={over ? "warn-text" : undefined} title={over ? t("spending.alertReached", { amount: money(s.spend_alert_usd ?? 0, s, i18n.language) }) : undefined}>
+              {money(status.spent.month_usd, s, i18n.language)}
+            </b>
           </span>
           {sub && <span className="spend-note">{t("status.apiValue")}</span>}
         </div>

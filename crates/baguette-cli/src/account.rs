@@ -50,6 +50,7 @@ const SETTINGS: &[Setting] = &[
     set("per-task", "/caps/per_task_usd", "settings.perTask", "settings.help.perTask", Kind::Cap),
     set("per-day", "/caps/per_day_usd", "settings.perDay", "settings.help.perDay", Kind::Cap),
     set("per-month", "/caps/per_month_usd", "settings.perMonth", "settings.help.perMonth", Kind::Cap),
+    set("spend-alert", "/spend_alert_usd", "settings.spendAlert", "settings.spendAlertHelp", Kind::Cap),
     set("daily-share", "/daily_week_pct", "settings.dailyShareLabel", "settings.dailyShareHelp", Kind::Share),
     set("finish-cheaper", "/cheaper_near_cap", "settings.cheaperNearCap", "settings.cheaperNearCapHelp", Kind::Switch),
     set("not-urgent", "/batch", "batch.setting", "batch.settingMore", Kind::Switch),
@@ -58,6 +59,7 @@ const SETTINGS: &[Setting] = &[
     set("express", "/express", "settings.express", "settings.expressHelp", Kind::Switch),
     set("lean", "/lean", "settings.lean", "settings.leanHelp", Kind::Switch),
     set("connectors", "/connectors_when_needed", "settings.connectors", "settings.connectorsHelp", Kind::Switch),
+    set("skills-needed", "/skills_when_needed", "settings.skillsNeeded", "settings.skillsNeededHelp", Kind::Switch),
     set("fallback", "/fallback_model", "settings.fallback", "settings.fallbackHelp", Kind::Switch),
     set("allow-push", "/irreversible/allow_git_push", "settings.allowGitPush", "settings.help.allowGitPush", Kind::Switch),
     set("allow-deploy", "/irreversible/allow_deploy", "settings.allowDeploy", "settings.help.allowDeploy", Kind::Switch),
@@ -412,6 +414,51 @@ impl Cli {
         if self.subscription() {
             self.show_usage(&baguette_app::waiting_get(&self.state)?);
         }
+        Ok(())
+    }
+
+    /// Where the money went: this month, the last months, and this month by project, model and step.
+    pub fn spending(&self) -> Res {
+        let s = baguette_app::spending(&self.state)?;
+        if self.json(&s) {
+            return Ok(());
+        }
+        self.title(self.t("spending.title"));
+        self.say(format!("{}{} · {}{}", self.label("status.today"), self.money(s.today_usd), self.label("status.month"), self.money(s.month_usd)));
+        if self.subscription() {
+            self.hint(self.t("spending.subscriptionNote"));
+        }
+        match self.settings().spend_alert_usd {
+            Some(a) if s.month_usd >= a => self.warn(self.tv("spending.alertReached", &[("amount", &self.money(a))])),
+            Some(a) => self.say(self.tv("spending.alert", &[("amount", &self.money(a))])),
+            None => self.hint(format!("{} (baguette settings spend-alert 20)", self.t("spending.alertNone"))),
+        }
+        let top = s.months.iter().map(|m| m.usd).fold(0.0_f64, f64::max);
+        self.ui().gap();
+        self.say(strong(self.t("spending.months")));
+        for m in &s.months {
+            let bar = if top > 0.0 { "█".repeat(((m.usd / top) * 24.0).round() as usize) } else { String::new() };
+            self.say(format!("  {}  {:>10}  {}", m.key, self.money(m.usd), blue(bar)));
+        }
+        let lines = |title: &str, list: &[baguette_core::store::SpendLine], name: &dyn Fn(&str) -> String| {
+            if list.is_empty() {
+                return;
+            }
+            self.ui().gap();
+            self.say(strong(self.t(title)));
+            for l in list {
+                let count = self.tv("spending.tasks", &[("count", &l.tasks.to_string())]);
+                self.say(format!("  {:>10}  {}  {}", self.money(l.usd), name(&l.key), faint(count)));
+            }
+        };
+        if s.month_usd <= 0.0 {
+            self.ui().gap();
+            self.hint(self.t("spending.empty"));
+            return Ok(());
+        }
+        lines("spending.byProject", &s.by_project, &|k| if k.is_empty() { self.t("spending.noProject") } else { k.to_string() });
+        lines("spending.byModel", &s.by_model, &|k| if k.is_empty() { self.t("spending.unknownModel") } else { baguette_core::pricing::display_name(k) });
+        lines("spending.byStep", &s.by_step, &|k| self.t(&format!("spending.step.{k}")));
         Ok(())
     }
 
