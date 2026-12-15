@@ -68,6 +68,7 @@ export function Report({
           </p>
         )}
         {attempt?.finished_with && <p className="muted">{t("task.finishedWith", { model: attempt.finished_with })}</p>}
+        {attempt?.fallback && <p className="muted">{t("task.fellBack", { model: attempt.fallback })}</p>}
         {attempt?.stopped === "cancelled" && <p className="warn-text">{t("task.stoppedUser")}</p>}
         {attempt?.stopped === "retry_limit" && <p className="warn-text">{t("task.stoppedRetryLimit")}</p>}
         {!report && !attempt?.stopped && <p className="bad-text">{t("task.failedRun")}</p>}

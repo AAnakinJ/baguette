@@ -10,7 +10,7 @@
 //! - "helper_errors": N, the first N --json-schema calls fail without a word (and cost something);
 //!   with "answer_before_error", they fail after their answer was delivered
 //! - "review_limit": subtype with which the calls that may open files end, after a long reading
-//! - "task": { "text", "files": {path: content}, "steps", "usage_per_step", "model",
+//! - "task": { "text", "files": {path: content}, "steps", "usage_per_step", "model", "answered_by",
 //!             "denials": [command...], "cost", "error" }
 //! - "resume_task": same shape as "task", used instead of it by resumed runs (--resume)
 
@@ -92,7 +92,9 @@ fn main() {
     }
 
     let session = arg_value(&args, "--resume").unwrap_or_else(|| format!("sess-{}", std::process::id()));
-    let model = model_id(&arg_value(&args, "--model").unwrap_or_else(|| "sonnet".into()));
+    // Without --model, the task's "model" stands for Claude Code's own default: the start says it.
+    let default_model = scenario.get("task").and_then(|t| t.get("model")).and_then(Value::as_str).filter(|_| !args.iter().any(|a| a == "--json-schema"));
+    let model = arg_value(&args, "--model").map(|m| model_id(&m)).or(default_model.map(str::to_string)).unwrap_or_else(|| model_id("sonnet"));
     emit(json!({"type": "system", "subtype": "init", "session_id": session, "model": model, "permissionMode": arg_value(&args, "--permission-mode").unwrap_or_else(|| "default".into()), "claude_code_version": "2.1.220", "apiKeySource": if api_key.is_some() {"ANTHROPIC_API_KEY"} else {"none"}}));
 
     if scenario.get("auth_error").and_then(Value::as_bool).unwrap_or(false) {
@@ -176,7 +178,8 @@ fn main() {
     }
     let steps = task.get("steps").and_then(Value::as_u64).unwrap_or(1);
     let usage = task.get("usage_per_step").cloned().unwrap_or_else(|| json!({"input_tokens": 1000, "output_tokens": 200}));
-    let step_model = task.get("model").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| model.clone());
+    // "answered_by": the main model was busy and the fallback model wrote the steps.
+    let step_model = task.get("answered_by").or_else(|| task.get("model")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| model.clone());
     // Like the real CLI: the assistant line carries a placeholder for the output, and the true count
     // only comes at the end of the message, with --include-partial-messages.
     let partial = args.iter().any(|a| a == "--include-partial-messages");

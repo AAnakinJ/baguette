@@ -286,6 +286,12 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
             <span>{name("settings.connectors")}</span>
           </label>
         </Explained>
+        <Explained t={t} name={name("settings.fallback")} help={t("settings.fallbackHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.fallback_model ?? true} onChange={(e) => set("fallback_model", e.target.checked)} />
+            <span>{name("settings.fallback")}</span>
+          </label>
+        </Explained>
       </Card>
 
       <Card title={name("settings.irreversible")}>

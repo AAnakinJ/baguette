@@ -656,6 +656,8 @@ async fn close_to_the_cap_a_cheaper_model_finishes() {
     assert_eq!(runs.len(), 2);
     let value = |flag: &str| runs[1].iter().position(|a| a == flag).map(|i| runs[1][i + 1].clone());
     assert_eq!(value("--model").as_deref(), Some("sonnet"));
+    assert_eq!(value("--fallback-model").as_deref(), Some("haiku"), "never Sonnet as the backup of Sonnet");
+    assert_eq!(a.fallback, None, "nothing was busy");
     assert!(value("--resume").is_some());
     // The second part only gets what is left.
     assert!(value("--max-budget-usd").unwrap().parse::<f64>().unwrap() < 1.2);
@@ -1156,6 +1158,7 @@ async fn questions_only_read_the_project() {
     let tools = &args[args.iter().position(|a| a == "--tools").unwrap() + 1];
     assert!(["Read", "Glob", "Grep"].iter().all(|t| tools.contains(t)) && !tools.contains("Write") && !tools.contains("Bash") && !tools.contains("Edit"), "{tools}");
     assert!(args.iter().any(|a| a == "--strict-mcp-config"), "the user's connectors are not loaded for a question");
+    assert!(args.iter().any(|a| a == "--fallback-model"), "a question has a backup model too");
     assert!(!args.iter().any(|a| a == "--json-schema"));
     assert!(calls[0]["prompt_head"].as_str().unwrap().contains("Do not modify"));
     // It counts in the spending like everything else, and shows in the history.
@@ -1469,10 +1472,38 @@ async fn small_tasks_load_a_lean_context_and_large_ones_everything() {
             }
             assert!(!list.contains(&"Artifact") && !list.contains(&"CronCreate"));
         }
+        // A backup model one step cheaper, on by default; never a fallback on itself.
+        let a = args_of(&main_runs(e.dir.path())[0]);
+        let fallback = a.iter().position(|x| x == "--fallback-model").map(|i| a[i + 1].clone());
+        assert!(fallback.is_some(), "{a:?}");
+        assert_ne!(fallback, a.iter().position(|x| x == "--model").map(|i| a[i + 1].clone()));
         // Lean or not, a task that needs no connector starts without them (the setting is on by default).
         assert!(args_of(&main_runs(e.dir.path())[0]).iter().any(|a| a == "--strict-mcp-config"));
         // Lean or not, the irreversible actions stay denied.
         assert!(denied(&args_of(&main_runs(e.dir.path())[0])).iter().any(|a| a == "Bash(git push *)"));
+    }
+}
+
+#[tokio::test]
+async fn the_report_says_when_the_backup_model_answered() {
+    let scenario = |busy: bool| {
+        let mut task = json!({"files": {"a.txt": "x"}});
+        if busy {
+            task["answered_by"] = json!("claude-haiku-4-5");
+        }
+        json!({"grill": {"ready": true, "questions": []}, "brief": brief(json!([{"id": "c1", "description": "x", "check": {"kind": "file_exists", "path": "a.txt"}}]), "small"), "task": task})
+    };
+    let runner = Runner::new(fake_bin(), ConnectionMode::Subscription, None).unwrap();
+    for (busy, on, expected) in [(false, true, None), (true, true, Some("claude-haiku-4-5")), (true, false, Some("claude-haiku-4-5"))] {
+        let e = env(scenario(busy));
+        let (_tx, rx) = watch::channel(false);
+        let settings = Settings { fallback_model: on, ..e.settings.clone() };
+        let p = Pipeline { store: &e.store, runner: &runner, settings: &settings, entitlements: Entitlements::new(Plan::Pro) };
+        let t = p.start(&e.store.upsert_project(e.dir.path()).unwrap(), "Add a file", rx.clone()).await.unwrap();
+        let t = p.execute(&t.id, rx, &mut |_| {}).await.unwrap();
+        assert_eq!(t.last_attempt().unwrap().fallback.as_deref(), expected, "busy {busy}, setting {on}");
+        let a = args_of(&main_runs(e.dir.path())[0]);
+        assert_eq!(a.iter().any(|x| x == "--fallback-model"), on, "the setting turns it off");
     }
 }
 

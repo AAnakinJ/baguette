@@ -107,6 +107,9 @@ pub struct Settings {
     /// that need one. Measured on 2026-12-15 (Claude Code 2.1.335, the owner's connectors, 3 runs
     /// each side): about half the cost of a small task.
     pub connectors_when_needed: bool,
+    /// When the chosen model is busy or unavailable, the model one step cheaper answers instead
+    /// of the task failing (Claude Code's `--fallback-model`).
+    pub fallback_model: bool,
     /// With an API key: each request can be marked "not urgent", and the steps that allow it are
     /// then deferred (half price, up to an hour longer). Off: nothing is ever deferred.
     pub batch: bool,
@@ -142,6 +145,7 @@ impl Default for Settings {
             express: true,
             lean: true,
             connectors_when_needed: true,
+            fallback_model: true,
             batch: false,
             daily_week_pct: None,
             notify: true,

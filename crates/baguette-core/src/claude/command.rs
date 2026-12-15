@@ -98,6 +98,10 @@ pub struct Invocation {
     /// person chose a duration themself (see `SHORT_CACHE_TTL`).
     #[serde(default)]
     pub short_cache: bool,
+    /// `--fallback-model`: used when the main model is busy or unavailable; Claude Code tries the
+    /// main one again at each turn.
+    #[serde(default)]
+    pub fallback_model: Option<String>,
 }
 
 impl Invocation {
@@ -110,6 +114,10 @@ impl Invocation {
         let mut a: Vec<String> = vec!["-p".into(), "--output-format".into(), "stream-json".into(), "--verbose".into()];
         if let Some(m) = &self.model {
             a.push("--model".into());
+            a.push(m.clone());
+        }
+        if let Some(m) = &self.fallback_model {
+            a.push("--fallback-model".into());
             a.push(m.clone());
         }
         if let Some(e) = self.effort {
@@ -297,6 +305,16 @@ mod tests {
         // the prompt never appears on the command line (it goes through stdin)
         assert!(!a.contains(&"hello".to_string()));
         assert!(!a.contains(&"--strict-mcp-config".to_string()) && !a.contains(&"--include-partial-messages".to_string()));
+    }
+
+    #[test]
+    fn a_fallback_model_comes_right_after_the_model() {
+        let mut inv = Invocation::new("x", ".");
+        assert!(!inv.args().contains(&"--fallback-model".to_string()));
+        inv.model = Some("opus".into());
+        inv.fallback_model = Some("sonnet".into());
+        let a = inv.args();
+        assert_eq!(a[pos(&a, "--fallback-model") + 1], "sonnet");
     }
 
     #[test]

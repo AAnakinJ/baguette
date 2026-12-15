@@ -101,6 +101,9 @@ pub struct Attempt {
     /// The model that finished the work, when the run changed to a cheaper one close to the cap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_with: Option<String>,
+    /// The chosen model was busy: this one answered for part of the run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<String>,
     pub cost_usd: f64,
     pub usage: TokenUsage,
     pub turns: u32,
@@ -324,6 +327,15 @@ impl<'a> Pipeline<'a> {
             return crate::pricing::default_model_guess(subscription, self.store.claude_version()).to_string();
         }
         self.store.resolve_model(alias)
+    }
+
+    /// `--fallback-model` for a run on `alias` (None = Claude Code's default): one step cheaper,
+    /// so that a busy model never makes the work dearer than its quote.
+    fn fallback_for(&self, alias: Option<&str>) -> Option<String> {
+        if !self.settings.fallback_model {
+            return None;
+        }
+        self.cheaper(&self.run_model(alias)).map(|(alias, _)| alias.to_string())
     }
 
     /// Alias and id of the model one step cheaper than `model`.
@@ -644,6 +656,7 @@ impl<'a> Pipeline<'a> {
         inv.resume_session = resume;
         inv.partial_messages = true;
         inv.no_connectors = route.no_connectors;
+        inv.fallback_model = self.fallback_for(inv.model.as_deref());
         if route.lean {
             inv.tools = Some(routing::LEAN_TOOLS.iter().map(|t| t.to_string()).collect());
         }
@@ -747,12 +760,14 @@ impl<'a> Pipeline<'a> {
         }
         let mut cost = self.charge(t, &outcome, "run")?;
         let first_model = outcome.model.clone();
+        let fallback = outcome.fallback_model.clone();
         let mut finished_with = None;
         if outcome.stopped == Some(StopReason::NearCap) {
             outcome.stopped = Some(StopReason::Budget);
             if let (Some(session), Some((alias, model)), Some(left)) = (outcome.session_id.clone(), next_model, self.live_cap(t)?.filter(|c| *c > 0.0)) {
                 let mut inv = self.invocation(t, &dir, prompts::finish_near_cap(&self.settings.language), Some(left), Some(session))?;
                 inv.model = Some(alias.to_string());
+                inv.fallback_model = self.fallback_for(Some(alias));
                 // The effort was chosen for the other model.
                 inv.effort = None;
                 on_event(LiveEvent { task_id: task_id.clone(), event: Event::ModelSwitched { model: model.clone() }, cost_so_far_usd: cost });
@@ -806,6 +821,7 @@ impl<'a> Pipeline<'a> {
             session_id: outcome.session_id.clone(),
             model: first_model,
             finished_with: finished_with.clone(),
+            fallback,
             cost_usd: cost,
             usage: if result.usage.total() > 0 { result.usage } else { outcome.usage },
             turns: result.num_turns,
@@ -1005,6 +1021,7 @@ impl<'a> Pipeline<'a> {
         // Without ToolSearch, Claude Code loads every connector of the user in full (160,000 to
         // 190,000 tokens per question, 2026-11-30). A question only reads the project: none needed.
         inv.no_connectors = true;
+        inv.fallback_model = self.fallback_for(None);
         inv.partial_messages = true;
         inv.effort = Some(Effort::Low);
         inv.max_turns = Some(25);
@@ -1039,6 +1056,7 @@ impl<'a> Pipeline<'a> {
             session_id: outcome.session_id.clone(),
             model: outcome.model.clone(),
             finished_with: None,
+            fallback: outcome.fallback_model.clone(),
             cost_usd: cost,
             usage: if result.usage.total() > 0 { result.usage } else { outcome.usage },
             turns: result.num_turns,
@@ -1097,6 +1115,7 @@ impl<'a> Pipeline<'a> {
             started_at: started,
             model: outcome.model.clone(),
             finished_with: None,
+            fallback: None,
             cost_usd: cost,
             usage: outcome.usage,
             turns: result.num_turns,

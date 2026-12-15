@@ -58,6 +58,7 @@ const SETTINGS: &[Setting] = &[
     set("express", "/express", "settings.express", "settings.expressHelp", Kind::Switch),
     set("lean", "/lean", "settings.lean", "settings.leanHelp", Kind::Switch),
     set("connectors", "/connectors_when_needed", "settings.connectors", "settings.connectorsHelp", Kind::Switch),
+    set("fallback", "/fallback_model", "settings.fallback", "settings.fallbackHelp", Kind::Switch),
     set("allow-push", "/irreversible/allow_git_push", "settings.allowGitPush", "settings.help.allowGitPush", Kind::Switch),
     set("allow-deploy", "/irreversible/allow_deploy", "settings.allowDeploy", "settings.help.allowDeploy", Kind::Switch),
     set("allow-publish", "/irreversible/allow_publish", "settings.allowPublish", "settings.help.allowPublish", Kind::Switch),

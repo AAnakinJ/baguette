@@ -94,6 +94,9 @@ pub struct RunOutcome {
     pub steps: Vec<String>,
     /// What deferring the call saved, compared with its normal price.
     pub saved_usd: f64,
+    /// A model other than the one the run started with answered at least once: the fallback
+    /// model, the main one being busy. Subagents are not counted.
+    pub fallback_model: Option<String>,
 }
 
 impl RunOutcome {
@@ -272,6 +275,7 @@ pub async fn run(
         let Some(line) = next else { continue };
         let Some(line) = line? else { break };
         for ev in parse_line(&line) {
+            note_fallback(&mut outcome, &ev);
             let Some(ev) = complete_usage(ev, &mut streaming) else { continue };
             match &ev {
                 Event::Init { session_id, model, version, .. } => {
@@ -315,6 +319,22 @@ pub async fn run(
     Ok(outcome)
 }
 
+/// Remembers the first message of the run itself (not of a subagent) written by another model
+/// than the one it started with.
+fn note_fallback(outcome: &mut RunOutcome, ev: &Event) {
+    if let (Event::PartialUsage { parent: None, message: Some((_, Some(m))), .. }, Some(main)) = (ev, &outcome.model) {
+        if outcome.fallback_model.is_none() && !m.starts_with('<') && !same_model(m, main) {
+            outcome.fallback_model = Some(m.clone());
+        }
+    }
+}
+
+/// The same model, whatever the context-size tag Claude Code may add ("claude-opus-5-5[1m]").
+fn same_model(a: &str, b: &str) -> bool {
+    let base = |s: &str| s.split('[').next().unwrap_or(s).trim().to_string();
+    base(a) == base(b)
+}
+
 /// Gives streamed usage its message: the end of a message does not repeat its id.
 fn complete_usage(ev: Event, streaming: &mut HashMap<Option<String>, (String, Option<String>)>) -> Option<Event> {
     let Event::PartialUsage { parent, message, usage } = ev else { return Some(ev) };
@@ -328,6 +348,20 @@ fn complete_usage(ev: Event, streaming: &mut HashMap<Option<String>, (String, Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_from_another_model_is_a_fallback_but_a_subagent_is_not() {
+        let mut o = RunOutcome { model: Some("claude-opus-5-5[1m]".into()), ..Default::default() };
+        let start = |parent: &str, model: &str| {
+            let p = if parent.is_empty() { "null".to_string() } else { format!("\"{parent}\"") };
+            parse_line(&format!(r#"{{"type":"stream_event","parent_tool_use_id":{p},"event":{{"type":"message_start","message":{{"id":"m","model":"{model}","usage":{{"input_tokens":1,"output_tokens":1}}}}}}}}"#)).remove(0)
+        };
+        note_fallback(&mut o, &start("", "claude-opus-5-5"));
+        note_fallback(&mut o, &start("tu1", "claude-haiku-4-5"));
+        assert_eq!(o.fallback_model, None, "same model, and a subagent");
+        note_fallback(&mut o, &start("", "claude-sonnet-5-5"));
+        assert_eq!(o.fallback_model.as_deref(), Some("claude-sonnet-5-5"));
+    }
 
     #[test]
     fn a_resumed_run_does_not_pay_for_the_earlier_ones() {

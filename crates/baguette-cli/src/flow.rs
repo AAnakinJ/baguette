@@ -449,6 +449,9 @@ impl Cli {
         if let Some(m) = last.and_then(|a| a.finished_with.as_deref()) {
             self.hint(self.tv("task.finishedWith", &[("model", m)]));
         }
+        if let Some(m) = last.and_then(|a| a.fallback.as_deref()) {
+            self.hint(self.tv("task.fellBack", &[("model", m)]));
+        }
         self.hint(self.cost_line(t));
         if self.expert() && t.timings.run_ms > 0 {
             let m = &t.timings;
