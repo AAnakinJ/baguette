@@ -1,6 +1,6 @@
 // Legal pages, French (reference) and English. Identity fields come from legal.local.json,
 // which is NOT committed (the public repository stays pseudonymous); see legal.example.json.
-// These are drafts to check, not legal advice: docs/phase-5-checklist.md lists what to verify.
+// These are drafts to check, not legal advice.
 
 export const LEGAL_PAGES = ["terms", "privacy", "licence"];
 

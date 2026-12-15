@@ -3,7 +3,7 @@
 //! the public key is printed, to put in `product.rs`. Running it again changes nothing and
 //! prints the existing public key.
 //! At deploy time the private key is read from the keychain and piped into
-//! `wrangler secret put SIGNING_KEY` (see docs/phase-5-checklist.md).
+//! `wrangler secret put SIGNING_KEY`.
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use base64::Engine;

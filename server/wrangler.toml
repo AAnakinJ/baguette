@@ -1,5 +1,5 @@
 # Licence server. Deploy with `npx wrangler deploy` from this folder once the Cloudflare
-# account exists (see docs/phase-5-checklist.md). Secrets are set with `wrangler secret put`,
+# account exists. Secrets are set with `wrangler secret put`,
 # never written here: SIGNING_KEY, KEY_ENC_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
 # RESEND_API_KEY (optional).
 name = "baguette-licence"

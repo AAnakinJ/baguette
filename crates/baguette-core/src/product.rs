@@ -16,7 +16,7 @@ pub const EARLY_ACCESS: bool = true;
 /// leaves the operator's keychain and the licence server. Created on 2026-11-25.
 pub const LICENCE_PUBLIC_KEY: &str = "_eOAeOB_z3iIsLbGRFjlbmvxztSB8gFqZASbaB7CiH4";
 /// Licence server (Cloudflare Worker) and website. Free subdomains until a domain is bought;
-/// set for real at deploy time (docs/phase-5-checklist.md).
+/// set for real at deploy time.
 pub const API_BASE: &str = "https://baguette-licence.workers.dev";
 pub const SITE_URL: &str = "https://aanakinj.github.io/baguette";
 /// Where releases and the source code live (set when the public repository is created).

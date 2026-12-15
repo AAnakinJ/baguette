@@ -1,6 +1,6 @@
 //! Adapter around the official, unmodified Claude Code CLI.
 //!
-//! Compliance rules (see docs/phase-0-rapport.md, section 2):
+//! Compliance rules:
 //! - the binary is never modified and is installed by Anthropic's own installer;
 //! - in subscription mode we never read, store or relay OAuth tokens: sign-in goes through
 //!   `claude auth login` (Anthropic's flow) and we only remove API-key variables from the
