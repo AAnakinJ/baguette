@@ -44,6 +44,7 @@ function nextMidnight(): number {
 }
 /** "Start anyway today" was pressed. */
 let goOnAnyway = false;
+let newProjectsHome = "C:/Users/demo/Documents/Baguette";
 function usageView(): UsageView {
   const used = mockUsage.week - mockUsage.dayStart;
   const limit = settings.daily_week_pct && settings.daily_week_pct > 0 ? settings.daily_week_pct : null;
@@ -493,9 +494,12 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
     case "start_login":
       if (cmd === "start_login") setTimeout(() => emit("login-finished", true), 1500);
       return r(undefined);
+    case "new_projects_folder":
+      return newProjectsHome as T;
     case "new_project":
+      if (args?.folder) newProjectsHome = String(args.folder);
       project.name = String(args?.name ?? "project");
-      project.path = `C:/Users/demo/Documents/Baguette/${project.name}`;
+      project.path = `${newProjectsHome}/${project.name}`;
       return invoke("open_project", { path: project.path });
     case "open_project":
     case "list_projects": {
@@ -772,6 +776,9 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       t.status = "failed";
       return r({ ...t });
     }
+    case "task_running":
+      return false as T;
+    case "task_resume":
     case "task_retry":
     case "task_verify":
     case "task_approve_command":

@@ -236,6 +236,14 @@ impl TaskRecord {
     pub fn last_attempt(&self) -> Option<&Attempt> {
         self.attempts.last()
     }
+
+    /// Stopped in the middle of its work (usage limit, outage, stopped by hand), in a session it
+    /// can go on in: not a task that finished and was judged.
+    pub fn cut_short(&self) -> bool {
+        self.kind == TaskKind::Task
+            && matches!(self.status, TaskStatus::Failed | TaskStatus::Stopped)
+            && self.last_attempt().is_some_and(|a| a.session_id.is_some() && (a.error.is_some() || a.stopped.is_some()))
+    }
 }
 
 /// Live event sent to the UI during a run.
@@ -923,10 +931,16 @@ impl<'a> Pipeline<'a> {
 
     /// "Continue this task": a new request in the same Claude Code session as `parent_id`, so
     /// the agent keeps what it already read and did. It still gets its brief, quote and proof.
+    ///
+    /// "Continue" (reprends, vas-y…) after a task was cut short gives that task back unchanged:
+    /// the window then goes on with it where it stopped, instead of preparing a new request.
     pub async fn follow_up(&self, parent_id: &str, request: &str, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
         let parent = self.load(parent_id)?;
         if parent.kind != TaskKind::Task {
             return Err(Error::Invalid("not_a_task".into()));
+        }
+        if parent.cut_short() && express::is_go_on(request) {
+            return Ok(parent);
         }
         let session = parent.attempts.iter().rev().find_map(|a| a.session_id.clone()).ok_or_else(|| Error::Invalid("no_session".into()))?;
         let project = self.store.get_project(&parent.project_id)?;
@@ -968,6 +982,17 @@ impl<'a> Pipeline<'a> {
     pub async fn continue_conversation(&self, project: &Project, transcript: &Path, title: &str, request: &str, cancel: watch::Receiver<bool>) -> Result<TaskRecord> {
         if !transcript.is_file() {
             return Err(Error::NotFound("conversation".into()));
+        }
+        // A conversation that a Baguette task had: "continue" goes on with that task, as from its page.
+        let session = transcript.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        if !session.is_empty() && express::is_go_on(request) {
+            let owner = self
+                .list(Some(&project.id), 500)?
+                .into_iter()
+                .find(|t| t.kind == TaskKind::Task && t.attempts.iter().any(|a| a.session_id.as_deref() == Some(session)));
+            if let Some(owner) = owner {
+                return self.follow_up(&owner.id, request, cancel).await;
+            }
         }
         let context = prompts::conversation_context(title);
         let point = crate::claude::conversations::resume_point(transcript);

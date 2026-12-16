@@ -1,7 +1,7 @@
 //! What was typed, cut into words and options.
 
 /// Options followed by a value.
-const WITH_VALUE: &[&str] = &["project", "model", "effort", "turns", "later", "budget", "stop-at", "file", "csv", "pdf", "out", "answer"];
+const WITH_VALUE: &[&str] = &["project", "model", "effort", "turns", "later", "budget", "stop-at", "file", "csv", "pdf", "out", "answer", "in"];
 const SWITCHES: &[&str] = &["yes", "files", "quote", "not-urgent", "night", "json", "all", "everywhere", "account", "last", "no-retry", "no-logo", "question", "help", "version"];
 const SHORT: &[(&str, &str)] = &[("y", "yes"), ("C", "project"), ("h", "help"), ("V", "version"), ("o", "out"), ("m", "model")];
 

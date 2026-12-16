@@ -257,10 +257,32 @@ fn new_projects_home() -> Option<PathBuf> {
     Some(if docs.is_dir() { docs } else { home }.join("Baguette"))
 }
 
-/// A new empty project in one click: a folder named `name` (or `name 2`, `name 3`… when that
-/// one exists) made in Documents/Baguette, then opened. No folder that exists is ever reused.
-pub fn new_project(state: &AppState, name: String) -> CmdResult<ProjectView> {
-    let base = new_projects_home().ok_or_else(|| fail(Error::NotFound("home folder".into())))?;
+const PROJECTS_HOME_KEY: &str = "projects.home";
+
+/// Where new projects go: the folder chosen the last time, or Documents/Baguette.
+fn projects_home(state: &AppState) -> Option<PathBuf> {
+    state.store.get_value(PROJECTS_HOME_KEY).ok().flatten().map(PathBuf::from).filter(|p| p.is_dir()).or_else(new_projects_home)
+}
+
+pub fn new_projects_folder(state: &AppState) -> CmdResult<String> {
+    Ok(projects_home(state).map(|p| p.display().to_string()).unwrap_or_default())
+}
+
+/// A new empty project: a folder named `name` (or `name 2`, `name 3`… when that one exists)
+/// made in `folder` (remembered for the next one), or where the last one went, or
+/// Documents/Baguette; then opened. No folder that exists is ever reused.
+pub fn new_project(state: &AppState, name: String, folder: Option<String>) -> CmdResult<ProjectView> {
+    let base = match folder.map(|f| f.trim().to_string()).filter(|f| !f.is_empty()) {
+        Some(f) => {
+            let p = PathBuf::from(&f);
+            if !p.is_absolute() {
+                return Err(fail(Error::Invalid("the folder must be a full path".into())));
+            }
+            let _ = state.store.set_value(PROJECTS_HOME_KEY, &p.display().to_string());
+            p
+        }
+        None => projects_home(state).ok_or_else(|| fail(Error::NotFound("home folder".into())))?,
+    };
     new_project_in(state, &base, &name)
 }
 
@@ -810,8 +832,21 @@ fn notify_spending(state: &AppState) {
 /// A task cut short by the usage limit (5-hour window, week): put in the waiting line, to
 /// continue by itself in the same session once Claude Code says the limit is reset (setting
 /// resume_after_limit). Said once, as a notice. Night work waits for the reset by itself.
-fn resume_later(state: &AppState, r: &Result<TaskRecord, Error>) {
-    let Ok(t) = r else { return };
+/// A run cut short by the limit ends with an error (rate_limit): the task is then read back
+/// from the store by its id.
+fn resume_later(state: &AppState, task_id: Option<&str>, r: &Result<TaskRecord, Error>) {
+    let loaded;
+    let t = match (r, task_id) {
+        (Ok(t), _) => t,
+        (Err(_), Some(id)) => match load_task(state, id) {
+            Some(t) => {
+                loaded = t;
+                &loaded
+            }
+            None => return,
+        },
+        (Err(_), None) => return,
+    };
     if t.kind == TaskKind::Question || !matches!(t.status, TaskStatus::Failed | TaskStatus::Stopped) {
         return;
     }
@@ -831,8 +866,8 @@ fn resume_later(state: &AppState, r: &Result<TaskRecord, Error>) {
 }
 
 /// After a run: done, or failed (a stopped run was stopped by the person: nothing to say).
-fn notify_run(state: &AppState, r: &Result<TaskRecord, Error>) {
-    resume_later(state, r);
+fn notify_run(state: &AppState, task_id: Option<&str>, r: &Result<TaskRecord, Error>) {
+    resume_later(state, task_id, r);
     let Ok(t) = r else {
         notify_spending(state);
         return;
@@ -868,7 +903,7 @@ pub async fn task_run(state: &AppState, task_id: String) -> CmdResult<TaskRecord
     let mut on_event = emitter(state);
     let r = p.execute(&task_id, rx, &mut on_event).await;
     unregister_cancel(state, &task_id);
-    notify_run(state, &r);
+    notify_run(state, Some(&task_id), &r);
     r.map_err(fail)
 }
 
@@ -881,8 +916,39 @@ pub async fn task_retry(state: &AppState, task_id: String) -> CmdResult<TaskReco
     let mut on_event = emitter(state);
     let r = p.retry(&task_id, rx, &mut on_event).await;
     unregister_cancel(state, &task_id);
-    notify_run(state, &r);
+    notify_run(state, Some(&task_id), &r);
     r.map_err(fail)
+}
+
+/// "Continue now": a task cut short (usage limit, stopped) goes on in its own session, where it
+/// stopped. A resume waiting for the reset is no longer needed.
+pub async fn task_resume(state: &AppState, task_id: String) -> CmdResult<TaskRecord> {
+    let settings = state.store.load_settings().map_err(fail)?;
+    if let Ok(items) = usage::waiting(&state.store) {
+        for i in items.iter().filter(|i| i.sent_at.is_none() && i.resume_task.as_deref() == Some(task_id.as_str())) {
+            let _ = usage::remove_waiting(&state.store, &i.id);
+        }
+        state.emit("waiting-changed", ());
+    }
+    let mut runner = make_runner(state, &settings).map_err(fail)?;
+    allow_batches(state, &settings, &mut runner, &task_id);
+    let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
+    let rx = register_cancel(state, &task_id);
+    let mut on_event = emitter(state);
+    let r = p.resume_interrupted(&task_id, rx, &mut on_event).await;
+    unregister_cancel(state, &task_id);
+    notify_run(state, Some(&task_id), &r);
+    r.map_err(fail)
+}
+
+/// Is this task's work running now (in this window, the waiting line or the night)? A task
+/// opened from elsewhere then shows its live progress.
+pub fn task_running(state: &AppState, task_id: String) -> CmdResult<bool> {
+    Ok(state.running.lock().expect("lock").contains_key(&task_id))
+}
+
+fn load_task(state: &AppState, id: &str) -> Option<TaskRecord> {
+    serde_json::from_str(&state.store.task_json(id).ok()?).ok()
 }
 
 /// Question mode: read-only answer about the project. Events go out as "task-event";
@@ -903,7 +969,7 @@ pub async fn task_ask(state: &AppState, project_id: String, question: String, de
     let mut on_event = emitter(state);
     let r = if deferred == Some(true) { p.ask_deferred(&project, &question, rx, &mut on_event).await } else { p.ask(&project, &question, rx, &mut on_event).await };
     unregister_cancel(state, &key);
-    notify_run(state, &r);
+    notify_run(state, None, &r);
     r.map_err(fail)
 }
 
@@ -1068,7 +1134,9 @@ fn mark_sent(state: &AppState, item: &usage::Waiting, r: &Result<TaskRecord, Err
     let _ = usage::mark_sent(&state.store, &item.id, now_secs(), result);
     match r {
         // A question answered, or a task resumed: done or failed, and cut short again maybe.
-        Ok(t) if t.kind == TaskKind::Question || item.resume_task.is_some() => notify_run(state, r),
+        // A resumed task cut short again (an error) waits for the next reset.
+        _ if item.resume_task.is_some() => notify_run(state, item.resume_task.as_deref(), r),
+        Ok(t) if t.kind == TaskKind::Question => notify_run(state, None, r),
         Ok(t) => notify(state, "waiting_sent", &item.text, Some(&item.project_id), Some(&t.id)),
         Err(_) => notify(state, "waiting_failed", &item.text, Some(&item.project_id), None),
     }
@@ -1755,7 +1823,8 @@ commands! {
     now clear_api_key();
     wait start_login();
     now open_project(path);
-    now new_project(name);
+    now new_project(name, folder);
+    now new_projects_folder();
     now daily_share_anyway();
     now list_projects();
     wait claude_code_projects();
@@ -1775,6 +1844,8 @@ commands! {
     wait connector_sign_in(project_id, name);
     wait task_run(task_id);
     wait task_retry(task_id);
+    wait task_resume(task_id);
+    now task_running(task_id);
     wait task_verify(task_id);
     wait task_ask(project_id, question, deferred);
     wait task_follow_up(task_id, request);
@@ -1868,27 +1939,49 @@ mod tests {
             ..Default::default()
         };
         t.attempts.push(a);
-        resume_later(&s, &Ok(t.clone()));
+        resume_later(&s, None, &Ok(t.clone()));
         let w = usage::waiting(&s.store).unwrap();
         assert_eq!((w.len(), w[0].resume_task.as_deref(), w[0].window_end), (1, Some("t1"), Some(until)));
         assert_eq!(w[0].text, "Un site pour le club");
         // Not twice.
-        resume_later(&s, &Ok(t.clone()));
+        resume_later(&s, None, &Ok(t.clone()));
         assert_eq!(usage::waiting(&s.store).unwrap().len(), 1);
         // Setting off: never.
         usage::remove_waiting(&s.store, &w[0].id).unwrap();
         let mut settings = s.store.load_settings().unwrap();
         settings.resume_after_limit = false;
         s.store.save_settings(&settings).unwrap();
-        resume_later(&s, &Ok(t.clone()));
+        resume_later(&s, None, &Ok(t.clone()));
         assert!(usage::waiting(&s.store).unwrap().is_empty());
         // Another failure (not the limit): nothing to wait for.
         settings.resume_after_limit = true;
         s.store.save_settings(&settings).unwrap();
         t.attempts[0].error = Some("tests failed".into());
         t.attempts[0].rate_limit = None;
-        resume_later(&s, &Ok(t));
+        resume_later(&s, None, &Ok(t.clone()));
         assert!(usage::waiting(&s.store).unwrap().is_empty());
+        // The usual case: the limit ends the run with an error; the task is read back by its id.
+        t.attempts[0].error = Some("rate_limit".into());
+        t.attempts[0].rate_limit = Some(RateLimitInfo { status: "rejected".into(), resets_at: Some(until), ..Default::default() });
+        s.store.put_task_json(&t.id, &t.project_id, "failed", 0, 0.0, &serde_json::to_string(&t).unwrap()).unwrap();
+        resume_later(&s, Some("t1"), &Err(Error::Invalid("rate_limit".into())));
+        assert_eq!(usage::waiting(&s.store).unwrap().len(), 1);
+        // Without an id (a question), nothing to read back.
+        resume_later(&s, None, &Err(Error::Invalid("rate_limit".into())));
+        assert_eq!(usage::waiting(&s.store).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_new_project_goes_in_the_folder_chosen_and_the_next_one_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = app(&dir.path().join("data"));
+        let there = dir.path().join("Mes jeux");
+        let a = new_project(&s, "Quiz".into(), Some(there.display().to_string())).unwrap().project;
+        assert_eq!(PathBuf::from(&a.path), there.join("Quiz"));
+        assert_eq!(new_projects_folder(&s).unwrap(), there.display().to_string());
+        let b = new_project(&s, "Quiz".into(), None).unwrap().project;
+        assert_eq!(PathBuf::from(&b.path), there.join("Quiz 2"));
+        assert!(new_project(&s, "X".into(), Some("relative/path".into())).is_err());
     }
 
     #[test]

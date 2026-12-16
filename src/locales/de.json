@@ -87,8 +87,8 @@
     "files": "{{count}} Dateien",
     "empty": "Leerer Ordner: ein neues Projekt",
     "newName": "Neues Projekt",
-    "newHint": "Baguette legt dafür einen leeren Ordner in Dokumente\\Baguette an. Beschreib, was du willst, Claude fängt bei null an.",
-    "newDone": "Angelegt in Documents/Baguette. Beschreib mit `baguette ask`, was du willst.",
+    "newHint": "Baguette legt dafür einen leeren Ordner an, wo du willst. Beschreib, was du willst: Claude fängt bei null an.",
+    "newDone": "Erstellt. Beschreib mit `baguette ask`, was du willst.",
     "menu": "Projekt {{name}}: löschen",
     "deleteFromList": "Nur aus Baguette entfernen",
     "deleteFiles": "Auch den Ordner löschen…",
@@ -96,7 +96,13 @@
     "deleteFilesYes": "Ja, in den Papierkorb",
     "deleteCancel": "Abbrechen",
     "deleteFilesConfirm": "Den Ordner {{path}} und alles darin in den Papierkorb verschieben?",
-    "deletedFiles": "Der Ordner ist im Papierkorb: Du kannst ihn von dort wiederherstellen."
+    "deletedFiles": "Der Ordner ist im Papierkorb: Du kannst ihn von dort wiederherstellen.",
+    "newNameLabel": "Name",
+    "newWhere": "Ordner",
+    "newChange": "Ändern…",
+    "newCreate": "Erstellen",
+    "newWillBe": "Er wird hier erstellt: {{path}}",
+    "homeHint": "Neue Projekte kommen in: {{path}} (anderer Ordner: `baguette project new <Name> --in <Ordner>`)."
   },
   "task": {
     "composeTitle": "Was möchtest du tun?",
@@ -197,7 +203,9 @@
     "usedShare": "Verbraucht: {{pct}} deines 5-Stunden-Fensters",
     "evidence": "Details",
     "splitWindow": "Was von deinem 5-Stunden-Fenster übrig ist (etwa {{left}}), reicht vielleicht nicht. Du kannst trotzdem starten: Hält das Limit die Aufgabe an, setzt Baguette sie nach {{time}} von selbst fort.",
-    "splitWindowOff": "Was von deinem 5-Stunden-Fenster übrig ist (etwa {{left}}), reicht vielleicht nicht. Du kannst trotzdem starten; hält das Limit die Aufgabe an, setz sie später auf ihrer Seite fort."
+    "splitWindowOff": "Was von deinem 5-Stunden-Fenster übrig ist (etwa {{left}}), reicht vielleicht nicht. Du kannst trotzdem starten; hält das Limit die Aufgabe an, setz sie später auf ihrer Seite fort.",
+    "cutShort": "Diese Aufgabe hat vor dem Ende angehalten (Nutzungslimit, Störung oder gestoppt). Sie kann dort weitermachen, wo sie aufgehört hat, im selben Gespräch.",
+    "runningNow": "Diese Aufgabe läuft gerade."
   },
   "verdict": {
     "success": "Alles funktioniert",
@@ -1087,6 +1095,7 @@
     "close": "Verstanden",
     "v0_1_29": "Deine täglichen Kopien können auch in einen zweiten Ordner gehen, etwa einen USB-Stick: Einstellungen → Deine Daten.\nEin Hinweis, wenn 80 % des heutigen Anteils am Wochenlimit verbraucht sind, bevor neue Anfragen stoppen.\nWenn Claude Code deine Anmeldung erneuert, sagt Baguette das jetzt statt „Verbindungsproblem“.\nDieser Hinweis: nach jedem Update, was neu ist.",
     "v0_1_30": "Ein neues Projekt mit einem Klick: Der Knopf „+ Neues Projekt“ legt einen leeren Ordner in Dokumente\\Baguette an und öffnet ihn.\nIm Terminal: baguette project new.",
-    "v0_1_31": "Eine Aufgabe, die das Nutzungslimit angehalten hat, geht von selbst dort weiter, wo sie aufgehört hat, sobald das Limit zurückgesetzt ist: Eine große Aufgabe wird in mehreren Etappen erledigt.\n„Heute trotzdem starten“, wenn der Tagesanteil des Wochenlimits aufgebraucht ist.\nLösch ein Projekt über sein ⋯-Menü: nur aus Baguette oder auch seinen Ordner, in den Papierkorb."
+    "v0_1_31": "Eine Aufgabe, die das Nutzungslimit angehalten hat, geht von selbst dort weiter, wo sie aufgehört hat, sobald das Limit zurückgesetzt ist: Eine große Aufgabe wird in mehreren Etappen erledigt.\n„Heute trotzdem starten“, wenn der Tagesanteil des Wochenlimits aufgebraucht ist.\nLösch ein Projekt über sein ⋯-Menü: nur aus Baguette oder auch seinen Ordner, in den Papierkorb.",
+    "v0_1_32": "Eine Aufgabe, die das Nutzungslimit angehalten hat, geht jetzt wirklich von selbst nach dem Zurücksetzen weiter, und ihre Seite bietet „Jetzt fortsetzen“.\n„Mach weiter“ in ihrem Gespräch setzt diese Aufgabe fort, statt zu fragen, welche.\nDie Aufgabenseite bleibt erhalten, während du andere Seiten oder Projekte ansiehst, und ihr Fortschrittsbalken kommt zurück.\nNeues Projekt: Wähl seinen Namen und seinen Ordner."
   }
 }

@@ -645,6 +645,13 @@ export interface Timings {
   verify_ms: number;
 }
 
+/** Stopped in the middle of its work (usage limit, outage, stopped by hand), in a session it can
+ * go on in: not a task that finished and was judged. Same rule as the engine's. */
+export function cutShort(t: TaskRecord): boolean {
+  const a = t.attempts?.[t.attempts.length - 1];
+  return t.kind === "task" && (t.status === "failed" || t.status === "stopped") && !!a?.session_id && (!!a.error || !!a.stopped);
+}
+
 export interface TaskRecord {
   id: string;
   project_id: string;

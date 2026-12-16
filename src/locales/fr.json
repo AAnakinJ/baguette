@@ -87,8 +87,8 @@
     "files": "{{count}} fichiers",
     "empty": "Dossier vide : un nouveau projet",
     "newName": "Nouveau projet",
-    "newHint": "Baguette lui crée un dossier vide dans Documents\\Baguette. Décris ce que tu veux, Claude part de zéro.",
-    "newDone": "Créé dans Documents/Baguette. Décris ce que tu veux avec `baguette ask`.",
+    "newHint": "Baguette lui crée un dossier vide, là où tu choisis. Décris ce que tu veux : Claude part de zéro.",
+    "newDone": "Créé. Décris ce que tu veux avec `baguette ask`.",
     "menu": "Projet {{name}} : supprimer",
     "deleteFromList": "Retirer de Baguette seulement",
     "deleteFiles": "Supprimer aussi le dossier…",
@@ -96,7 +96,13 @@
     "deleteFilesYes": "Oui, mettre à la corbeille",
     "deleteCancel": "Annuler",
     "deleteFilesConfirm": "Mettre le dossier {{path}} et tout ce qu'il contient à la corbeille ?",
-    "deletedFiles": "Le dossier est dans la corbeille : tu peux le récupérer depuis la corbeille."
+    "deletedFiles": "Le dossier est dans la corbeille : tu peux le récupérer depuis la corbeille.",
+    "newNameLabel": "Nom",
+    "newWhere": "Dossier",
+    "newChange": "Changer…",
+    "newCreate": "Créer",
+    "newWillBe": "Il sera créé ici : {{path}}",
+    "homeHint": "Les nouveaux projets vont dans : {{path}} (autre dossier : `baguette project new <nom> --in <dossier>`)."
   },
   "task": {
     "composeTitle": "Que veux-tu faire ?",
@@ -197,7 +203,9 @@
     "usedShare": "Utilisé : {{pct}} de ta fenêtre de 5 h",
     "evidence": "Détails",
     "splitWindow": "Ce qui reste de ta fenêtre de 5 h (environ {{left}}) risque de ne pas suffire. Tu peux quand même lancer : si la limite arrête la tâche, Baguette la reprend toute seule après {{time}}.",
-    "splitWindowOff": "Ce qui reste de ta fenêtre de 5 h (environ {{left}}) risque de ne pas suffire. Tu peux quand même lancer ; si la limite arrête la tâche, reprends-la plus tard depuis sa page."
+    "splitWindowOff": "Ce qui reste de ta fenêtre de 5 h (environ {{left}}) risque de ne pas suffire. Tu peux quand même lancer ; si la limite arrête la tâche, reprends-la plus tard depuis sa page.",
+    "cutShort": "Cette tâche s'est arrêtée avant la fin (limite d'utilisation, panne ou arrêt). Elle peut reprendre là où elle s'est arrêtée, dans la même conversation.",
+    "runningNow": "Cette tâche est en cours en ce moment."
   },
   "verdict": {
     "success": "Tout fonctionne",
@@ -1087,6 +1095,7 @@
     "close": "Compris",
     "v0_1_29": "Tes copies du jour peuvent aussi aller dans un deuxième dossier, par exemple une clé USB : Réglages → Tes données.\nUne alerte quand 80 % de ta part du jour de la limite hebdomadaire est utilisée, avant que les nouvelles demandes s'arrêtent.\nQuand Claude Code renouvelle ta connexion, Baguette le dit au lieu d'afficher « souci de connexion ».\nCe message : après chaque mise à jour, ce qui est nouveau.",
     "v0_1_30": "Un nouveau projet en un clic : le bouton « + Nouveau projet » crée un dossier vide dans Documents\\Baguette et l'ouvre.\nDans le terminal : baguette project new.",
-    "v0_1_31": "Une tâche arrêtée par la limite d'utilisation reprend toute seule, là où elle s'était arrêtée, dès que la limite est remise à zéro : une grosse tâche se fait en plusieurs fois.\n« Lancer quand même aujourd'hui » quand la part du jour de la limite hebdomadaire est utilisée.\nSupprime un projet avec son menu ⋯ : de Baguette seulement, ou son dossier aussi, à la corbeille."
+    "v0_1_31": "Une tâche arrêtée par la limite d'utilisation reprend toute seule, là où elle s'était arrêtée, dès que la limite est remise à zéro : une grosse tâche se fait en plusieurs fois.\n« Lancer quand même aujourd'hui » quand la part du jour de la limite hebdomadaire est utilisée.\nSupprime un projet avec son menu ⋯ : de Baguette seulement, ou son dossier aussi, à la corbeille.",
+    "v0_1_32": "Une tâche arrêtée par la limite d'utilisation reprend maintenant vraiment toute seule après la remise à zéro, et sa page propose « Reprendre maintenant ».\n« Reprends » dans sa conversation continue cette tâche au lieu de demander laquelle.\nLa page de la tâche est gardée quand tu vas sur d'autres pages ou projets, et sa barre d'avancement revient.\nNouveau projet : choisis son nom et son dossier."
   }
 }

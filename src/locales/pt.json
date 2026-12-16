@@ -87,8 +87,8 @@
     "files": "{{count}} arquivos",
     "empty": "Pasta vazia: um projeto novo",
     "newName": "Novo projeto",
-    "newHint": "O Baguette cria uma pasta vazia para ele em Documentos\\Baguette. Descreva o que você quer, o Claude começa do zero.",
-    "newDone": "Criado em Documents/Baguette. Descreva o que você quer com `baguette ask`.",
+    "newHint": "O Baguette cria uma pasta vazia para ele, onde você escolher. Descreva o que quer: o Claude começa do zero.",
+    "newDone": "Criado. Descreva o que quer com `baguette ask`.",
     "menu": "Projeto {{name}}: excluir",
     "deleteFromList": "Remover só do Baguette",
     "deleteFiles": "Excluir a pasta também…",
@@ -96,7 +96,13 @@
     "deleteFilesYes": "Sim, mover para a lixeira",
     "deleteCancel": "Cancelar",
     "deleteFilesConfirm": "Mover para a lixeira a pasta {{path}} e tudo o que ela contém?",
-    "deletedFiles": "A pasta está na lixeira: você pode recuperá-la de lá."
+    "deletedFiles": "A pasta está na lixeira: você pode recuperá-la de lá.",
+    "newNameLabel": "Nome",
+    "newWhere": "Pasta",
+    "newChange": "Alterar…",
+    "newCreate": "Criar",
+    "newWillBe": "Será criado aqui: {{path}}",
+    "homeHint": "Os novos projetos vão para: {{path}} (outra pasta: `baguette project new <nome> --in <pasta>`)."
   },
   "task": {
     "composeTitle": "O que você quer fazer?",
@@ -197,7 +203,9 @@
     "usedShare": "Usado: {{pct}} da sua janela de 5 h",
     "evidence": "Detalhes",
     "splitWindow": "O que resta da sua janela de 5 h (cerca de {{left}}) pode não bastar. Você pode iniciar mesmo assim: se o limite parar a tarefa, o Baguette a continua sozinho depois de {{time}}.",
-    "splitWindowOff": "O que resta da sua janela de 5 h (cerca de {{left}}) pode não bastar. Você pode iniciar mesmo assim; se o limite parar a tarefa, continue-a mais tarde pela página dela."
+    "splitWindowOff": "O que resta da sua janela de 5 h (cerca de {{left}}) pode não bastar. Você pode iniciar mesmo assim; se o limite parar a tarefa, continue-a mais tarde pela página dela.",
+    "cutShort": "Esta tarefa parou antes do fim (limite de uso, falha ou parada). Ela pode continuar de onde parou, na mesma conversa.",
+    "runningNow": "Esta tarefa está em andamento agora."
   },
   "verdict": {
     "success": "Tudo funciona",
@@ -1087,6 +1095,7 @@
     "close": "Entendi",
     "v0_1_29": "Suas cópias diárias também podem ir para uma segunda pasta, como um pendrive: Configurações → Seus dados.\nUm aviso quando 80 % da parte de hoje do limite semanal é usada, antes que novos pedidos parem.\nQuando o Claude Code renova seu login, o Baguette agora diz isso em vez de “problema de conexão”.\nEste aviso: depois de cada atualização, o que há de novo.",
     "v0_1_30": "Um novo projeto com um clique: o botão \"+ Novo projeto\" cria uma pasta vazia em Documentos\\Baguette e a abre.\nNo terminal: baguette project new.",
-    "v0_1_31": "Uma tarefa parada pelo limite de uso continua sozinha, de onde parou, assim que o limite é reiniciado: uma tarefa grande é feita em várias vezes.\n\"Iniciar mesmo assim hoje\" quando a parte do dia do limite semanal foi usada.\nExclua um projeto pelo menu ⋯: só do Baguette, ou também a pasta, para a lixeira."
+    "v0_1_31": "Uma tarefa parada pelo limite de uso continua sozinha, de onde parou, assim que o limite é reiniciado: uma tarefa grande é feita em várias vezes.\n\"Iniciar mesmo assim hoje\" quando a parte do dia do limite semanal foi usada.\nExclua um projeto pelo menu ⋯: só do Baguette, ou também a pasta, para a lixeira.",
+    "v0_1_32": "Uma tarefa parada pelo limite de uso agora continua mesmo sozinha após o reinício, e a página dela oferece \"Continuar agora\".\n\"Continue\" na conversa dela segue com essa tarefa em vez de perguntar qual.\nA página da tarefa é mantida enquanto você vê outras páginas ou projetos, e a barra de progresso volta.\nNovo projeto: escolha o nome e a pasta."
   }
 }

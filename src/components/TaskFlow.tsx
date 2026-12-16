@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, on } from "../lib/api";
+import { api, isApiError, on } from "../lib/api";
 import type { Answer, AppStatus, ClientQuote, Effort, LiveEvent, ProjectView, TaskRecord, TaskSpec } from "../lib/types";
+import { cutShort } from "../lib/types";
 import { amount, duration, minutes, moment, money, percent, retryKey } from "../lib/format";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 import { BatchWait, canDefer, NotUrgent } from "./Batch";
@@ -22,12 +23,18 @@ export function TaskFlow({
   taskId,
   onChanged,
   onNew,
+  onTask,
+  resumeOnOpen,
 }: {
   project: ProjectView;
   status: AppStatus;
   taskId: string | null;
   onChanged: () => void;
   onNew: () => void;
+  /** The task on this page, and whether it is still under way: the page is found again later. */
+  onTask?: (id: string | null, active: boolean) => void;
+  /** "Continue" was written in its conversation: a task cut short goes on at once. */
+  resumeOnOpen?: boolean;
 }) {
   const { t } = useTranslation();
   const expert = status.settings.ui_mode === "expert";
@@ -53,9 +60,72 @@ export function TaskFlow({
   const [later, setLater] = useState(false);
   const deferred = later && canDefer(status.settings);
 
+  const resumedOnOpen = useRef(false);
   useEffect(() => {
-    if (taskId) api.taskGet(taskId).then(setTask).catch(setError);
+    if (!taskId) return;
+    api
+      .taskGet(taskId)
+      .then((t) => {
+        // Gone since (the page was kept from an earlier visit): a new request instead.
+        if (!t?.id) return onTask?.(null, false);
+        setTask(t);
+        if (resumeOnOpen && cutShort(t) && !resumedOnOpen.current) {
+          resumedOnOpen.current = true;
+          void resume(t);
+        }
+      })
+      .catch((e) => {
+        onTask?.(null, false);
+        if (!(isApiError(e) && e.code === "not_found")) setError(e);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId]);
+
+  // Work running without this page (started before it was opened, the waiting line, the night):
+  // its progress is followed here until it ends.
+  const [attached, setAttached] = useState(false);
+  useEffect(() => {
+    if (!task || busy) return;
+    let gone = false;
+    let off: (() => void) | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    void api.taskRunning(task.id).then(async (running) => {
+      if (gone || !running) return;
+      setAttached(true);
+      setEvents([]);
+      const f = await on<LiveEvent>("task-event", (ev) => {
+        if (ev.task_id !== task.id) return;
+        setEvents((list) => [...list.slice(-300), ev]);
+        setLiveCost(ev.cost_so_far_usd);
+      });
+      if (gone) return f();
+      off = f;
+      timer = setInterval(async () => {
+        const still = await api.taskRunning(task.id).catch(() => false);
+        if (still || gone) return;
+        clearInterval(timer);
+        off?.();
+        off = undefined;
+        setAttached(false);
+        const r = await api.taskGet(task.id).catch(() => null);
+        if (r && !gone) setTask(r);
+        changed();
+      }, 2000);
+    }, () => undefined);
+    return () => {
+      gone = true;
+      off?.();
+      if (timer) clearInterval(timer);
+      setAttached(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id, task?.status, task?.attempts?.length, busy]);
+
+  useEffect(() => {
+    const active = !!busy || attached || (!!task && (["draft", "planned", "blocked", "running", "verifying"].includes(task.status) || cutShort(task)));
+    onTask?.(task?.id ?? null, active);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id, task?.status, busy, attached]);
 
   useEffect(() => setPromptDraft(task?.prompt ?? ""), [task?.prompt]);
 
@@ -81,6 +151,11 @@ export function TaskFlow({
       setLater(false);
     }
     setTask(started);
+    // "Continue" after a task was cut short: that task goes on where it stopped.
+    if (cutShort(started)) {
+      await resume(started);
+      return true;
+    }
     setChoice(Object.fromEntries(started.questions.map((q) => [q.key, 0])));
     // Clear requests come back already quoted (one combined call); only drafts need planning.
     if (started.questions.length === 0 && started.status === "draft") await plan(started, []);
@@ -129,6 +204,22 @@ export function TaskFlow({
     changed();
   }
 
+  /** A task cut short (usage limit…) goes on in its own session, where it stopped. */
+  async function resume(tk: TaskRecord) {
+    setEvents([]);
+    setLiveCost(0);
+    const off = await on<LiveEvent>("task-event", (ev) => {
+      if (ev.task_id !== tk.id) return;
+      setEvents((list) => [...list.slice(-300), ev]);
+      setLiveCost(ev.cost_so_far_usd);
+    });
+    const done = await guard("running", () => api.taskResume(tk.id));
+    off();
+    if (done) setTask(done);
+    else api.taskGet(tk.id).then(setTask).catch(() => undefined);
+    changed();
+  }
+
   /** Question mode: read-only, streamed like a run, answered in one go. */
   async function ask() {
     setEvents([]);
@@ -161,7 +252,7 @@ export function TaskFlow({
     setMode("question");
   }
 
-  const stage = busy === "asking" ? "asking" : !task ? "compose" : task.kind === "question" ? "answer" : busy === "running" ? "running" : task.status === "draft" ? "grill" : task.status === "planned" || task.status === "blocked" ? "quote" : "report";
+  const stage = busy === "asking" ? "asking" : !task ? "compose" : task.kind === "question" ? "answer" : busy === "running" || attached ? "running" : task.status === "draft" ? "grill" : task.status === "planned" || task.status === "blocked" ? "quote" : "report";
   // Each new step (questions, quote, work, report) starts at its top, not where the last one was scrolled.
   useEffect(() => {
     document.querySelector(".main")?.scrollTo({ top: 0 });
@@ -357,7 +448,8 @@ export function TaskFlow({
 
       {stage === "report" && task && (
         <ResumeNotice
-          taskId={task.id}
+          task={task}
+          onResume={() => void resume(task)}
           onResumed={async () => {
             const r = await api.taskGet(task.id).catch(() => null);
             if (r) setTask(r);

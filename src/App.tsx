@@ -11,6 +11,7 @@ import { Header } from "./components/Header";
 import { Onboarding } from "./components/Onboarding";
 import { ProjectPicker } from "./components/ProjectPicker";
 import { TaskFlow } from "./components/TaskFlow";
+import { NewProject } from "./components/NewProject";
 import { History } from "./components/History";
 import { ConversationDetail, Conversations, ProjectThread, SearchResults } from "./components/Conversations";
 import { ProjectTree } from "./components/ProjectTree";
@@ -54,14 +55,44 @@ async function again<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The task left under way in this project, found again after a restart. */
+function savedTask(projectId: string): string | null {
+  return localStorage.getItem(`task.open.${projectId}`);
+}
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<ProjectView | null>(null);
   const [view, setView] = useState<View>("task");
-  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
-  const [taskKey, setTaskKey] = useState(0);
+  // Per project, the task page: which task it shows (kept across restarts while it is under way)
+  // and whether that task is under way. Leaving the page or the project does not lose it.
+  const [flows, setFlows] = useState<Record<string, { key: number; taskId: string | null; active: boolean; resume?: boolean }>>({});
+  const pid = project?.project.id ?? null;
+  const flow = pid ? (flows[pid] ?? { key: 0, taskId: savedTask(pid), active: false }) : null;
+  const openTask = useCallback(
+    (id: string | null, inProject?: string, resume?: boolean) => {
+      const p = inProject ?? pid;
+      if (!p) return;
+      if (!id) localStorage.removeItem(`task.open.${p}`);
+      setFlows((f) => ({ ...f, [p]: { key: (f[p]?.key ?? 0) + 1, taskId: id, active: false, resume } }));
+      setView("task");
+    },
+    [pid],
+  );
+  const taskChanged = useCallback(
+    (id: string | null, active: boolean) => {
+      if (!pid) return;
+      if (id && active) localStorage.setItem(`task.open.${pid}`, id);
+      else localStorage.removeItem(`task.open.${pid}`);
+      setFlows((f) => {
+        const cur = f[pid] ?? { key: 0, taskId: id, active: false };
+        return cur.active === active && f[pid] ? f : { ...f, [pid]: { ...cur, active } };
+      });
+    },
+    [pid],
+  );
   const [openConv, setOpenConv] = useState<{ id: string; taskId: string | null } | null>(null);
   // Bumped when conversations may have changed: the sidebar reads them again.
   const [convReload, setConvReload] = useState(0);
@@ -161,8 +192,6 @@ export default function App() {
       setProject(v);
       setProjects(await api.listProjects());
       setView("task");
-      setOpenTaskId(null);
-      setTaskKey((k) => k + 1);
     } catch (e) {
       setError(e);
     }
@@ -172,6 +201,7 @@ export default function App() {
   const projectDeleted = useCallback(
     (left: Project[], id: string) => {
       setProjects(left);
+      localStorage.removeItem(`task.open.${id}`);
       if (project?.project.id === id) {
         setProject(null);
         setView("open");
@@ -180,19 +210,20 @@ export default function App() {
     [project],
   );
 
-  // A new empty project in one click: its folder is made in Documents/Baguette.
-  const newProject = useCallback(async () => {
+  // A new empty project: named, and made in the folder chosen (the last one by default).
+  const [making, setMaking] = useState(false);
+  const newProject = useCallback(() => setMaking(true), []);
+  const createProject = useCallback(async (name: string, folder: string) => {
     try {
-      const v = await api.newProject(t("project.newName"));
+      const v = await api.newProject(name, folder);
       setProject(v);
       setProjects(await api.listProjects());
       setView("task");
-      setOpenTaskId(null);
-      setTaskKey((k) => k + 1);
+      setMaking(false);
     } catch (e) {
       setError(e);
     }
-  }, [t]);
+  }, []);
 
   const chooseFolder = useCallback(async () => {
     const path = await pickFolder();
@@ -219,6 +250,9 @@ export default function App() {
   if (!status.settings.onboarded) {
     return <Onboarding status={status} refresh={refresh} save={saveSettings} />;
   }
+
+  // The task page stays mounted while another page is shown: work, answers and progress are kept.
+  const taskPage = !!project && !["settings", "connectors", "spending", "health", "night", "skills", "open", "client", "thread", "search", "conversations", "history"].includes(view) && !(view === "conversation" && openConv);
 
   return (
     <div className="shell">
@@ -276,9 +310,8 @@ export default function App() {
             className={view === "task" ? "active" : ""}
             disabled={!project}
             onClick={() => {
-              setView("task");
-              setOpenTaskId(null);
-              setTaskKey((k) => k + 1);
+              if (view !== "task" && flow?.active) setView("task");
+              else openTask(null);
             }}
           >
             {t("nav.newTask")}
@@ -323,6 +356,7 @@ export default function App() {
         <DataNotice />
         {news && status && <WhatsNew version={status.version} onClose={() => setNews(false)} />}
         <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+        {making && <NewProject onCreate={createProject} onClose={() => setMaking(false)} />}
         {project && !["settings", "health", "skills", "night", "open", "spending", "connectors"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
         {view === "settings" ? (
           <SettingsPanel status={status} save={saveSettings} refresh={refresh} />
@@ -338,9 +372,7 @@ export default function App() {
             onOpenTask={async (taskId, projectId) => {
               const p = projects.find((x) => x.id === projectId);
               if (p) await openProject(p.path);
-              setOpenTaskId(taskId);
-              setView("task");
-              setTaskKey((k) => k + 1);
+              openTask(taskId, projectId);
             }}
           />
         ) : view === "skills" ? (
@@ -355,14 +387,10 @@ export default function App() {
             project={project}
             reload={convReload}
             onNewTask={() => {
-              setOpenTaskId(null);
-              setView("task");
-              setTaskKey((k) => k + 1);
+              openTask(null);
             }}
             onOpenTask={(id) => {
-              setOpenTaskId(id);
-              setView("task");
-              setTaskKey((k) => k + 1);
+              openTask(id);
             }}
             onOpenConversation={(c) => {
               setOpenConv({ id: c.id, taskId: c.task_id });
@@ -398,9 +426,7 @@ export default function App() {
             taskId={openConv.taskId}
             onBack={() => setView("conversations")}
             onOpenTask={(id) => {
-              setOpenTaskId(id);
-              setView("task");
-              setTaskKey((k) => k + 1);
+              openTask(id);
             }}
           />
         ) : view === "history" ? (
@@ -408,13 +434,16 @@ export default function App() {
             project={project}
             status={status}
             onOpen={(id) => {
-              setOpenTaskId(id);
-              setView("task");
-              setTaskKey((k) => k + 1);
+              openTask(id);
             }}
           />
         ) : (
-          <TaskFlow key={taskKey} project={project} status={status} taskId={openTaskId} onChanged={refresh} onNew={() => { setOpenTaskId(null); setTaskKey((k) => k + 1); }} />
+          null
+        )}
+        {project && status && flow && (
+          <div hidden={!taskPage}>
+            <TaskFlow key={`${project.project.id}:${flow.key}`} project={project} status={status} taskId={flow.taskId} resumeOnOpen={flow.resume} onChanged={refresh} onNew={() => openTask(null)} onTask={taskChanged} />
+          </div>
         )}
       </main>
     </div>

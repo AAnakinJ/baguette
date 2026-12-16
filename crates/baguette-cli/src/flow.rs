@@ -180,6 +180,13 @@ impl Cli {
         Ok(now)
     }
 
+    /// A task cut short goes on in its own session, where it stopped.
+    pub async fn resume(&self, t: &TaskRecord) -> Res<TaskRecord> {
+        let cost = Cost { task: Some(t.id.clone()), share: share(t), cap: cap(t) };
+        self.title(self.t("task.liveTitle"));
+        self.work(&self.t("task.running"), &t.id, cost, baguette_app::task_resume(&self.state, t.id.clone())).await
+    }
+
     pub async fn verify(&self, t: &TaskRecord) -> Res<TaskRecord> {
         self.work(&self.t("task.verifying"), &t.id, Cost { task: Some(t.id.clone()), ..Cost::default() }, baguette_app::task_verify(&self.state, t.id.clone())).await
     }
@@ -582,6 +589,9 @@ impl Cli {
             if t.report.is_some() {
                 menu.push(("share", self.t("demo.make")));
             }
+            if t.cut_short() {
+                menu.insert(0, ("resume", self.t("waiting.resumeNow")));
+            }
             let follow = last.is_some_and(|a| a.session_id.is_some());
             self.ui().gap();
             self.hint(self.t(if follow { "cli.followUp" } else { "cli.typeNumber" }));
@@ -596,6 +606,7 @@ impl Cli {
                 Choice::Text(request) => return self.follow_up(&t, request).await.map(Some),
                 Choice::Number(n) => match menu[n].0 {
                     "retry" => return self.execute(&t, true).await.map(Some),
+                    "resume" => return self.resume(&t).await.map(Some),
                     "verify" => return self.verify(&t).await.map(Some),
                     "shots" => {
                         self.open_shots(&t);
@@ -765,6 +776,9 @@ impl Cli {
         let t = match a.word(2).unwrap_or("") {
             "" if self.ui().interactive || a.has("yes") || a.has("night") || !a.values("answer").is_empty() => self.drive(t, a).await?,
             "" | "show" => {
+                if baguette_app::task_running(&self.state, t.id.clone()).unwrap_or(false) {
+                    self.hint(self.t("task.runningNow"));
+                }
                 match t.status {
                     TaskStatus::Draft => self.show_questions(&t.questions),
                     TaskStatus::Planned | TaskStatus::Blocked => self.show_quote(&t)?,
@@ -775,6 +789,11 @@ impl Cli {
             }
             "run" | "retry" => {
                 let t = self.execute(&t, a.word(2) == Some("retry")).await?;
+                self.show_report(&t);
+                t
+            }
+            "resume" => {
+                let t = self.resume(&t).await?;
                 self.show_report(&t);
                 t
             }

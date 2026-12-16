@@ -2177,3 +2177,12 @@ div.cap-blocked p {
   margin: 0;
   flex: 1 1 16rem;
 }
+
+.new-project-path {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+}

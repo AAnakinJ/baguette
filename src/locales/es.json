@@ -87,8 +87,8 @@
     "files": "{{count}} archivos",
     "empty": "Carpeta vacía: un proyecto nuevo",
     "newName": "Nuevo proyecto",
-    "newHint": "Baguette le crea una carpeta vacía en Documentos\\Baguette. Describe lo que quieres, Claude empieza desde cero.",
-    "newDone": "Creado en Documents/Baguette. Describe lo que quieres con `baguette ask`.",
+    "newHint": "Baguette le crea una carpeta vacía donde elijas. Describe lo que quieres: Claude empieza desde cero.",
+    "newDone": "Creado. Describe lo que quieres con `baguette ask`.",
     "menu": "Proyecto {{name}}: eliminar",
     "deleteFromList": "Quitar solo de Baguette",
     "deleteFiles": "Eliminar también la carpeta…",
@@ -96,7 +96,13 @@
     "deleteFilesYes": "Sí, mover a la papelera",
     "deleteCancel": "Cancelar",
     "deleteFilesConfirm": "¿Mover a la papelera la carpeta {{path}} y todo su contenido?",
-    "deletedFiles": "La carpeta está en la papelera: puedes recuperarla desde allí."
+    "deletedFiles": "La carpeta está en la papelera: puedes recuperarla desde allí.",
+    "newNameLabel": "Nombre",
+    "newWhere": "Carpeta",
+    "newChange": "Cambiar…",
+    "newCreate": "Crear",
+    "newWillBe": "Se creará aquí: {{path}}",
+    "homeHint": "Los proyectos nuevos van en: {{path}} (otra carpeta: `baguette project new <nombre> --in <carpeta>`)."
   },
   "task": {
     "composeTitle": "¿Qué quieres hacer?",
@@ -197,7 +203,9 @@
     "usedShare": "Usado: {{pct}} de tu ventana de 5 h",
     "evidence": "Detalles",
     "splitWindow": "Lo que queda de tu ventana de 5 h (unos {{left}}) puede no bastar. Puedes lanzarla igualmente: si el límite la detiene, Baguette la continúa sola después de las {{time}}.",
-    "splitWindowOff": "Lo que queda de tu ventana de 5 h (unos {{left}}) puede no bastar. Puedes lanzarla igualmente; si el límite la detiene, continúala más tarde desde su página."
+    "splitWindowOff": "Lo que queda de tu ventana de 5 h (unos {{left}}) puede no bastar. Puedes lanzarla igualmente; si el límite la detiene, continúala más tarde desde su página.",
+    "cutShort": "Esta tarea se detuvo antes del final (límite de uso, fallo o detenida). Puede continuar donde se quedó, en la misma conversación.",
+    "runningNow": "Esta tarea está en curso ahora."
   },
   "verdict": {
     "success": "Todo funciona",
@@ -1087,6 +1095,7 @@
     "close": "Entendido",
     "v0_1_29": "Tus copias diarias pueden ir también a una segunda carpeta, como una memoria USB: Ajustes → Tus datos.\nUn aviso cuando se usa el 80 % de la parte de hoy del límite semanal, antes de que se detengan las nuevas solicitudes.\nCuando Claude Code renueva tu sesión, Baguette ahora lo dice en lugar de «problema de conexión».\nEste aviso: tras cada actualización, lo que es nuevo.",
     "v0_1_30": "Un proyecto nuevo con un clic: el botón «+ Nuevo proyecto» crea una carpeta vacía en Documentos\\Baguette y la abre.\nEn la terminal: baguette project new.",
-    "v0_1_31": "Una tarea detenida por el límite de uso continúa sola, donde se quedó, en cuanto el límite se reinicia: una tarea grande se hace en varias veces.\n«Lanzar igualmente hoy» cuando la parte del día del límite semanal está usada.\nElimina un proyecto con su menú ⋯: solo de Baguette, o también su carpeta, a la papelera."
+    "v0_1_31": "Una tarea detenida por el límite de uso continúa sola, donde se quedó, en cuanto el límite se reinicia: una tarea grande se hace en varias veces.\n«Lanzar igualmente hoy» cuando la parte del día del límite semanal está usada.\nElimina un proyecto con su menú ⋯: solo de Baguette, o también su carpeta, a la papelera.",
+    "v0_1_32": "Una tarea detenida por el límite de uso ahora sí continúa sola tras el reinicio, y su página ofrece «Continuar ahora».\n«Continúa» en su conversación sigue con esa tarea en lugar de preguntar cuál.\nLa página de la tarea se conserva mientras miras otras páginas o proyectos, y su barra de progreso vuelve.\nProyecto nuevo: elige su nombre y su carpeta."
   }
 }

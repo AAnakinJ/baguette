@@ -54,6 +54,8 @@ impl Cli {
                     self.say(format!("{:>3}  {} {}", i + 1, strong(&p.name), faint(&p.path)));
                 }
                 self.hint(self.t("project.hideHint"));
+                let home = baguette_app::new_projects_folder(&self.state)?;
+                self.hint(self.tv("project.homeHint", &[("path", &home)]));
             }
             "open" => {
                 let wanted = a.rest(2);
@@ -73,7 +75,7 @@ impl Cli {
             "new" => {
                 let name = a.rest(2);
                 let name = if name.is_empty() { self.t("project.newName") } else { name };
-                let made = baguette_app::new_project(&self.state, name)?;
+                let made = baguette_app::new_project(&self.state, name, a.value("in").map(str::to_string))?;
                 let p = self.change_project(PathBuf::from(&made.project.path))?;
                 if !self.json(&p) {
                     self.ok(format!("{} {}", p.name, faint(&p.path)));

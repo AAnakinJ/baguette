@@ -168,6 +168,20 @@ pub fn follow_up(request: &str, parent: &TaskSpec, dir: &Path) -> Option<TaskSpe
     })
 }
 
+/// A few words that only ask to go on with what was being done ("reprends", "continue le
+/// projet", "keep going"…), in the window's languages.
+pub fn is_go_on(request: &str) -> bool {
+    let r = request.trim().to_lowercase();
+    if r.is_empty() || r.chars().count() > 60 || r.split_whitespace().count() > 8 {
+        return false;
+    }
+    const WORDS: &[&str] = &[
+        "reprend", "continu", "poursui", "vas-y", "vas y", "on y va", "keep going", "carry on", "go on", "resume", "sigue", "seguir", "prosigue",
+        "weiter", "fortsetz", "続け", "続き", "再開", "계속", "이어서", "जारी", "आगे बढ़", "تابع", "أكمل", "واصل", "lanjut", "teruskan",
+    ];
+    WORDS.iter().any(|w| r.contains(w))
+}
+
 /// First line of the request, cut at a word boundary.
 fn title(request: &str) -> String {
     let line = request.trim().lines().next().unwrap_or("").trim();
@@ -184,6 +198,16 @@ fn title(request: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_few_words_asking_to_go_on_are_recognised() {
+        for yes in ["reprends", "Continue le projet", "vas-y, continue", "keep going", "Mach weiter", "続けて", "계속해", "lanjutkan", "sigue"] {
+            assert!(is_go_on(yes), "{yes}");
+        }
+        for no in ["", "Ajoute une page contact", "Change la couleur du bouton en bleu et ajoute un formulaire de contact complet avec validation"] {
+            assert!(!is_go_on(no), "{no}");
+        }
+    }
 
     fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();

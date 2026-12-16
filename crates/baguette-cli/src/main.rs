@@ -27,9 +27,9 @@ use term::Ui;
 const COMMANDS: &[(&str, &str)] = &[
     ("run", "run <text | -> [--yes] [--quote] [--night] [--not-urgent] [--later window|tomorrow] [--model M] [--effort E] [--turns N]"),
     ("ask", "ask <text | -> [--not-urgent] [--later window|tomorrow]"),
-    ("task", "task [<n | id | last>] [show | run | retry | verify | continue <text> | full | undo | night | engine --model M --effort E --turns N | prompt [edit | --file F] | approve <n> | tick <n> yes|no | shots | share [--out F.gif] [--no-logo] | price] [--answer A]… [--yes]"),
+    ("task", "task [<n | id | last>] [show | run | retry | resume | verify | continue <text> | full | undo | night | engine --model M --effort E --turns N | prompt [edit | --file F] | approve <n> | tick <n> yes|no | shots | share [--out F.gif] [--no-logo] | price] [--answer A]… [--yes]"),
     ("history", "history [--all]"),
-    ("project", "project [list | new [name] | open <n | folder> | hide <n> | delete <n> [--files] [--yes] | forget <n> | past [--all]]"),
+    ("project", "project [list | new [name] [--in FOLDER] | open <n | folder> | hide <n> | delete <n> [--files] [--yes] | forget <n> | past [--all]]"),
     ("conversations", "conversations [list [alone|baguette] [words] [--all] | search <words> | show <n> [--all] | plans <n> | files <n> | file <n> <f> | reveal <n> <f> | rename <n> [name] | pin|unpin|hide|unhide <n> | continue|restart <n> <text> | thread [--all] | keep <days>]"),
     ("timeline", "timeline [restore <n>]"),
     ("waiting", "waiting [send <n> | edit <n> <text> | remove <n> | anyway | watch]"),
@@ -229,7 +229,7 @@ impl Cli {
             self.hint(self.t("cli.typeFolder"));
             let folder = match self.choose(&options, true).await? {
                 Choice::Number(n) if n == new => {
-                    let made = baguette_app::new_project(&self.state, self.t("project.newName"))?;
+                    let made = baguette_app::new_project(&self.state, self.t("project.newName"), None)?;
                     self.hint(self.t("project.newDone"));
                     PathBuf::from(made.project.path)
                 }

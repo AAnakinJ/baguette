@@ -87,8 +87,8 @@
     "files": "{{count}} files",
     "empty": "Empty folder: a new project",
     "newName": "New project",
-    "newHint": "Baguette makes an empty folder for it in Documents\\Baguette. Describe what you want, Claude starts from nothing.",
-    "newDone": "Created in Documents/Baguette. Describe what you want with `baguette ask`.",
+    "newHint": "Baguette makes an empty folder for it, where you choose. Describe what you want: Claude starts from scratch.",
+    "newDone": "Created. Describe what you want with `baguette ask`.",
     "menu": "Project {{name}}: delete",
     "deleteFromList": "Remove from Baguette only",
     "deleteFiles": "Delete the folder too…",
@@ -96,7 +96,13 @@
     "deleteFilesYes": "Yes, put it in the recycle bin",
     "deleteCancel": "Cancel",
     "deleteFilesConfirm": "Put the folder {{path}} and everything in it in the recycle bin?",
-    "deletedFiles": "The folder is in the recycle bin: you can put it back from there."
+    "deletedFiles": "The folder is in the recycle bin: you can put it back from there.",
+    "newNameLabel": "Name",
+    "newWhere": "Folder",
+    "newChange": "Change…",
+    "newCreate": "Create",
+    "newWillBe": "It will be made here: {{path}}",
+    "homeHint": "New projects go in: {{path}} (another folder: `baguette project new <name> --in <folder>`)."
   },
   "task": {
     "composeTitle": "What do you want to do?",
@@ -197,7 +203,9 @@
     "usedShare": "Used: {{pct}} of your 5-hour window",
     "evidence": "Details",
     "splitWindow": "What is left of your 5-hour window (about {{left}}) may not be enough. You can still start: if the limit stops the task, Baguette continues it by itself after {{time}}.",
-    "splitWindowOff": "What is left of your 5-hour window (about {{left}}) may not be enough. You can still start; if the limit stops the task, continue it later from its page."
+    "splitWindowOff": "What is left of your 5-hour window (about {{left}}) may not be enough. You can still start; if the limit stops the task, continue it later from its page.",
+    "cutShort": "This task stopped before the end (usage limit, outage or stopped). It can go on where it stopped, in the same conversation.",
+    "runningNow": "This task is running now."
   },
   "verdict": {
     "success": "Everything works",
@@ -1087,6 +1095,7 @@
     "close": "Got it",
     "v0_1_29": "Your daily copies can also go to a second folder, such as a USB key: Settings → Your data.\nA warning when 80 % of today's share of the weekly limit is used, before new requests stop.\nWhen Claude Code renews your sign-in, Baguette now says so instead of “connection problem”.\nThis note: after each update, what is new.",
     "v0_1_30": "A new project in one click: the \"+ New project\" button makes an empty folder in Documents\\Baguette and opens it.\nIn the terminal: baguette project new.",
-    "v0_1_31": "A task stopped by the usage limit continues by itself, where it stopped, once the limit is reset: a big task is done in several goes.\n\"Start anyway today\" when today's share of the weekly limit is used up.\nDelete a project with its ⋯ menu: from Baguette only, or its folder to the recycle bin too."
+    "v0_1_31": "A task stopped by the usage limit continues by itself, where it stopped, once the limit is reset: a big task is done in several goes.\n\"Start anyway today\" when today's share of the weekly limit is used up.\nDelete a project with its ⋯ menu: from Baguette only, or its folder to the recycle bin too.",
+    "v0_1_32": "A task stopped by the usage limit now really continues by itself after the reset, and its page has \"Continue now\".\n\"Continue\" in its conversation goes on with that task instead of asking which one.\nThe task page is kept while you look at other pages or projects, and its progress bar shows again.\nNew project: choose its name and its folder."
   }
 }

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, on } from "../lib/api";
-import type { UsageView, WaitWhen, WaitingItem, WaitingView } from "../lib/types";
+import type { TaskRecord, UsageView, WaitWhen, WaitingItem, WaitingView } from "../lib/types";
+import { cutShort } from "../lib/types";
 import { moment, percent } from "../lib/format";
 import { Card } from "../lib/ui";
 
@@ -29,7 +30,8 @@ export function useWaiting(): [WaitingView | null, (v: WaitingView) => void, () 
 }
 
 /** On a task cut short by the usage limit: when it continues by itself, with "now" and "do not". */
-export function ResumeNotice({ taskId, onResumed }: { taskId: string; onResumed: () => void }) {
+export function ResumeNotice({ task, onResumed, onResume }: { task: TaskRecord; onResumed: () => void; onResume: () => void }) {
+  const taskId = task.id;
   const { t, i18n } = useTranslation();
   const [view, setView] = useWaiting();
   const [busy, setBusy] = useState(false);
@@ -45,7 +47,19 @@ export function ResumeNotice({ taskId, onResumed }: { taskId: string; onResumed:
       onResumed();
     }
   }, [item, sent, seen, onResumed]);
-  if (!item) return null;
+  if (!item) {
+    if (!cutShort(task)) return null;
+    return (
+      <div className="notice-box resume">
+        <p>{t("task.cutShort")}</p>
+        <div className="row">
+          <button className="btn btn-small" disabled={!!view?.usage.blocked_until} onClick={onResume}>
+            {t("waiting.resumeNow")}
+          </button>
+        </div>
+      </div>
+    );
+  }
   const act = async (f: () => Promise<WaitingView>) => {
     setBusy(true);
     try {
@@ -62,7 +76,7 @@ export function ResumeNotice({ taskId, onResumed }: { taskId: string; onResumed:
       <p>{t("waiting.resumeNotice", { time: moment(item.due_at, i18n.language) })}</p>
       {error ? <p className="warn-text">{t("waiting.resumeFailed")}</p> : null}
       <div className="row">
-        <button className="btn btn-small" disabled={busy || view?.sending || !!view?.usage.blocked_until} onClick={() => act(() => api.waitingSendNow(item.id))}>
+        <button className="btn btn-small" disabled={busy || view?.sending || !!view?.usage.blocked_until} onClick={onResume}>
           {t("waiting.resumeNow")}
         </button>
         <button className="btn-ghost btn-small" disabled={busy} onClick={() => act(() => api.waitingRemove(item.id))}>

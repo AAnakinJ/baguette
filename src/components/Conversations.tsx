@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
-import { HEAVY_CONTEXT } from "../lib/types";
+import { cutShort, HEAVY_CONTEXT } from "../lib/types";
 import type { Conversation, ConversationSummary, ConversationsView, ConvEntry, ConvMeta, ConvStep, ProjectView, SearchHit, TaskRecord } from "../lib/types";
 import { compact, date, dollars } from "../lib/format";
 import { Markdown } from "../lib/markdown";
@@ -340,7 +340,7 @@ type ThreadItem = { kind: "session"; conv: Conversation; summary: ConversationSu
 /** Every conversation of the project, oldest first, read as one long conversation that goes on:
  * a thin line marks where each session started. The latest sessions load first, older ones on
  * demand. */
-export function ProjectThread({ project, reload, onOpenTask, onOpenConversation, onNewTask }: { project: ProjectView; reload: number; onOpenTask: (taskId: string) => void; onOpenConversation: (c: ConversationSummary) => void; onNewTask: () => void }) {
+export function ProjectThread({ project, reload, onOpenTask, onOpenConversation, onNewTask }: { project: ProjectView; reload: number; onOpenTask: (taskId: string, resume?: boolean) => void; onOpenConversation: (c: ConversationSummary) => void; onNewTask: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const projectId = project.project.id;
@@ -457,7 +457,7 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
               ),
             )}
           </div>
-          {latest && <ContinueHere projectId={projectId} id={latest.id} contextTokens={latest.context_tokens} onPrepared={(task) => onOpenTask(task.id)} />}
+          {latest && <ContinueHere projectId={projectId} id={latest.id} contextTokens={latest.context_tokens} onPrepared={(task) => onOpenTask(task.id, cutShort(task))} />}
         </>
       )}
       <div ref={end} />
@@ -485,7 +485,7 @@ function fileName(path: string): string {
 }
 
 /** One conversation, from its first message to its last, compactions included. */
-export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { projectId: string; id: string; taskId: string | null; onBack: () => void; onOpenTask: (taskId: string) => void }) {
+export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }: { projectId: string; id: string; taskId: string | null; onBack: () => void; onOpenTask: (taskId: string, resume?: boolean) => void }) {
   const tokenLine = (c: Conversation, lang: string) => {
     const u = c.tokens;
     const all = u.input_tokens + u.output_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
@@ -629,7 +629,7 @@ export function ConversationDetail({ projectId, id, taskId, onBack, onOpenTask }
             )}
           </>
         )}
-        {conv && tab === "chat" && <ContinueHere projectId={projectId} id={id} contextTokens={conv.context_tokens} onPrepared={(task) => onOpenTask(task.id)} />}
+        {conv && tab === "chat" && <ContinueHere projectId={projectId} id={id} contextTokens={conv.context_tokens} onPrepared={(task) => onOpenTask(task.id, cutShort(task))} />}
         <div ref={end} />
       </Card>
     </div>

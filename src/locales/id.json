@@ -87,8 +87,8 @@
     "files": "{{count}} file",
     "empty": "Folder kosong: proyek baru",
     "newName": "Proyek baru",
-    "newHint": "Baguette membuatkan folder kosong untuknya di Documents\\Baguette. Jelaskan apa yang kamu mau, Claude mulai dari nol.",
-    "newDone": "Dibuat di Documents/Baguette. Jelaskan apa yang kamu mau dengan `baguette ask`.",
+    "newHint": "Baguette membuatkan folder kosong untuknya, di tempat pilihanmu. Jelaskan apa yang kamu mau: Claude mulai dari nol.",
+    "newDone": "Sudah dibuat. Jelaskan apa yang kamu mau dengan `baguette ask`.",
     "menu": "Proyek {{name}}: hapus",
     "deleteFromList": "Keluarkan dari Baguette saja",
     "deleteFiles": "Hapus foldernya juga…",
@@ -96,7 +96,13 @@
     "deleteFilesYes": "Ya, pindahkan ke tempat sampah",
     "deleteCancel": "Batal",
     "deleteFilesConfirm": "Pindahkan folder {{path}} dan seluruh isinya ke tempat sampah?",
-    "deletedFiles": "Folder ada di tempat sampah: kamu bisa memulihkannya dari sana."
+    "deletedFiles": "Folder ada di tempat sampah: kamu bisa memulihkannya dari sana.",
+    "newNameLabel": "Nama",
+    "newWhere": "Folder",
+    "newChange": "Ganti…",
+    "newCreate": "Buat",
+    "newWillBe": "Akan dibuat di sini: {{path}}",
+    "homeHint": "Proyek baru masuk ke: {{path}} (folder lain: `baguette project new <nama> --in <folder>`)."
   },
   "task": {
     "composeTitle": "Apa yang ingin Anda lakukan?",
@@ -197,7 +203,9 @@
     "usedShare": "Terpakai: {{pct}} dari jendela 5 jam Anda",
     "evidence": "Detail",
     "splitWindow": "Sisa jendela 5 jam kamu (sekitar {{left}}) mungkin tidak cukup. Kamu tetap bisa memulai: jika batas menghentikan tugas, Baguette melanjutkannya sendiri setelah {{time}}.",
-    "splitWindowOff": "Sisa jendela 5 jam kamu (sekitar {{left}}) mungkin tidak cukup. Kamu tetap bisa memulai; jika batas menghentikan tugas, lanjutkan nanti dari halamannya."
+    "splitWindowOff": "Sisa jendela 5 jam kamu (sekitar {{left}}) mungkin tidak cukup. Kamu tetap bisa memulai; jika batas menghentikan tugas, lanjutkan nanti dari halamannya.",
+    "cutShort": "Tugas ini berhenti sebelum selesai (batas pemakaian, gangguan, atau dihentikan). Tugas bisa lanjut dari tempat berhenti, di percakapan yang sama.",
+    "runningNow": "Tugas ini sedang berjalan sekarang."
   },
   "verdict": {
     "success": "Semua berfungsi",
@@ -1087,6 +1095,7 @@
     "close": "Oke",
     "v0_1_29": "Salinan harianmu juga bisa masuk ke folder kedua, misalnya flashdisk: Pengaturan → Data kamu.\nPeringatan saat 80 % jatah hari ini dari batas mingguan terpakai, sebelum permintaan baru berhenti.\nSaat Claude Code memperbarui login-mu, Baguette kini mengatakannya, bukan “masalah koneksi”.\nPesan ini: setelah setiap pembaruan, apa yang baru.",
     "v0_1_30": "Proyek baru dengan satu klik: tombol \"+ Proyek baru\" membuat folder kosong di Documents\\Baguette lalu membukanya.\nDi terminal: baguette project new.",
-    "v0_1_31": "Tugas yang dihentikan batas pemakaian lanjut sendiri, dari tempat berhenti, begitu batas direset: tugas besar selesai dalam beberapa kali.\n\"Tetap mulai hari ini\" saat jatah hari ini dari batas mingguan sudah terpakai.\nHapus proyek lewat menu ⋯: dari Baguette saja, atau foldernya juga ke tempat sampah."
+    "v0_1_31": "Tugas yang dihentikan batas pemakaian lanjut sendiri, dari tempat berhenti, begitu batas direset: tugas besar selesai dalam beberapa kali.\n\"Tetap mulai hari ini\" saat jatah hari ini dari batas mingguan sudah terpakai.\nHapus proyek lewat menu ⋯: dari Baguette saja, atau foldernya juga ke tempat sampah.",
+    "v0_1_32": "Tugas yang dihentikan batas pemakaian kini benar-benar lanjut sendiri setelah reset, dan halamannya punya \"Lanjutkan sekarang\".\n\"Lanjutkan\" di percakapannya meneruskan tugas itu, bukan bertanya tugas yang mana.\nHalaman tugas tetap tersimpan saat kamu membuka halaman atau proyek lain, dan bilah progresnya muncul lagi.\nProyek baru: pilih nama dan foldernya."
   }
 }
