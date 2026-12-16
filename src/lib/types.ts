@@ -113,6 +113,7 @@ export interface Settings {
   auto_retry: boolean;
   /** Close to the cap, finish with a cheaper model instead of being stopped there. */
   cheaper_near_cap: boolean;
+  resume_after_limit?: boolean;
   /** Express path for small precise requests in projects with tests. */
   express: boolean;
   /** Small and medium tasks load only the built-in tools they can use. */
@@ -166,6 +167,8 @@ export interface WaitingItem {
   sent_at: number | null;
   task_id: string | null;
   error: string | null;
+  /** The task cut short by the usage limit, continued instead of a new request. */
+  resume_task?: string | null;
   /** When it goes out (unix seconds). */
   due_at: number;
 }
@@ -750,7 +753,7 @@ export interface SearchHit {
 
 /** "A task finished", "a waiting request went out": shown as a desktop notification. */
 export interface Notice {
-  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared" | "spend_alert" | "share_near";
+  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared" | "spend_alert" | "share_near" | "waiting_resume";
   title: string;
   project_id: string | null;
   task_id: string | null;

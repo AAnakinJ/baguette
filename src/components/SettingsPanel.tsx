@@ -216,6 +216,12 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
             <span>{name("settings.cheaperNearCap")}</span>
           </label>
         </Explained>
+        <Explained t={t} name={name("settings.resumeAfterLimit")} help={t("settings.resumeAfterLimitHelp")}>
+          <label className="toggle">
+            <input type="checkbox" checked={draft.resume_after_limit !== false} onChange={(e) => set("resume_after_limit", e.target.checked)} />
+            <span>{name("settings.resumeAfterLimit")}</span>
+          </label>
+        </Explained>
       </Card>
 
       {sub && (

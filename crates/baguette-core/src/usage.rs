@@ -179,8 +179,23 @@ pub fn near_due(store: &Store, limit: Option<f64>, now: i64) -> Result<Option<f6
     Ok(Some(left))
 }
 
+/// The day the person chose to go on anyway, today's share used up (its key).
+const ANYWAY_KEY: &str = "usage.share_anyway";
+
 pub fn current_view(store: &Store, limit: Option<f64>, now: i64) -> Result<UsageView> {
-    Ok(view(&state(store)?, limit, now, &local_day(now)))
+    let today = local_day(now);
+    let mut v = view(&state(store)?, limit, now, &today);
+    // "Start anyway today": the share stops nothing more until tomorrow. Claude's own limits
+    // (5 hours, week) still apply: a task they cut short continues after their reset.
+    if v.blocked_until.is_some() && store.get_value(ANYWAY_KEY)?.as_deref() == Some(today.key.as_str()) {
+        v.blocked_until = None;
+    }
+    Ok(v)
+}
+
+/// Today's share used up, new requests go out anyway until tomorrow.
+pub fn go_on_anyway(store: &Store, now: i64) -> Result<()> {
+    store.set_value(ANYWAY_KEY, &local_day(now).key)
 }
 
 /// Refuses a new request while today's share is used up.
@@ -224,7 +239,13 @@ pub struct Waiting {
     pub task_id: Option<String>,
     #[serde(default)]
     pub error: Option<String>,
+    /// Not a new request: the task cut short by the usage limit, to continue where it stopped.
+    #[serde(default)]
+    pub resume_task: Option<String>,
 }
+
+/// A task is resumed by itself at most this many times (then it is left to the person).
+pub const MAX_RESUMES: usize = 5;
 
 /// When a waiting request goes out (unix seconds). The 5-hour window's end is taken from the
 /// latest reading when there is one, so a request put on hold before any reading still waits
@@ -234,6 +255,12 @@ pub fn due_at(w: &Waiting, v: &UsageView) -> i64 {
     let base = match w.when {
         When::FiveHour => after_window(w.created_at, five),
         When::NextDay => after_window(w.next_day_start, five),
+    };
+    // A resumed task never goes before the reset Claude Code announced, even when the latest
+    // reading is older than the limit that stopped it.
+    let base = match (&w.resume_task, w.window_end) {
+        (Some(_), Some(end)) => base.max(end + RESET_MARGIN_SECS),
+        _ => base,
     };
     base.max(v.blocked_until.unwrap_or(0))
 }
@@ -264,12 +291,41 @@ pub fn add_waiting(store: &Store, project_id: &str, text: &str, question: bool, 
         sent_at: None,
         task_id: None,
         error: None,
+        resume_task: None,
     };
     let mut items = waiting(store)?;
     items.retain(|i| i.sent_at.map_or(true, |t| now - t < KEEP_SENT_SECS));
     items.push(w.clone());
     save_waiting(store, &items)?;
     Ok(w)
+}
+
+/// Puts a task cut short by the usage limit in the waiting line, to continue after `until`
+/// (the reset Claude Code announced). None when it already waits, or was resumed too often.
+pub fn add_resume(store: &Store, project_id: &str, task_id: &str, title: &str, until: i64, now: i64) -> Result<Option<Waiting>> {
+    let mut items = waiting(store)?;
+    items.retain(|i| i.sent_at.is_none_or(|t| now - t < KEEP_SENT_SECS));
+    let mine = items.iter().filter(|i| i.resume_task.as_deref() == Some(task_id));
+    if mine.clone().any(|i| i.sent_at.is_none()) || mine.count() >= MAX_RESUMES {
+        return Ok(None);
+    }
+    let w = Waiting {
+        id: uuid::Uuid::new_v4().to_string(),
+        project_id: project_id.into(),
+        text: title.trim().into(),
+        question: false,
+        when: When::FiveHour,
+        created_at: now,
+        next_day_start: local_day(now).next_start,
+        window_end: Some(until),
+        sent_at: None,
+        task_id: None,
+        error: None,
+        resume_task: Some(task_id.into()),
+    };
+    items.push(w.clone());
+    save_waiting(store, &items)?;
+    Ok(Some(w))
 }
 
 pub fn remove_waiting(store: &Store, id: &str) -> Result<Vec<Waiting>> {
@@ -379,7 +435,50 @@ mod tests {
     }
 
     fn item(when: When, created_at: i64, next_day_start: i64, window_end: Option<i64>) -> Waiting {
-        Waiting { id: "w".into(), project_id: "p".into(), text: "x".into(), question: false, when, created_at, next_day_start, window_end, sent_at: None, task_id: None, error: None }
+        Waiting { id: "w".into(), project_id: "p".into(), text: "x".into(), question: false, when, created_at, next_day_start, window_end, sent_at: None, task_id: None, error: None, resume_task: None }
+    }
+
+    #[test]
+    fn the_person_can_go_on_anyway_once_today_s_share_is_used() {
+        let st = Store::open_in_memory().unwrap();
+        // 16 points used today, 15 % allowed: used up.
+        let s = update(&UsageState::default(), &ev(Some((0.5, 9_000)), Some((0.40, 10 * DAY))), 1_000, "d1");
+        let s = update(&s, &ev(Some((0.9, 9_000)), Some((0.56, 10 * DAY))), 2_000, "d1");
+        st.set_value(STATE_KEY, &serde_json::to_string(&UsageState { day: local_day(2_000).key, ..s }).unwrap()).unwrap();
+        assert!(current_view(&st, Some(15.0), 2_000).unwrap().blocked_until.is_some());
+        assert!(check_new_request(&st, Some(15.0), 2_000).is_err());
+        go_on_anyway(&st, 2_000).unwrap();
+        assert!(current_view(&st, Some(15.0), 2_000).unwrap().blocked_until.is_none());
+        assert!(check_new_request(&st, Some(15.0), 2_000).is_ok());
+        // Only for that day.
+        st.set_value(ANYWAY_KEY, "another day").unwrap();
+        assert!(check_new_request(&st, Some(15.0), 2_000).is_err());
+    }
+
+    #[test]
+    fn a_task_cut_short_by_the_limit_waits_for_the_announced_reset() {
+        let st = Store::open_in_memory().unwrap();
+        // The latest reading is older than the limit: the reset Claude Code announced wins.
+        let old = update(&UsageState::default(), &ev(Some((0.5, 2_000)), None), 1_000, "d1");
+        let v = view(&old, None, 3_000, &day("d1", 50_000));
+        let w = add_resume(&st, "p", "t1", "Site", 9_000, 3_000).unwrap().unwrap();
+        assert_eq!(w.resume_task.as_deref(), Some("t1"));
+        assert_eq!(due_at(&w, &v), 9_000 + RESET_MARGIN_SECS);
+        assert!(due(&waiting(&st).unwrap(), &v, 9_000).is_empty());
+        assert_eq!(due(&waiting(&st).unwrap(), &v, 9_000 + RESET_MARGIN_SECS).len(), 1);
+        // Not twice while it waits.
+        assert!(add_resume(&st, "p", "t1", "Site", 9_500, 3_100).unwrap().is_none());
+        // Resumed, then stopped again: it waits once more, but not forever.
+        for n in 1..MAX_RESUMES {
+            let id = waiting(&st).unwrap().into_iter().find(|i| i.sent_at.is_none()).unwrap().id;
+            mark_sent(&st, &id, 9_200 + n as i64, Ok("t1".into())).unwrap();
+            assert!(add_resume(&st, "p", "t1", "Site", 20_000, 9_300 + n as i64).unwrap().is_some(), "{n}");
+        }
+        let id = waiting(&st).unwrap().into_iter().find(|i| i.sent_at.is_none()).unwrap().id;
+        mark_sent(&st, &id, 9_900, Ok("t1".into())).unwrap();
+        assert!(add_resume(&st, "p", "t1", "Site", 30_000, 10_000).unwrap().is_none());
+        // Another task is not held back by this one.
+        assert!(add_resume(&st, "p", "t2", "Jeu", 30_000, 10_000).unwrap().is_some());
     }
 
     #[test]

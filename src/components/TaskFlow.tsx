@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, on } from "../lib/api";
 import type { Answer, AppStatus, ClientQuote, Effort, LiveEvent, ProjectView, TaskRecord, TaskSpec } from "../lib/types";
-import { amount, duration, minutes, money, percent, retryKey } from "../lib/format";
+import { amount, duration, minutes, moment, money, percent, retryKey } from "../lib/format";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 import { BatchWait, canDefer, NotUrgent } from "./Batch";
 import { Moon } from "./Logo";
 import { Report } from "./Report";
-import { DailyLimitNotice, HoldBar, UsageLine, WaitingList, useDraft, useWaiting } from "./Waiting";
+import { DailyLimitNotice, HoldBar, ResumeNotice, UsageLine, WaitingList, useDraft, useWaiting } from "./Waiting";
 import type { WaitWhen } from "../lib/types";
 
 type Busy = null | "preparing" | "planning" | "running" | "verifying" | "asking";
@@ -203,7 +203,7 @@ export function TaskFlow({
             autoFocus
           />
           <p className="muted small">{question ? t("ask.hint") : t("task.composeHint")}</p>
-          {waiting && <DailyLimitNotice usage={waiting.usage} />}
+          {waiting && <DailyLimitNotice usage={waiting.usage} onView={setWaiting} />}
           {!expert && !question && (
             <div className="chips" aria-label={t("task.examples")}>
               {["example1", "example2", "example3"].map((k) => (
@@ -353,6 +353,16 @@ export function TaskFlow({
           <EventFeed events={events} />
           <Spinner label={t("task.running")} />
         </Card>
+      )}
+
+      {stage === "report" && task && (
+        <ResumeNotice
+          taskId={task.id}
+          onResumed={async () => {
+            const r = await api.taskGet(task.id).catch(() => null);
+            if (r) setTask(r);
+          }}
+        />
       )}
 
       {stage === "report" && task && (
@@ -560,6 +570,11 @@ function QuoteStage({
   const spec = task.spec!;
   const route = task.route!;
   const sub = task.mode === "subscription" && q.quota;
+  // Likely more than what is left of the 5-hour window: the task will be done in several goes.
+  const [waitingView] = useWaiting();
+  const five = waitingView?.usage.five_hour;
+  const windowLeft = sub && five?.resets_at && five.resets_at * 1000 > Date.now() ? Math.max(0, 100 - five.pct) : null;
+  const split = windowLeft !== null && q.quota!.likely_pct > windowLeft;
   const [model, setModel] = useState(route.model);
   const [effort, setEffort] = useState<Effort | "">(route.effort ?? "");
   const [turns, setTurns] = useState(route.max_turns);
@@ -594,6 +609,11 @@ function QuoteStage({
             {sub && !q.quota!.measured && <p>{t("task.estimateUnmeasured")}</p>}
           </div>
         </div>
+        {split && (
+          <p className="cap cap-warn">
+            {t(s.resume_after_limit === false ? "task.splitWindowOff" : "task.splitWindow", { left: percent(windowLeft!, lang), time: moment(five!.resets_at!, lang) })}
+          </p>
+        )}
         {spec.express && <ExpressNote spec={spec} correction={!!task.parent_id} busy={busy} onFullPrep={onFullPrep} />}
         {cap && !(cap.status === "ok" && cap.effective_cap_usd === null) && (
           <p className={`cap cap-${cap.status}`}>

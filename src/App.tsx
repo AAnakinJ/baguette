@@ -168,14 +168,17 @@ export default function App() {
     }
   }, []);
 
-  const hideProject = useCallback(async (id: string) => {
-    try {
-      setProjects(await api.hideProject(id));
-      setProject((p) => (p?.project.id === id ? null : p));
-    } catch (e) {
-      setError(e);
-    }
-  }, []);
+  // Taken out of Baguette (its folder in the recycle bin maybe): the start card if it was open.
+  const projectDeleted = useCallback(
+    (left: Project[], id: string) => {
+      setProjects(left);
+      if (project?.project.id === id) {
+        setProject(null);
+        setView("open");
+      }
+    },
+    [project],
+  );
 
   // A new empty project in one click: its folder is made in Documents/Baguette.
   const newProject = useCallback(async () => {
@@ -241,6 +244,8 @@ export default function App() {
             openConvId={view === "conversation" ? (openConv?.id ?? null) : null}
             reload={convReload}
             onChanged={bumpConvs}
+            onDeleted={projectDeleted}
+            onError={setError}
             onOpenProject={async (p) => {
               await openProject(p.path);
               setView("thread");
@@ -341,7 +346,7 @@ export default function App() {
         ) : view === "skills" ? (
           <SkillsPanel status={status} project={project} save={saveSettings} />
         ) : view === "open" || !project ? (
-          <ProjectPicker projects={projects} onPick={chooseFolder} onNew={newProject} onOpen={openProject} onHide={hideProject} />
+          <ProjectPicker projects={projects} onPick={chooseFolder} onNew={newProject} onOpen={openProject} onDeleted={projectDeleted} onError={setError} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
         ) : view === "thread" ? (

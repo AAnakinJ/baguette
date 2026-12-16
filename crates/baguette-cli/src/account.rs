@@ -53,6 +53,7 @@ const SETTINGS: &[Setting] = &[
     set("spend-alert", "/spend_alert_usd", "settings.spendAlert", "settings.spendAlertHelp", Kind::Cap),
     set("daily-share", "/daily_week_pct", "settings.dailyShareLabel", "settings.dailyShareHelp", Kind::Share),
     set("finish-cheaper", "/cheaper_near_cap", "settings.cheaperNearCap", "settings.cheaperNearCapHelp", Kind::Switch),
+    set("resume-after-limit", "/resume_after_limit", "settings.resumeAfterLimit", "settings.resumeAfterLimitHelp", Kind::Switch),
     set("not-urgent", "/batch", "batch.setting", "batch.settingMore", Kind::Switch),
     set("screenshots", "/screenshots", "settings.screenshots", "settings.screenshotsHelp", Kind::Switch),
     set("auto-retry", "/auto_retry", "settings.autoRetry", "settings.autoRetryHelp", Kind::Switch),

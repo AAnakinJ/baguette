@@ -2121,3 +2121,59 @@ ul.conv-files .mono {
 .whats-new li + li {
   margin-top: 0.2rem;
 }
+
+/* "⋯" of a project: out of Baguette, or its folder in the recycle bin. */
+.pt-row .conv-menu {
+  margin-inline-start: auto;
+}
+.project-menu-pop {
+  min-width: 15rem;
+}
+.project-delete-sure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  max-width: 17rem;
+}
+.project-delete-sure p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.project-delete-sure > button {
+  text-align: start;
+  border: 0;
+  background: transparent;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.conv-menu-pop .danger-item {
+  color: var(--bad, #d9534f);
+}
+/* A task cut short by the usage limit: when it goes on. */
+.notice-box.resume {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.notice-box.resume p {
+  margin: 0;
+}
+/* Today's share used up: the sentence, then "Start anyway today". */
+div.cap-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+div.cap-blocked p {
+  margin: 0;
+  flex: 1 1 16rem;
+}

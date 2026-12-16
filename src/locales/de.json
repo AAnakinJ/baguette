@@ -88,7 +88,15 @@
     "empty": "Leerer Ordner: ein neues Projekt",
     "newName": "Neues Projekt",
     "newHint": "Baguette legt dafür einen leeren Ordner in Dokumente\\Baguette an. Beschreib, was du willst, Claude fängt bei null an.",
-    "newDone": "Angelegt in Documents/Baguette. Beschreib mit `baguette ask`, was du willst."
+    "newDone": "Angelegt in Documents/Baguette. Beschreib mit `baguette ask`, was du willst.",
+    "menu": "Projekt {{name}}: löschen",
+    "deleteFromList": "Nur aus Baguette entfernen",
+    "deleteFiles": "Auch den Ordner löschen…",
+    "deleteFilesSure": "Der Ordner {{path}} und alles darin kommt in den Papierkorb. Du kannst ihn von dort wiederherstellen.",
+    "deleteFilesYes": "Ja, in den Papierkorb",
+    "deleteCancel": "Abbrechen",
+    "deleteFilesConfirm": "Den Ordner {{path}} und alles darin in den Papierkorb verschieben?",
+    "deletedFiles": "Der Ordner ist im Papierkorb: Du kannst ihn von dort wiederherstellen."
   },
   "task": {
     "composeTitle": "Was möchtest du tun?",
@@ -187,7 +195,9 @@
     "stoppedRetryLimit": "Die automatische Korrektur hat an ihrer Grenze angehalten (die Kosten des ersten Durchgangs). Das Ergebnis wurde trotzdem geprüft; du kannst eine weitere Korrektur anfordern.",
     "openPlaceholder": "Antwort eingeben oder leer lassen",
     "usedShare": "Verbraucht: {{pct}} deines 5-Stunden-Fensters",
-    "evidence": "Details"
+    "evidence": "Details",
+    "splitWindow": "Was von deinem 5-Stunden-Fenster übrig ist (etwa {{left}}), reicht vielleicht nicht. Du kannst trotzdem starten: Hält das Limit die Aufgabe an, setzt Baguette sie nach {{time}} von selbst fort.",
+    "splitWindowOff": "Was von deinem 5-Stunden-Fenster übrig ist (etwa {{left}}), reicht vielleicht nicht. Du kannst trotzdem starten; hält das Limit die Aufgabe an, setz sie später auf ihrer Seite fort."
   },
   "verdict": {
     "success": "Alles funktioniert",
@@ -318,7 +328,9 @@
       "allowDelete": "Angekreuzt darf Claude Code Befehle nutzen, die ganze Ordner oder viele Dateien auf einmal löschen. Lass es aus, außer eine Aufgabe braucht es wirklich.",
       "connection": "Wie Baguette Claude erreicht. Abo: Dein Claude-Tarif wird genutzt, über die offizielle Anmeldung von Claude Code. API-Schlüssel: Jede Aufgabe wird über dein Anthropic-Konto abgerechnet. Der Schlüssel liegt im Tresor deines Computers.",
       "plan": "Der Claude-Tarif, den du bezahlst. Er dient nur dazu, jeden Kostenvoranschlag als Anteil deines 5-Stunden-Fensters zu zeigen: Eine Änderung hier ändert dein Abo nicht."
-    }
+    },
+    "resumeAfterLimit": "Eine Aufgabe nach dem Nutzungslimit von selbst fortsetzen",
+    "resumeAfterLimitHelp": "Wenn dein 5-Stunden-Fenster (oder das Wochenlimit) mitten in einer Aufgabe aufgebraucht ist, hält Claude Code an. Baguette stellt die Aufgabe dann in die Warteschlange und setzt sie von selbst im selben Gespräch fort, sobald das Limit zurückgesetzt ist. Eine große Aufgabe wird so in mehreren Etappen erledigt. Sie wird höchstens 5-mal fortgesetzt; nimm sie aus der Warteschlange, um sie zu stoppen."
   },
   "errors": {
     "claude_not_found": "Claude Code wurde auf diesem Computer nicht gefunden.",
@@ -339,7 +351,10 @@
     "daily_limit": "Der heutige Anteil des Wochenlimits ist verbraucht. Stell die Anfrage zurück oder ändere die Grenze in den Einstellungen.",
     "github_unreachable": "GitHub ist gerade nicht erreichbar oder sein Suchlimit für diese Stunde ist erreicht. Versuch es später noch einmal oder füge den GitHub-Link des Skills ein.",
     "skill_link": "Das ist kein GitHub-Link zu einem Repository oder einem seiner Ordner.",
-    "skill_query": "Gib mindestens ein Wort mit zwei oder mehr Buchstaben ein."
+    "skill_query": "Gib mindestens ein Wort mit zwei oder mehr Buchstaben ein.",
+    "project_busy": "In diesem Projekt läuft gerade etwas. Warte, bis es fertig ist, oder stoppe es, und lösche es dann.",
+    "folder_protected": "Dieser Ordner enthält mehr als ein Projekt (ein Laufwerk, deinen persönlichen Ordner, Dokumente, Desktop oder die Daten von Baguette): Baguette löscht ihn nicht. Entferne das Projekt nur aus Baguette oder lösche den Ordner selbst.",
+    "trash_failed": "Der Ordner konnte nicht in den Papierkorb verschoben werden. Vielleicht ist eine Datei in einem anderen Programm geöffnet: Schließ sie und versuch es noch einmal."
   },
   "health": {
     "title": "Zustand",
@@ -750,7 +765,15 @@
     "window": "5-Stunden-Fenster: {{pct}} bis {{time}}",
     "windowNoTime": "5-Stunden-Fenster: {{pct}}",
     "blocked": "Der Anteil für heute ist verbraucht ({{used}} der Woche, Grenze {{limit}}). Was läuft, geht weiter, und Kostenvoranschläge können noch freigegeben werden. Neue Anfragen: zurückstellen oder bis {{time}} warten.",
-    "blockedShort": "Der heutige Anteil des Wochenlimits ist verbraucht."
+    "blockedShort": "Der heutige Anteil des Wochenlimits ist verbraucht.",
+    "resume": "geht nach dem Limit weiter",
+    "resumeNotice": "Das Nutzungslimit hat diese Aufgabe angehalten. Baguette setzt sie von selbst dort fort, wo sie aufgehört hat, gegen {{time}}.",
+    "resumeNow": "Jetzt fortsetzen",
+    "resumeCancel": "Nicht fortsetzen",
+    "resumeFailed": "Das hat nicht geklappt. Versuch es gleich noch einmal.",
+    "anyway": "Heute trotzdem starten",
+    "anywayHelp": "Der Tagesanteil blockiert bis morgen nichts mehr. Claudes eigene Limits (5 Stunden, Woche) gelten weiter: Eine Aufgabe, die sie anhalten, geht nach dem Zurücksetzen weiter.",
+    "anywayDone": "Der Tagesanteil blockiert bis morgen nichts mehr."
   },
   "conversations": {
     "title": "Unterhaltungen",
@@ -828,7 +851,8 @@
     "night_done": "Nachtarbeit fertig: {{count}} Aufgaben",
     "prepared": "Deine Anfrage ist bereit",
     "spend_alert": "Ausgabenwarnung: {{amount}} diesen Monat ausgegeben",
-    "share_near": "Der Anteil für heute ist fast aufgebraucht: Für heute bleiben etwa {{left}} der Woche."
+    "share_near": "Der Anteil für heute ist fast aufgebraucht: Für heute bleiben etwa {{left}} der Woche.",
+    "waiting_resume": "Limit erreicht: Die Aufgabe geht von selbst weiter"
   },
   "spending": {
     "title": "Ausgaben",
@@ -1062,6 +1086,7 @@
     "title": "Neu in Baguette {{version}}",
     "close": "Verstanden",
     "v0_1_29": "Deine täglichen Kopien können auch in einen zweiten Ordner gehen, etwa einen USB-Stick: Einstellungen → Deine Daten.\nEin Hinweis, wenn 80 % des heutigen Anteils am Wochenlimit verbraucht sind, bevor neue Anfragen stoppen.\nWenn Claude Code deine Anmeldung erneuert, sagt Baguette das jetzt statt „Verbindungsproblem“.\nDieser Hinweis: nach jedem Update, was neu ist.",
-    "v0_1_30": "Ein neues Projekt mit einem Klick: Der Knopf „+ Neues Projekt“ legt einen leeren Ordner in Dokumente\\Baguette an und öffnet ihn.\nIm Terminal: baguette project new."
+    "v0_1_30": "Ein neues Projekt mit einem Klick: Der Knopf „+ Neues Projekt“ legt einen leeren Ordner in Dokumente\\Baguette an und öffnet ihn.\nIm Terminal: baguette project new.",
+    "v0_1_31": "Eine Aufgabe, die das Nutzungslimit angehalten hat, geht von selbst dort weiter, wo sie aufgehört hat, sobald das Limit zurückgesetzt ist: Eine große Aufgabe wird in mehreren Etappen erledigt.\n„Heute trotzdem starten“, wenn der Tagesanteil des Wochenlimits aufgebraucht ist.\nLösch ein Projekt über sein ⋯-Menü: nur aus Baguette oder auch seinen Ordner, in den Papierkorb."
   }
 }

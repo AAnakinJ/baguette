@@ -88,7 +88,15 @@
     "empty": "Dossier vide : un nouveau projet",
     "newName": "Nouveau projet",
     "newHint": "Baguette lui crée un dossier vide dans Documents\\Baguette. Décris ce que tu veux, Claude part de zéro.",
-    "newDone": "Créé dans Documents/Baguette. Décris ce que tu veux avec `baguette ask`."
+    "newDone": "Créé dans Documents/Baguette. Décris ce que tu veux avec `baguette ask`.",
+    "menu": "Projet {{name}} : supprimer",
+    "deleteFromList": "Retirer de Baguette seulement",
+    "deleteFiles": "Supprimer aussi le dossier…",
+    "deleteFilesSure": "Le dossier {{path}} et tout ce qu'il contient iront à la corbeille. Tu pourras le récupérer depuis la corbeille.",
+    "deleteFilesYes": "Oui, mettre à la corbeille",
+    "deleteCancel": "Annuler",
+    "deleteFilesConfirm": "Mettre le dossier {{path}} et tout ce qu'il contient à la corbeille ?",
+    "deletedFiles": "Le dossier est dans la corbeille : tu peux le récupérer depuis la corbeille."
   },
   "task": {
     "composeTitle": "Que veux-tu faire ?",
@@ -187,7 +195,9 @@
     "stoppedRetryLimit": "La correction automatique s'est arrêtée à sa limite (le coût du premier passage). Le résultat a quand même été vérifié ; tu peux demander une autre correction.",
     "openPlaceholder": "Écris ta réponse, ou laisse vide",
     "usedShare": "Utilisé : {{pct}} de ta fenêtre de 5 h",
-    "evidence": "Détails"
+    "evidence": "Détails",
+    "splitWindow": "Ce qui reste de ta fenêtre de 5 h (environ {{left}}) risque de ne pas suffire. Tu peux quand même lancer : si la limite arrête la tâche, Baguette la reprend toute seule après {{time}}.",
+    "splitWindowOff": "Ce qui reste de ta fenêtre de 5 h (environ {{left}}) risque de ne pas suffire. Tu peux quand même lancer ; si la limite arrête la tâche, reprends-la plus tard depuis sa page."
   },
   "verdict": {
     "success": "Tout fonctionne",
@@ -318,7 +328,9 @@
       "allowDelete": "Coché, Claude Code peut utiliser des commandes qui effacent des dossiers entiers ou beaucoup de fichiers d'un coup. Laisse décoché sauf si une tâche en a vraiment besoin.",
       "connection": "La façon dont Baguette accède à Claude. Abonnement : ton forfait Claude est utilisé, avec la connexion officielle de Claude Code. Clé API : chaque tâche est facturée sur ton compte Anthropic. La clé est gardée dans le coffre-fort de ton ordinateur.",
       "plan": "Le forfait Claude que tu paies. Il sert seulement à montrer chaque devis en part de ta fenêtre de 5 h : le changer ici ne change pas ton abonnement."
-    }
+    },
+    "resumeAfterLimit": "Reprendre une tâche toute seule après la limite d'utilisation",
+    "resumeAfterLimitHelp": "Quand ta fenêtre de 5 h (ou la limite de la semaine) est épuisée en plein milieu d'une tâche, Claude Code s'arrête. Baguette met alors la tâche en attente et la reprend toute seule, dans la même conversation, dès que la limite est remise à zéro. Une grosse tâche se fait ainsi en plusieurs fois. Elle reprend 5 fois au plus ; retire-la de la file d'attente pour l'arrêter."
   },
   "errors": {
     "claude_not_found": "Claude Code est introuvable sur cet ordinateur.",
@@ -339,7 +351,10 @@
     "daily_limit": "La part du jour de la limite hebdomadaire est utilisée. Mets la demande en attente, ou change la limite dans les Réglages.",
     "github_unreachable": "GitHub ne répond pas pour l'instant, ou sa limite de recherches pour cette heure est atteinte. Réessaie dans un moment, ou colle le lien GitHub du skill.",
     "skill_link": "Ce n'est pas un lien GitHub vers un dépôt ou un de ses dossiers.",
-    "skill_query": "Tape au moins un mot de deux lettres ou plus."
+    "skill_query": "Tape au moins un mot de deux lettres ou plus.",
+    "project_busy": "Une tâche tourne dans ce projet. Attends qu'elle finisse, ou arrête-la, puis supprime-le.",
+    "folder_protected": "Ce dossier contient plus qu'un projet (un disque, ton dossier personnel, Documents, Bureau, ou les données de Baguette) : Baguette ne le supprime pas. Retire le projet de Baguette seulement, ou supprime le dossier toi-même.",
+    "trash_failed": "Le dossier n'a pas pu aller à la corbeille. Un fichier est peut-être ouvert dans un autre programme : ferme-le et réessaie."
   },
   "health": {
     "title": "Santé",
@@ -750,7 +765,15 @@
     "window": "Fenêtre de 5 h : {{pct}} jusqu'à {{time}}",
     "windowNoTime": "Fenêtre de 5 h : {{pct}}",
     "blocked": "La part du jour est utilisée ({{used}} de la semaine, limite {{limit}}). Ce qui tourne continue et les devis peuvent encore être approuvés. Nouvelles demandes : mets-les en attente, ou attends {{time}}.",
-    "blockedShort": "La part du jour de la limite hebdomadaire est utilisée."
+    "blockedShort": "La part du jour de la limite hebdomadaire est utilisée.",
+    "resume": "reprend après la limite",
+    "resumeNotice": "La limite d'utilisation a arrêté cette tâche. Baguette la reprendra toute seule, là où elle s'était arrêtée, vers {{time}}.",
+    "resumeNow": "Reprendre maintenant",
+    "resumeCancel": "Ne pas reprendre",
+    "resumeFailed": "Ça n'a pas marché. Réessaie dans un instant.",
+    "anyway": "Lancer quand même aujourd'hui",
+    "anywayHelp": "La part du jour ne bloque plus rien jusqu'à demain. Les limites de Claude (5 h, semaine) restent là : une tâche qu'elles arrêtent reprend après leur remise à zéro.",
+    "anywayDone": "La part du jour ne bloque plus rien jusqu'à demain."
   },
   "conversations": {
     "title": "Conversations",
@@ -828,7 +851,8 @@
     "night_done": "Travail de nuit terminé : {{count}} tâches",
     "prepared": "Ta demande est prête",
     "spend_alert": "Alerte de dépenses : {{amount}} dépensés ce mois-ci",
-    "share_near": "La part du jour est presque utilisée : il te reste environ {{left}} de la semaine pour aujourd'hui."
+    "share_near": "La part du jour est presque utilisée : il te reste environ {{left}} de la semaine pour aujourd'hui.",
+    "waiting_resume": "Limite atteinte : la tâche reprendra toute seule"
   },
   "spending": {
     "title": "Dépenses",
@@ -1062,6 +1086,7 @@
     "title": "Nouveau dans Baguette {{version}}",
     "close": "Compris",
     "v0_1_29": "Tes copies du jour peuvent aussi aller dans un deuxième dossier, par exemple une clé USB : Réglages → Tes données.\nUne alerte quand 80 % de ta part du jour de la limite hebdomadaire est utilisée, avant que les nouvelles demandes s'arrêtent.\nQuand Claude Code renouvelle ta connexion, Baguette le dit au lieu d'afficher « souci de connexion ».\nCe message : après chaque mise à jour, ce qui est nouveau.",
-    "v0_1_30": "Un nouveau projet en un clic : le bouton « + Nouveau projet » crée un dossier vide dans Documents\\Baguette et l'ouvre.\nDans le terminal : baguette project new."
+    "v0_1_30": "Un nouveau projet en un clic : le bouton « + Nouveau projet » crée un dossier vide dans Documents\\Baguette et l'ouvre.\nDans le terminal : baguette project new.",
+    "v0_1_31": "Une tâche arrêtée par la limite d'utilisation reprend toute seule, là où elle s'était arrêtée, dès que la limite est remise à zéro : une grosse tâche se fait en plusieurs fois.\n« Lancer quand même aujourd'hui » quand la part du jour de la limite hebdomadaire est utilisée.\nSupprime un projet avec son menu ⋯ : de Baguette seulement, ou son dossier aussi, à la corbeille."
   }
 }

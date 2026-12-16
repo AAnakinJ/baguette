@@ -80,6 +80,20 @@ impl Cli {
                     self.hint(self.t("project.newDone"));
                 }
             }
+            "delete" => {
+                let n = a.word(2).ok_or(Stop::Usage("project"))?;
+                let p = self.found(pick(&list, n, |p| &p.id), n)?;
+                let files = a.has("files");
+                // The folder goes to the recycle bin: asked first, unless --yes.
+                if files && !self.confirm(&self.tv("project.deleteFilesConfirm", &[("path", &p.path)]), a).await? {
+                    return Ok(());
+                }
+                let left = baguette_app::delete_project(&self.state, p.id.clone(), files)?;
+                if !self.json(&left) {
+                    self.ok(&p.name);
+                    self.hint(self.t(if files { "project.deletedFiles" } else { "project.hideHint" }));
+                }
+            }
             "hide" => {
                 let n = a.word(2).ok_or(Stop::Usage("project"))?;
                 let p = self.found(pick(&list, n, |p| &p.id), n)?;
@@ -516,7 +530,13 @@ impl Cli {
                 (None, Some(sent)) => self.tv("waiting.sent", &[("time", &text::moment(sent))]),
                 _ => self.tv(if w.when == When::FiveHour { "waiting.dueWindow" } else { "waiting.dueNextDay" }, &[("time", &at)]),
             };
-            let kind = if w.question { format!("[{}] ", self.t("history.question")) } else { String::new() };
+            let kind = if w.question {
+                format!("[{}] ", self.t("history.question"))
+            } else if w.resume_task.is_some() {
+                format!("[{}] ", self.t("waiting.resume"))
+            } else {
+                String::new()
+            };
             self.say(format!("{:>3}  {kind}{}", i + 1, strong(one_line(&w.text, 100))));
             let task = w.task_id.as_deref().map(|t| format!(" · baguette task {}", short(t))).unwrap_or_default();
             self.hint(format!("     {state}{task}"));
@@ -532,11 +552,18 @@ impl Cli {
         let v = match a.word(1).unwrap_or("list") {
             "list" => v,
             "send" => {
-                let id = item(self)?.id;
-                let key = format!("waiting:{id}");
+                let it = item(self)?;
+                // A resumed task is stopped with its own key.
+                let key = it.resume_task.clone().unwrap_or_else(|| format!("waiting:{}", it.id));
+                let id = it.id;
                 self.work(&self.t("waiting.sending"), &key, Cost::default(), baguette_app::waiting_send_now(&self.state, id)).await?
             }
             "remove" => baguette_app::waiting_remove(&self.state, item(self)?.id)?,
+            "anyway" => {
+                let v = baguette_app::daily_share_anyway(&self.state)?;
+                self.ok(self.t("waiting.anywayDone"));
+                v
+            }
             "edit" => {
                 let old = item(self)?;
                 let mut text = a.rest(3);

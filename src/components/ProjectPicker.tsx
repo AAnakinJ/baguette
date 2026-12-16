@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { date } from "../lib/format";
 import type { PastProject, Project } from "../lib/types";
 import { Card } from "../lib/ui";
+import { ProjectMenu } from "./ProjectMenu";
 
 /** How many folders from Claude Code are shown before "Show all". */
 const SHOWN = 5;
@@ -13,13 +14,15 @@ export function ProjectPicker({
   onPick,
   onNew,
   onOpen,
-  onHide,
+  onDeleted,
+  onError,
 }: {
   projects: Project[];
   onPick: () => void;
   onNew: () => void;
   onOpen: (path: string) => void;
-  onHide: (id: string) => void;
+  onDeleted: (left: Project[], id: string) => void;
+  onError: (e: unknown) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [past, setPast] = useState<PastProject[] | null>(null);
@@ -105,9 +108,7 @@ export function ProjectPicker({
                   <strong>{p.name}</strong>
                   <span className="muted mono">{p.path}</span>
                 </button>
-                <button className="btn-ghost small" title={t("project.hideHint")} onClick={() => onHide(p.id)}>
-                  {t("project.hide")}
-                </button>
+                <ProjectMenu project={p} onDeleted={onDeleted} onError={onError} />
               </li>
             ))}
           </ul>

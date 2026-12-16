@@ -120,6 +120,8 @@ pub struct Settings {
     pub batch: bool,
     /// Close to the cap, finish with a cheaper model instead of being stopped there.
     pub cheaper_near_cap: bool,
+    /// A task cut short by the usage limit continues by itself once the limit is reset.
+    pub resume_after_limit: bool,
     /// With a subscription: use at most this share of the weekly limit per day (percent).
     /// Reached, it stops new requests only; work already started goes on. None = off.
     pub daily_week_pct: Option<f64>,
@@ -153,6 +155,7 @@ impl Default for Settings {
             screenshots: true,
             auto_retry: true,
             cheaper_near_cap: false,
+            resume_after_limit: true,
             express: true,
             lean: true,
             connectors_when_needed: true,

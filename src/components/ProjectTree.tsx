@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import type { ConversationSummary, Project } from "../lib/types";
 import { shortDay } from "../lib/format";
 import { ConvMenu } from "./Conversations";
+import { ProjectMenu } from "./ProjectMenu";
 
 /** Conversations shown under an open project; the rest are behind "See all". */
 const SHOWN = 6;
@@ -24,6 +25,8 @@ export function ProjectTree({
   openConvId,
   reload,
   onChanged,
+  onDeleted,
+  onError,
   onOpenProject,
   onOpenThread,
   onOpenConversation,
@@ -36,6 +39,9 @@ export function ProjectTree({
   reload: number;
   /** A conversation was renamed, pinned or hidden. */
   onChanged: () => void;
+  /** Taken out of Baguette (its folder in the recycle bin maybe). */
+  onDeleted: (left: Project[], id: string) => void;
+  onError: (e: unknown) => void;
   onOpenProject: (p: Project) => void;
   /** Every conversation of the project as one thread. */
   onOpenThread: (p: Project) => void;
@@ -93,6 +99,7 @@ export function ProjectTree({
               <button className="pt-name" onClick={() => onOpenProject(p)} title={p.path}>
                 {p.name}
               </button>
+              <ProjectMenu project={p} onDeleted={onDeleted} onError={onError} />
             </div>
             {unfolded && (
               <ul className="pt-convs">

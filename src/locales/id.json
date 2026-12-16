@@ -88,7 +88,15 @@
     "empty": "Folder kosong: proyek baru",
     "newName": "Proyek baru",
     "newHint": "Baguette membuatkan folder kosong untuknya di Documents\\Baguette. Jelaskan apa yang kamu mau, Claude mulai dari nol.",
-    "newDone": "Dibuat di Documents/Baguette. Jelaskan apa yang kamu mau dengan `baguette ask`."
+    "newDone": "Dibuat di Documents/Baguette. Jelaskan apa yang kamu mau dengan `baguette ask`.",
+    "menu": "Proyek {{name}}: hapus",
+    "deleteFromList": "Keluarkan dari Baguette saja",
+    "deleteFiles": "Hapus foldernya juga…",
+    "deleteFilesSure": "Folder {{path}} dan seluruh isinya akan masuk ke tempat sampah. Kamu bisa memulihkannya dari sana.",
+    "deleteFilesYes": "Ya, pindahkan ke tempat sampah",
+    "deleteCancel": "Batal",
+    "deleteFilesConfirm": "Pindahkan folder {{path}} dan seluruh isinya ke tempat sampah?",
+    "deletedFiles": "Folder ada di tempat sampah: kamu bisa memulihkannya dari sana."
   },
   "task": {
     "composeTitle": "Apa yang ingin Anda lakukan?",
@@ -187,7 +195,9 @@
     "stoppedRetryLimit": "Perbaikan otomatis berhenti di batasnya (biaya percobaan pertama). Hasilnya tetap diperiksa; kamu bisa meminta perbaikan lagi.",
     "openPlaceholder": "Tulis jawabanmu, atau biarkan kosong",
     "usedShare": "Terpakai: {{pct}} dari jendela 5 jam Anda",
-    "evidence": "Detail"
+    "evidence": "Detail",
+    "splitWindow": "Sisa jendela 5 jam kamu (sekitar {{left}}) mungkin tidak cukup. Kamu tetap bisa memulai: jika batas menghentikan tugas, Baguette melanjutkannya sendiri setelah {{time}}.",
+    "splitWindowOff": "Sisa jendela 5 jam kamu (sekitar {{left}}) mungkin tidak cukup. Kamu tetap bisa memulai; jika batas menghentikan tugas, lanjutkan nanti dari halamannya."
   },
   "verdict": {
     "success": "Semua berfungsi",
@@ -318,7 +328,9 @@
       "allowDelete": "Jika dicentang, Claude Code boleh memakai perintah yang menghapus seluruh folder atau banyak file sekaligus. Biarkan mati kecuali sebuah tugas benar-benar memerlukannya.",
       "connection": "Cara Baguette mengakses Claude. Langganan: paket Claude Anda dipakai, lewat proses masuk resmi Claude Code. Kunci API: setiap tugas ditagihkan ke akun Anthropic Anda. Kunci disimpan di tempat penyimpanan aman komputer Anda.",
       "plan": "Paket Claude yang Anda bayar. Hanya dipakai untuk menampilkan perkiraan biaya sebagai bagian dari jendela 5 jam Anda: mengubahnya di sini tidak mengubah langganan Anda."
-    }
+    },
+    "resumeAfterLimit": "Lanjutkan tugas sendiri setelah batas pemakaian",
+    "resumeAfterLimitHelp": "Saat jendela 5 jam (atau batas minggu) habis di tengah tugas, Claude Code berhenti. Baguette lalu memasukkan tugas ke antrean dan melanjutkannya sendiri, di percakapan yang sama, begitu batas direset. Tugas besar pun selesai dalam beberapa kali. Paling banyak dilanjutkan 5 kali; keluarkan dari antrean untuk menghentikannya."
   },
   "errors": {
     "claude_not_found": "Claude Code tidak ditemukan di komputer ini.",
@@ -339,7 +351,10 @@
     "daily_limit": "Jatah hari ini dari batas mingguan sudah terpakai. Tunda permintaan, atau ubah batasnya di Pengaturan.",
     "github_unreachable": "GitHub tidak bisa dijangkau sekarang, atau batas pencarian jam ini sudah tercapai. Coba lagi nanti, atau tempel tautan GitHub skill itu.",
     "skill_link": "Ini bukan tautan GitHub ke repositori atau salah satu foldernya.",
-    "skill_query": "Ketik paling tidak satu kata dengan dua huruf atau lebih."
+    "skill_query": "Ketik paling tidak satu kata dengan dua huruf atau lebih.",
+    "project_busy": "Ada pekerjaan yang berjalan di proyek ini. Tunggu sampai selesai, atau hentikan, lalu hapus.",
+    "folder_protected": "Folder ini berisi lebih dari sebuah proyek (drive, folder pribadimu, Documents, Desktop, atau data Baguette): Baguette tidak menghapusnya. Keluarkan proyek dari Baguette saja, atau hapus foldernya sendiri.",
+    "trash_failed": "Folder tidak bisa dipindahkan ke tempat sampah. Mungkin ada file yang terbuka di program lain: tutup lalu coba lagi."
   },
   "health": {
     "title": "Kesehatan",
@@ -750,7 +765,15 @@
     "window": "Jendela 5 jam: {{pct}} sampai {{time}}",
     "windowNoTime": "Jendela 5 jam: {{pct}}",
     "blocked": "Jatah hari ini sudah terpakai ({{used}} dari minggu ini, batas {{limit}}). Yang sedang berjalan tetap lanjut dan penawaran masih bisa disetujui. Permintaan baru: tunda, atau tunggu sampai {{time}}.",
-    "blockedShort": "Jatah hari ini dari batas mingguan sudah terpakai."
+    "blockedShort": "Jatah hari ini dari batas mingguan sudah terpakai.",
+    "resume": "lanjut setelah batas",
+    "resumeNotice": "Batas pemakaian menghentikan tugas ini. Baguette akan melanjutkannya sendiri, dari tempat berhenti, sekitar {{time}}.",
+    "resumeNow": "Lanjutkan sekarang",
+    "resumeCancel": "Jangan lanjutkan",
+    "resumeFailed": "Tidak berhasil. Coba lagi sebentar lagi.",
+    "anyway": "Tetap mulai hari ini",
+    "anywayHelp": "Jatah hari ini tidak menghalangi apa pun sampai besok. Batas Claude sendiri (5 jam, minggu) tetap berlaku: tugas yang dihentikannya lanjut setelah direset.",
+    "anywayDone": "Jatah hari ini tidak menghalangi apa pun sampai besok."
   },
   "conversations": {
     "title": "Percakapan",
@@ -828,7 +851,8 @@
     "night_done": "Kerja malam selesai: {{count}} tugas",
     "prepared": "Permintaan Anda sudah siap",
     "spend_alert": "Peringatan pengeluaran: {{amount}} terpakai bulan ini",
-    "share_near": "Jatah hari ini hampir habis: tersisa sekitar {{left}} dari minggu ini untuk hari ini."
+    "share_near": "Jatah hari ini hampir habis: tersisa sekitar {{left}} dari minggu ini untuk hari ini.",
+    "waiting_resume": "Batas tercapai: tugas akan lanjut sendiri"
   },
   "spending": {
     "title": "Pengeluaran",
@@ -1062,6 +1086,7 @@
     "title": "Baru di Baguette {{version}}",
     "close": "Oke",
     "v0_1_29": "Salinan harianmu juga bisa masuk ke folder kedua, misalnya flashdisk: Pengaturan → Data kamu.\nPeringatan saat 80 % jatah hari ini dari batas mingguan terpakai, sebelum permintaan baru berhenti.\nSaat Claude Code memperbarui login-mu, Baguette kini mengatakannya, bukan “masalah koneksi”.\nPesan ini: setelah setiap pembaruan, apa yang baru.",
-    "v0_1_30": "Proyek baru dengan satu klik: tombol \"+ Proyek baru\" membuat folder kosong di Documents\\Baguette lalu membukanya.\nDi terminal: baguette project new."
+    "v0_1_30": "Proyek baru dengan satu klik: tombol \"+ Proyek baru\" membuat folder kosong di Documents\\Baguette lalu membukanya.\nDi terminal: baguette project new.",
+    "v0_1_31": "Tugas yang dihentikan batas pemakaian lanjut sendiri, dari tempat berhenti, begitu batas direset: tugas besar selesai dalam beberapa kali.\n\"Tetap mulai hari ini\" saat jatah hari ini dari batas mingguan sudah terpakai.\nHapus proyek lewat menu ⋯: dari Baguette saja, atau foldernya juga ke tempat sampah."
   }
 }

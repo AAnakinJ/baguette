@@ -28,6 +28,51 @@ export function useWaiting(): [WaitingView | null, (v: WaitingView) => void, () 
   return [view, setView, refresh];
 }
 
+/** On a task cut short by the usage limit: when it continues by itself, with "now" and "do not". */
+export function ResumeNotice({ taskId, onResumed }: { taskId: string; onResumed: () => void }) {
+  const { t, i18n } = useTranslation();
+  const [view, setView] = useWaiting();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const item = view?.items.find((i) => i.resume_task === taskId && !i.sent_at) ?? null;
+  const sent = view?.items.some((i) => i.resume_task === taskId && i.sent_at && !i.error) ?? false;
+  // Continued while the page is open: the task is read again.
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (item) setSeen(true);
+    else if (seen && sent) {
+      setSeen(false);
+      onResumed();
+    }
+  }, [item, sent, seen, onResumed]);
+  if (!item) return null;
+  const act = async (f: () => Promise<WaitingView>) => {
+    setBusy(true);
+    try {
+      setView(await f());
+      onResumed();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="notice-box resume">
+      <p>{t("waiting.resumeNotice", { time: moment(item.due_at, i18n.language) })}</p>
+      {error ? <p className="warn-text">{t("waiting.resumeFailed")}</p> : null}
+      <div className="row">
+        <button className="btn btn-small" disabled={busy || view?.sending || !!view?.usage.blocked_until} onClick={() => act(() => api.waitingSendNow(item.id))}>
+          {t("waiting.resumeNow")}
+        </button>
+        <button className="btn-ghost btn-small" disabled={busy} onClick={() => act(() => api.waitingRemove(item.id))}>
+          {t("waiting.resumeCancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** "Today: 9 % of the week (limit 15 %) · Week: 52 % · 5-hour window: 90 % until 23:10". */
 export function UsageLine({ usage }: { usage: UsageView }) {
   const { t, i18n } = useTranslation();
@@ -53,7 +98,7 @@ export function UsageLine({ usage }: { usage: UsageView }) {
 }
 
 /** Today's share of the weekly limit is used up, or nearly. */
-export function DailyLimitNotice({ usage }: { usage: UsageView }) {
+export function DailyLimitNotice({ usage, onView }: { usage: UsageView; onView?: (v: WaitingView) => void }) {
   const { t, i18n } = useTranslation();
   if (!usage.blocked_until && usage.near_left_pct != null) {
     return (
@@ -64,13 +109,18 @@ export function DailyLimitNotice({ usage }: { usage: UsageView }) {
   }
   if (!usage.blocked_until) return null;
   return (
-    <p className="cap cap-blocked" role="status">
-      {t("waiting.blocked", {
-        used: percent(usage.used_today_pct ?? 0, i18n.language),
-        limit: percent(usage.daily_limit_pct ?? 0, i18n.language),
-        time: moment(usage.blocked_until, i18n.language),
-      })}
-    </p>
+    <div className="cap cap-blocked" role="status">
+      <p>
+        {t("waiting.blocked", {
+          used: percent(usage.used_today_pct ?? 0, i18n.language),
+          limit: percent(usage.daily_limit_pct ?? 0, i18n.language),
+          time: moment(usage.blocked_until, i18n.language),
+        })}
+      </p>
+      <button className="btn-ghost btn-small" title={t("waiting.anywayHelp")} onClick={() => void api.dailyShareAnyway().then((v) => onView?.(v), () => undefined)}>
+        {t("waiting.anyway")}
+      </button>
+    </div>
   );
 }
 
@@ -133,7 +183,7 @@ export function WaitingList({
             <div className="grow">
               <p className="waiting-text prewrap">{i.text}</p>
               <span className="muted small">
-                {i.question ? `${t("ask.modeQuestion")} · ` : ""}
+                {i.question ? `${t("ask.modeQuestion")} · ` : i.resume_task ? `${t("waiting.resume")} · ` : ""}
                 {i.sent_at && !i.error
                   ? t("waiting.sent", { time: moment(i.sent_at, i18n.language) })
                   : i.error

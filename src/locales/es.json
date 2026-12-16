@@ -88,7 +88,15 @@
     "empty": "Carpeta vacía: un proyecto nuevo",
     "newName": "Nuevo proyecto",
     "newHint": "Baguette le crea una carpeta vacía en Documentos\\Baguette. Describe lo que quieres, Claude empieza desde cero.",
-    "newDone": "Creado en Documents/Baguette. Describe lo que quieres con `baguette ask`."
+    "newDone": "Creado en Documents/Baguette. Describe lo que quieres con `baguette ask`.",
+    "menu": "Proyecto {{name}}: eliminar",
+    "deleteFromList": "Quitar solo de Baguette",
+    "deleteFiles": "Eliminar también la carpeta…",
+    "deleteFilesSure": "La carpeta {{path}} y todo su contenido irán a la papelera. Podrás recuperarla desde allí.",
+    "deleteFilesYes": "Sí, mover a la papelera",
+    "deleteCancel": "Cancelar",
+    "deleteFilesConfirm": "¿Mover a la papelera la carpeta {{path}} y todo su contenido?",
+    "deletedFiles": "La carpeta está en la papelera: puedes recuperarla desde allí."
   },
   "task": {
     "composeTitle": "¿Qué quieres hacer?",
@@ -187,7 +195,9 @@
     "stoppedRetryLimit": "La corrección automática se detuvo en su límite (el coste del primer intento). El resultado se verificó igualmente; puedes pedir otra corrección.",
     "openPlaceholder": "Escribe tu respuesta o déjala vacía",
     "usedShare": "Usado: {{pct}} de tu ventana de 5 h",
-    "evidence": "Detalles"
+    "evidence": "Detalles",
+    "splitWindow": "Lo que queda de tu ventana de 5 h (unos {{left}}) puede no bastar. Puedes lanzarla igualmente: si el límite la detiene, Baguette la continúa sola después de las {{time}}.",
+    "splitWindowOff": "Lo que queda de tu ventana de 5 h (unos {{left}}) puede no bastar. Puedes lanzarla igualmente; si el límite la detiene, continúala más tarde desde su página."
   },
   "verdict": {
     "success": "Todo funciona",
@@ -318,7 +328,9 @@
       "allowDelete": "Marcado, Claude Code puede usar comandos que borran carpetas enteras o muchos archivos a la vez. Déjalo sin marcar salvo que una tarea lo necesite de verdad.",
       "connection": "Cómo accede Baguette a Claude. Suscripción: se usa tu plan de Claude, con el inicio de sesión oficial de Claude Code. Clave API: cada tarea se cobra en tu cuenta de Anthropic. La clave se guarda en el almacén seguro de tu ordenador.",
       "plan": "El plan de Claude que pagas. Solo sirve para mostrar cada presupuesto como parte de tu ventana de 5 h: cambiarlo aquí no cambia tu suscripción."
-    }
+    },
+    "resumeAfterLimit": "Continuar una tarea sola tras el límite de uso",
+    "resumeAfterLimitHelp": "Cuando tu ventana de 5 h (o el límite de la semana) se agota en mitad de una tarea, Claude Code se detiene. Baguette pone entonces la tarea en espera y la continúa sola, en la misma conversación, en cuanto el límite se reinicia. Una tarea grande se hace así en varias veces. Continúa 5 veces como máximo; quítala de la lista de espera para detenerla."
   },
   "errors": {
     "claude_not_found": "No se encontró Claude Code en este ordenador.",
@@ -339,7 +351,10 @@
     "daily_limit": "La parte de hoy del límite semanal está usada. Pon la solicitud en espera o cambia el límite en Ajustes.",
     "github_unreachable": "GitHub no responde ahora o se alcanzó su límite de búsquedas de esta hora. Inténtalo más tarde o pega el enlace de GitHub del skill.",
     "skill_link": "No es un enlace de GitHub a un repositorio o a una de sus carpetas.",
-    "skill_query": "Escribe al menos una palabra de dos letras o más."
+    "skill_query": "Escribe al menos una palabra de dos letras o más.",
+    "project_busy": "Hay trabajo en curso en este proyecto. Espera a que termine, o detenlo, y luego elimínalo.",
+    "folder_protected": "Esta carpeta contiene más que un proyecto (un disco, tu carpeta personal, Documentos, Escritorio o los datos de Baguette): Baguette no la elimina. Quita el proyecto solo de Baguette, o elimina la carpeta tú mismo.",
+    "trash_failed": "La carpeta no se pudo mover a la papelera. Quizá un archivo está abierto en otro programa: ciérralo e inténtalo de nuevo."
   },
   "health": {
     "title": "Estado",
@@ -750,7 +765,15 @@
     "window": "Ventana de 5 h: {{pct}} hasta las {{time}}",
     "windowNoTime": "Ventana de 5 h: {{pct}}",
     "blocked": "La parte de hoy está usada ({{used}} de la semana, límite {{limit}}). Lo que está en marcha sigue y los presupuestos aún se pueden aprobar. Nuevas solicitudes: ponlas en espera o espera hasta {{time}}.",
-    "blockedShort": "La parte de hoy del límite semanal está usada."
+    "blockedShort": "La parte de hoy del límite semanal está usada.",
+    "resume": "continúa tras el límite",
+    "resumeNotice": "El límite de uso detuvo esta tarea. Baguette la continuará sola, donde se quedó, hacia las {{time}}.",
+    "resumeNow": "Continuar ahora",
+    "resumeCancel": "No continuar",
+    "resumeFailed": "No ha funcionado. Inténtalo de nuevo en un momento.",
+    "anyway": "Lanzar igualmente hoy",
+    "anywayHelp": "La parte del día ya no bloquea nada hasta mañana. Los límites de Claude (5 h, semana) siguen ahí: una tarea que detengan continúa tras su reinicio.",
+    "anywayDone": "La parte del día ya no bloquea nada hasta mañana."
   },
   "conversations": {
     "title": "Conversaciones",
@@ -828,7 +851,8 @@
     "night_done": "Trabajo nocturno terminado: {{count}} tareas",
     "prepared": "Tu petición está lista",
     "spend_alert": "Alerta de gastos: {{amount}} gastados este mes",
-    "share_near": "La parte de hoy está casi usada: te queda aproximadamente {{left}} de la semana para hoy."
+    "share_near": "La parte de hoy está casi usada: te queda aproximadamente {{left}} de la semana para hoy.",
+    "waiting_resume": "Límite alcanzado: la tarea continuará sola"
   },
   "spending": {
     "title": "Gastos",
@@ -1062,6 +1086,7 @@
     "title": "Novedades de Baguette {{version}}",
     "close": "Entendido",
     "v0_1_29": "Tus copias diarias pueden ir también a una segunda carpeta, como una memoria USB: Ajustes → Tus datos.\nUn aviso cuando se usa el 80 % de la parte de hoy del límite semanal, antes de que se detengan las nuevas solicitudes.\nCuando Claude Code renueva tu sesión, Baguette ahora lo dice en lugar de «problema de conexión».\nEste aviso: tras cada actualización, lo que es nuevo.",
-    "v0_1_30": "Un proyecto nuevo con un clic: el botón «+ Nuevo proyecto» crea una carpeta vacía en Documentos\\Baguette y la abre.\nEn la terminal: baguette project new."
+    "v0_1_30": "Un proyecto nuevo con un clic: el botón «+ Nuevo proyecto» crea una carpeta vacía en Documentos\\Baguette y la abre.\nEn la terminal: baguette project new.",
+    "v0_1_31": "Una tarea detenida por el límite de uso continúa sola, donde se quedó, en cuanto el límite se reinicia: una tarea grande se hace en varias veces.\n«Lanzar igualmente hoy» cuando la parte del día del límite semanal está usada.\nElimina un proyecto con su menú ⋯: solo de Baguette, o también su carpeta, a la papelera."
   }
 }

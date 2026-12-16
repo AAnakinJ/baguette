@@ -218,7 +218,7 @@ function FollowUp({ taskId, busy, onFollowUp }: { taskId: string; busy: string |
   const { t } = useTranslation();
   // Kept if the app is closed before it is sent.
   const [text, setText] = useDraft(`followup.${taskId}`);
-  const [waiting] = useWaiting();
+  const [waiting, setWaiting] = useWaiting();
   const blocked = !!waiting?.usage.blocked_until;
   const send = async () => {
     if (text.trim() && !busy && !blocked && (await onFollowUp(text.trim()))) setText("");
@@ -236,7 +236,7 @@ function FollowUp({ taskId, busy, onFollowUp }: { taskId: string; busy: string |
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void send();
         }}
       />
-      {waiting && <DailyLimitNotice usage={waiting.usage} />}
+      {waiting && <DailyLimitNotice usage={waiting.usage} onView={setWaiting} />}
       <div className="row end">
         {busy === "preparing" || busy === "planning" ? (
           <Spinner label={t("task.preparing")} />

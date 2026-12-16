@@ -91,6 +91,7 @@ export const api = {
   listProjects: () => call<Project[]>("list_projects"),
   claudeCodeProjects: () => call<PastProject[]>("claude_code_projects"),
   hideProject: (projectId: string) => call<Project[]>("hide_project", { projectId }),
+  deleteProject: (projectId: string, folder: boolean) => call<Project[]>("delete_project", { projectId, folder }),
   forgetMemory: (projectId: string, key: string) => call<MemoryItem[]>("forget_memory", { projectId, key }),
   taskStart: (projectId: string, request: string, deferred = false) => call<TaskRecord>("task_start", { projectId, request, deferred }),
   taskPlan: (taskId: string, answers: Answer[]) => call<TaskRecord>("task_plan", { taskId, answers }),
@@ -127,6 +128,7 @@ export const api = {
   claudeKeepDaysSet: (days: number) => call<number>("claude_keep_days_set", { days }),
   waitingAdd: (projectId: string, text: string, question: boolean, when: WaitWhen) => call<WaitingView>("waiting_add", { projectId, text, question, when }),
   waitingRemove: (id: string) => call<WaitingView>("waiting_remove", { id }),
+  dailyShareAnyway: () => call<WaitingView>("daily_share_anyway"),
   waitingSendNow: (id: string) => call<WaitingView>("waiting_send_now", { id }),
   // Phase 3
   doctor: () => call<DoctorItem[]>("doctor_run"),

@@ -512,6 +512,72 @@ pub fn hide_project(state: &AppState, project_id: String) -> CmdResult<Vec<Proje
     state.store.list_projects().map_err(fail)
 }
 
+/// Deletes a project: taken out of Baguette's list, and with `folder` its folder goes to the
+/// recycle bin (never deleted for good: it can be put back from there). Refused while work runs
+/// in it, and for a folder that holds more than a project (a drive, the home folder, Documents,
+/// Desktop, Downloads, or one holding Baguette's own data).
+pub fn delete_project(state: &AppState, project_id: String, folder: bool) -> CmdResult<Vec<Project>> {
+    let p = state.store.get_project(&project_id).map_err(fail)?;
+    if folder {
+        let dir = PathBuf::from(&p.path);
+        if dir.is_dir() {
+            if project_busy(state, &project_id) {
+                return Err(ErrorPayload { code: "project_busy".into(), message: p.path.clone() });
+            }
+            if protected_folder(state, &dir) {
+                return Err(ErrorPayload { code: "folder_protected".into(), message: p.path.clone() });
+            }
+            trash::delete(&dir).map_err(|e| ErrorPayload { code: "trash_failed".into(), message: crate_redact(&e.to_string()) })?;
+        }
+    }
+    hide_project(state, project_id)
+}
+
+fn crate_redact(s: &str) -> String {
+    baguette_core::redact::redact(s).into_owned()
+}
+
+/// Work under way in this project (a task, a question, a preparation).
+fn project_busy(state: &AppState, project_id: &str) -> bool {
+    let keys: Vec<String> = state.running.lock().expect("lock").keys().cloned().collect();
+    if keys.iter().any(|k| k.contains(project_id)) {
+        return true;
+    }
+    let ids: std::collections::HashSet<String> = state
+        .store
+        .list_task_json(Some(project_id), 100_000)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|j| serde_json::from_str::<serde_json::Value>(j).ok()?.get("id")?.as_str().map(str::to_string))
+        .collect();
+    keys.iter().any(|k| ids.contains(k.trim_start_matches("draft:")))
+}
+
+/// A folder that holds more than a project: never sent to the recycle bin from here.
+fn protected_folder(state: &AppState, dir: &Path) -> bool {
+    let Ok(dir) = dunce_canonical(dir) else { return true };
+    if dir.parent().is_none() || dir.components().count() <= 2 {
+        return true;
+    }
+    let mut kept: Vec<PathBuf> = Vec::new();
+    if let Some(home) = home_dir() {
+        for sub in ["", "Documents", "Desktop", "Downloads", "Pictures", "Music", "Videos", "OneDrive", "Documents/Baguette"] {
+            kept.push(if sub.is_empty() { home.clone() } else { home.join(sub) });
+        }
+    }
+    if let Some(data) = state.store.snapshots_dir().and_then(|s| s.parent().map(Path::to_path_buf)) {
+        kept.push(data);
+    }
+    kept.iter().filter_map(|k| dunce_canonical(k).ok()).any(|k| k == dir || k.starts_with(&dir))
+}
+
+/// The real path, without Windows' \\?\ prefix (so it compares with the usual form).
+fn dunce_canonical(p: &Path) -> std::io::Result<PathBuf> {
+    let c = std::fs::canonicalize(p)?;
+    let s = c.display().to_string();
+    Ok(PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s)))
+}
+
 pub fn forget_memory(state: &AppState, project_id: String, key: String) -> CmdResult<Vec<MemoryItem>> {
     state.store.forget(&project_id, &key).map_err(fail)?;
     state.store.memory(&project_id).map_err(fail)
@@ -741,8 +807,32 @@ fn notify_spending(state: &AppState) {
     }
 }
 
+/// A task cut short by the usage limit (5-hour window, week): put in the waiting line, to
+/// continue by itself in the same session once Claude Code says the limit is reset (setting
+/// resume_after_limit). Said once, as a notice. Night work waits for the reset by itself.
+fn resume_later(state: &AppState, r: &Result<TaskRecord, Error>) {
+    let Ok(t) = r else { return };
+    if t.kind == TaskKind::Question || !matches!(t.status, TaskStatus::Failed | TaskStatus::Stopped) {
+        return;
+    }
+    if !state.store.load_settings().is_ok_and(|s| s.resume_after_limit) {
+        return;
+    }
+    let now = now_secs();
+    let Some((until, reason)) = t.last_attempt().and_then(|a| night::quota_wait(a, now, t.mode, false)) else { return };
+    // An outage is not a limit: the person may try again at once.
+    if reason == "overloaded" {
+        return;
+    }
+    if let Ok(Some(_)) = usage::add_resume(&state.store, &t.project_id, &t.id, &t.request, until, now) {
+        state.emit("waiting-changed", ());
+        notify(state, "waiting_resume", &t.request, Some(&t.project_id), Some(&t.id));
+    }
+}
+
 /// After a run: done, or failed (a stopped run was stopped by the person: nothing to say).
 fn notify_run(state: &AppState, r: &Result<TaskRecord, Error>) {
+    resume_later(state, r);
     let Ok(t) = r else {
         notify_spending(state);
         return;
@@ -924,6 +1014,13 @@ pub fn waiting_get(state: &AppState) -> CmdResult<WaitingView> {
     waiting_view(state)
 }
 
+/// Today's share is used up, the person goes on anyway: new requests go out until tomorrow.
+pub fn daily_share_anyway(state: &AppState) -> CmdResult<WaitingView> {
+    usage::go_on_anyway(&state.store, now_secs()).map_err(fail)?;
+    state.emit("waiting-changed", ());
+    waiting_view(state)
+}
+
 pub fn waiting_add(state: &AppState, project_id: String, text: String, question: bool, when: usage::When) -> CmdResult<WaitingView> {
     state.store.get_project(&project_id).map_err(fail)?;
     usage::add_waiting(&state.store, &project_id, &text, question, when, now_secs()).map_err(fail)?;
@@ -942,9 +1039,17 @@ async fn send_waiting(state: &AppState, item: &usage::Waiting) -> Result<TaskRec
     let settings = state.store.load_settings()?;
     let runner = make_runner(state, &settings)?;
     let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
-    let key = format!("waiting:{}", item.id);
+    // A resumed task can be stopped from its own page.
+    let key = item.resume_task.clone().unwrap_or_else(|| format!("waiting:{}", item.id));
     let rx = register_cancel(state, &key);
-    let r = if item.question {
+    let r = if let Some(task_id) = &item.resume_task {
+        let mut on_event = emitter(state);
+        match p.load(task_id) {
+            // Already continued or finished by hand: nothing left to do.
+            Ok(t) if !matches!(t.status, TaskStatus::Failed | TaskStatus::Stopped) => Ok(t),
+            _ => p.resume_interrupted(task_id, rx, &mut on_event).await,
+        }
+    } else if item.question {
         let mut on_event = emitter(state);
         p.ask(&project, &item.text, rx, &mut on_event).await
     } else {
@@ -962,7 +1067,8 @@ fn mark_sent(state: &AppState, item: &usage::Waiting, r: &Result<TaskRecord, Err
     let result = r.as_ref().map(|t| t.id.clone()).map_err(|e| e.code().to_string());
     let _ = usage::mark_sent(&state.store, &item.id, now_secs(), result);
     match r {
-        Ok(t) if t.kind == TaskKind::Question => notify_run(state, r),
+        // A question answered, or a task resumed: done or failed, and cut short again maybe.
+        Ok(t) if t.kind == TaskKind::Question || item.resume_task.is_some() => notify_run(state, r),
         Ok(t) => notify(state, "waiting_sent", &item.text, Some(&item.project_id), Some(&t.id)),
         Err(_) => notify(state, "waiting_failed", &item.text, Some(&item.project_id), None),
     }
@@ -1650,9 +1756,11 @@ commands! {
     wait start_login();
     now open_project(path);
     now new_project(name);
+    now daily_share_anyway();
     now list_projects();
     wait claude_code_projects();
     now hide_project(project_id);
+    now delete_project(project_id, folder);
     now forget_memory(project_id, key);
     wait task_start(project_id, request, deferred);
     wait task_plan(task_id, answers);
@@ -1740,6 +1848,71 @@ mod tests {
 
     fn app(dir: &Path) -> AppState {
         AppState::open(dir, Arc::new(secrets::MemoryStore::default()), Arc::new(|_, _| {}), Arc::new(|_| Ok(()))).unwrap()
+    }
+
+    #[test]
+    fn a_task_cut_short_by_the_limit_is_put_in_the_waiting_line() {
+        use baguette_core::claude::RateLimitInfo;
+        let dir = tempfile::tempdir().unwrap();
+        let s = app(&dir.path().join("data"));
+        let p = new_project_in(&s, &dir.path().join("Documents"), "Site").unwrap().project;
+        let until = now_secs() + 3_600;
+        let mut t: TaskRecord = serde_json::from_value(serde_json::json!({
+            "id": "t1", "project_id": p.id, "request": "Un site pour le club", "status": "failed",
+            "mode": "subscription", "created_at": 0, "total_cost_usd": 0.0,
+        }))
+        .unwrap();
+        let a = baguette_core::engine::task::Attempt {
+            error: Some("rate_limit".into()),
+            rate_limit: Some(RateLimitInfo { status: "rejected".into(), resets_at: Some(until), ..Default::default() }),
+            ..Default::default()
+        };
+        t.attempts.push(a);
+        resume_later(&s, &Ok(t.clone()));
+        let w = usage::waiting(&s.store).unwrap();
+        assert_eq!((w.len(), w[0].resume_task.as_deref(), w[0].window_end), (1, Some("t1"), Some(until)));
+        assert_eq!(w[0].text, "Un site pour le club");
+        // Not twice.
+        resume_later(&s, &Ok(t.clone()));
+        assert_eq!(usage::waiting(&s.store).unwrap().len(), 1);
+        // Setting off: never.
+        usage::remove_waiting(&s.store, &w[0].id).unwrap();
+        let mut settings = s.store.load_settings().unwrap();
+        settings.resume_after_limit = false;
+        s.store.save_settings(&settings).unwrap();
+        resume_later(&s, &Ok(t.clone()));
+        assert!(usage::waiting(&s.store).unwrap().is_empty());
+        // Another failure (not the limit): nothing to wait for.
+        settings.resume_after_limit = true;
+        s.store.save_settings(&settings).unwrap();
+        t.attempts[0].error = Some("tests failed".into());
+        t.attempts[0].rate_limit = None;
+        resume_later(&s, &Ok(t));
+        assert!(usage::waiting(&s.store).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_project_is_taken_out_and_its_folder_only_when_asked_and_safe() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = app(&dir.path().join("data"));
+        let base = dir.path().join("projects");
+        let keep = new_project_in(&s, &base, "Keep").unwrap().project;
+        std::fs::write(PathBuf::from(&keep.path).join("index.html"), "x").unwrap();
+        // Out of Baguette only: the files stay.
+        let left = delete_project(&s, keep.id.clone(), false).unwrap();
+        assert!(left.iter().all(|p| p.id != keep.id));
+        assert!(PathBuf::from(&keep.path).join("index.html").exists());
+        // Work running in it: the folder is not touched.
+        let busy = new_project_in(&s, &base, "Busy").unwrap().project;
+        register_cancel(&s, &format!("ask:{}", busy.id));
+        assert_eq!(delete_project(&s, busy.id.clone(), true).unwrap_err().code, "project_busy");
+        assert!(PathBuf::from(&busy.path).is_dir());
+        unregister_cancel(&s, &format!("ask:{}", busy.id));
+        // A folder that holds Baguette's data, or a drive: never.
+        let data = s.store.upsert_project(&dir.path().join("data")).unwrap();
+        assert_eq!(delete_project(&s, data.id, true).unwrap_err().code, "folder_protected");
+        assert!(protected_folder(&s, Path::new(if cfg!(windows) { "C:\\" } else { "/" })));
+        assert!(!protected_folder(&s, &PathBuf::from(&busy.path)));
     }
 
     #[test]

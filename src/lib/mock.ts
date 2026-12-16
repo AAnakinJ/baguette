@@ -23,6 +23,7 @@ const settings: Settings = {
   screenshots: true,
   auto_retry: true,
   cheaper_near_cap: false,
+  resume_after_limit: true,
   express: true,
   lean: true,
   batch: false,
@@ -41,6 +42,8 @@ function nextMidnight(): number {
   d.setHours(24, 0, 0, 0);
   return d.getTime() / 1000;
 }
+/** "Start anyway today" was pressed. */
+let goOnAnyway = false;
 function usageView(): UsageView {
   const used = mockUsage.week - mockUsage.dayStart;
   const limit = settings.daily_week_pct && settings.daily_week_pct > 0 ? settings.daily_week_pct : null;
@@ -51,7 +54,7 @@ function usageView(): UsageView {
     seven_day: { pct: mockUsage.week, resets_at: mockUsage.weekEnds },
     used_today_pct: used,
     daily_limit_pct: limit,
-    blocked_until: limit !== null && used >= limit ? afterWindow(nextMidnight()) : null,
+    blocked_until: limit !== null && used >= limit && !goOnAnyway ? afterWindow(nextMidnight()) : null,
     near_left_pct: limit !== null && used < limit && used >= limit * 0.8 ? Math.round((limit - used) * 10) / 10 : null,
     observed_at: usageNow() - 120,
   };
@@ -512,6 +515,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       ]);
     }
     case "hide_project":
+    case "delete_project":
       return r([]);
     case "forget_memory":
       return r([]);
@@ -572,6 +576,10 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       });
       return r(waitingView());
     }
+    case "daily_share_anyway":
+      goOnAnyway = true;
+      emit("waiting-changed", null);
+      return r(waitingView());
     case "waiting_remove":
       waitingItems = waitingItems.filter((i) => i.id !== args.id);
       return r(waitingView());
