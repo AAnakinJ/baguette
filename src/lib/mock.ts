@@ -28,6 +28,7 @@ const settings: Settings = {
   batch: false,
   daily_week_pct: null,
   spend_alert_usd: null,
+  backup_folder: null,
   onboarded: false,
 };
 
@@ -51,9 +52,11 @@ function usageView(): UsageView {
     used_today_pct: used,
     daily_limit_pct: limit,
     blocked_until: limit !== null && used >= limit ? afterWindow(nextMidnight()) : null,
+    near_left_pct: limit !== null && used < limit && used >= limit * 0.8 ? Math.round((limit - used) * 10) / 10 : null,
     observed_at: usageNow() - 120,
   };
 }
+let demoMirror: string | null = null;
 let waitingItems: Omit<WaitingItem, "due_at">[] = [];
 function waitingView(): WaitingView {
   const v = usageView();
@@ -966,8 +969,16 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       if (args.scope === "project") demoSkills.delete(String(args.name));
       else demoMine.delete(String(args.name));
       return r(null);
+    case "whats_new":
+      return r(true);
+    case "data_mirror_set":
+      demoMirror = (args.folder as string | null) ?? null;
+      return invoke<T>("data_safety", {});
     case "data_safety":
       return r({
+        mirror_folder: demoMirror,
+        mirrored: demoMirror ? [{ day: new Date().toISOString().slice(0, 10), bytes: 1_310_720 }] : [],
+        mirror_error: null,
         folder: "C:/Users/demo/AppData/Roaming/dev.baguette.desktop",
         backups: [0, 1, 2].map((d) => ({ day: new Date(Date.now() - d * 86400000).toISOString().slice(0, 10), bytes: 1_310_720 - d * 20_000 })),
         opened: { restored_from: null, imported: false },

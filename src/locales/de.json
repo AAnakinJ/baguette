@@ -214,7 +214,8 @@
     "other": "Nutze {{name}}",
     "rateLimited": "Nutzungslimit erreicht; es setzt sich um {{time}} zurück.",
     "retrying": "Verbindungsproblem, neuer Versuch…",
-    "modelSwitched": "Kurz vor dem Limit: {{model}} beendet die Arbeit."
+    "modelSwitched": "Kurz vor dem Limit: {{model}} beendet die Arbeit.",
+    "retryingSignIn": "Claude Code erneuert deine Anmeldung, neuer Versuch…"
   },
   "history": {
     "title": "Verlauf",
@@ -822,7 +823,8 @@
     "waiting_failed": "Eine wartende Anfrage konnte nicht raus",
     "night_done": "Nachtarbeit fertig: {{count}} Aufgaben",
     "prepared": "Deine Anfrage ist bereit",
-    "spend_alert": "Ausgabenwarnung: {{amount}} diesen Monat ausgegeben"
+    "spend_alert": "Ausgabenwarnung: {{amount}} diesen Monat ausgegeben",
+    "share_near": "Der Anteil für heute ist fast aufgebraucht: Für heute bleiben etwa {{left}} der Woche."
   },
   "spending": {
     "title": "Ausgaben",
@@ -1041,6 +1043,20 @@
     "importReadyCli": "Datei geprüft. Sie wird beim nächsten Start von Baguette verwendet (schließe das Fenster, falls es offen ist).",
     "importBad": "Diese Datei ist kein Baguette-Export oder sie ist beschädigt.",
     "restart": "Jetzt neu starten",
-    "cliNext": "Kopie machen: baguette data backup. Ganzes Protokoll: baguette data log. Computer wechseln: baguette data export <Datei>, dann dort baguette data import <Datei>."
+    "cliNext": "Kopie machen: baguette data backup. Ganzes Protokoll: baguette data log. Computer wechseln: baguette data export <Datei>, dann dort baguette data import <Datei>.",
+    "mirrorTitle": "Zweiter Ordner",
+    "mirrorIntro": "Jede tägliche Kopie kann auch in einen anderen Ordner gehen: einen USB-Stick oder einen Ordner, den OneDrive, Google Drive oder iCloud synchronisiert. Wenn der Computer kaputtgeht, sind deine Daten noch da. Ein synchronisierter Ordner schickt die Kopien an diesen Dienst.",
+    "mirrorChoose": "Ordner wählen…",
+    "mirrorChange": "Ändern",
+    "mirrorStop": "Beenden",
+    "mirrorOn": "Jede Kopie geht auch nach {{path}}, in den Ordner „baguette-backups“ ({{count}} dort).",
+    "mirrorFailed": "Die letzte Kopie konnte nicht nach {{path}}. Ist der Stick eingesteckt? Baguette versucht es beim nächsten Start erneut.",
+    "mirrorOff": "Kein zweiter Ordner. Wähle einen mit: baguette data mirror <Ordner>.",
+    "mirrorMissing": "Dieser Ordner wurde nicht gefunden: {{path}}"
+  },
+  "whatsNew": {
+    "title": "Neu in Baguette {{version}}",
+    "close": "Verstanden",
+    "v0_1_29": "Deine täglichen Kopien können auch in einen zweiten Ordner gehen, etwa einen USB-Stick: Einstellungen → Deine Daten.\nEin Hinweis, wenn 80 % des heutigen Anteils am Wochenlimit verbraucht sind, bevor neue Anfragen stoppen.\nWenn Claude Code deine Anmeldung erneuert, sagt Baguette das jetzt statt „Verbindungsproblem“.\nDieser Hinweis: nach jedem Update, was neu ist."
   }
 }

@@ -680,7 +680,8 @@ fn emitter(state: &AppState) -> impl FnMut(LiveEvent) + Send {
 #[derive(Serialize, Clone)]
 struct Notice {
     /// "task_done", "task_failed", "answered", "waiting_sent", "waiting_failed", "night_done",
-    /// "prepared", "spend_alert" (the title is then the month's spending in USD).
+    /// "prepared", "spend_alert" (the title is then the month's spending in USD), "share_near" (the
+    /// title is then what is left of today's share, in points of the week).
     kind: &'static str,
     /// The request, in the person's words.
     title: String,
@@ -691,16 +692,20 @@ struct Notice {
 fn notify(state: &AppState, kind: &'static str, title: &str, project_id: Option<&str>, task_id: Option<&str>) {
     let title: String = title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
     state.emit("notice", Notice { kind, title, project_id: project_id.map(str::to_string), task_id: task_id.map(str::to_string) });
-    if kind != "spend_alert" {
+    if kind != "spend_alert" && kind != "share_near" {
         notify_spending(state);
     }
 }
 
-/// The month's spending reached the amount chosen in the settings: said once a month.
+/// The month's spending reached the amount chosen in the settings: said once a month. Today's share
+/// of the weekly limit is nearly used: said once a day.
 fn notify_spending(state: &AppState) {
-    let alert = state.store.load_settings().ok().and_then(|s| s.spend_alert_usd);
-    if let Ok(Some(spent)) = state.store.spend_alert_due(alert) {
+    let Ok(settings) = state.store.load_settings() else { return };
+    if let Ok(Some(spent)) = state.store.spend_alert_due(settings.spend_alert_usd) {
         notify(state, "spend_alert", &format!("{spent:.4}"), None, None);
+    }
+    if let Ok(Some(left)) = usage::near_due(&state.store, settings.daily_week_pct, now_secs()) {
+        notify(state, "share_near", &format!("{left}"), None, None);
     }
 }
 
@@ -1146,12 +1151,22 @@ pub struct DataSafety {
     pub opened: baguette_core::store::Opened,
     /// Newest first.
     pub log: Vec<LogLine>,
+    /// The second folder that also gets each copy (None: none chosen).
+    pub mirror_folder: Option<String>,
+    /// The copies in it, newest first.
+    pub mirrored: Vec<baguette_core::safekeep::Backup>,
+    /// Why the last copy to it failed.
+    pub mirror_error: Option<String>,
 }
 
 pub fn data_safety(state: &AppState) -> CmdResult<DataSafety> {
     let mut log: Vec<LogLine> = state.store.error_log().into_iter().map(|(at, text)| LogLine { at, text }).collect();
     log.reverse();
+    let mirror_folder = state.store.load_settings().map_err(fail)?.backup_folder.filter(|f| !f.trim().is_empty());
     Ok(DataSafety {
+        mirrored: mirror_folder.as_deref().map(|f| baguette_core::safekeep::mirrored(Path::new(f))).unwrap_or_default(),
+        mirror_error: mirror_folder.as_ref().and_then(|_| state.store.mirror_error()),
+        mirror_folder,
         folder: state.store.data_path("").map(|p| p.to_string_lossy().trim_end_matches(['/', '\\']).to_string()).unwrap_or_default(),
         backups: state.store.backups(),
         opened: state.store.opened().clone(),
@@ -1162,7 +1177,24 @@ pub fn data_safety(state: &AppState) -> CmdResult<DataSafety> {
 /// A copy of the database made now (today's is replaced).
 pub fn data_backup(state: &AppState) -> CmdResult<Vec<baguette_core::safekeep::Backup>> {
     state.store.backup(true).map_err(fail)?;
+    state.store.mirror_backup(true);
     Ok(state.store.backups())
+}
+
+/// Chooses (or, with None, forgets) the second folder that also gets each daily copy; the newest
+/// copy goes there at once. Nothing already in that folder is touched.
+pub fn data_mirror_set(state: &AppState, folder: Option<String>) -> CmdResult<DataSafety> {
+    let folder = folder.map(|f| f.trim().to_string()).filter(|f| !f.is_empty());
+    if let Some(f) = &folder {
+        if !Path::new(f).is_dir() {
+            return Err(fail(Error::NotFound(format!("folder {f}"))));
+        }
+    }
+    let mut settings = state.store.load_settings().map_err(fail)?;
+    settings.backup_folder = folder;
+    state.store.save_settings(&settings).map_err(fail)?;
+    state.store.mirror_backup(true);
+    data_safety(state)
 }
 
 /// Everything Baguette keeps (settings, projects, history, spending) in one file. No secret is in it:
@@ -1175,6 +1207,27 @@ pub fn data_export(state: &AppState, path: String) -> CmdResult<()> {
 /// is moved aside, not deleted).
 pub fn data_import(state: &AppState, path: String) -> CmdResult<()> {
     state.store.stage_import(Path::new(&path)).map_err(fail)
+}
+
+// ---------- what is new ----------
+
+/// Whether to show "what is new in this version" (`who`: "window" or "terminal", each told once).
+/// Someone who has not finished the first steps yet is new: nothing to tell, the version is noted.
+pub fn whats_new(state: &AppState, who: String) -> CmdResult<bool> {
+    if !matches!(who.as_str(), "window" | "terminal") {
+        return Err(fail(Error::Invalid("who".into())));
+    }
+    let key = format!("whats_new.{who}");
+    let seen = state.store.get_value(&key).map_err(fail)?;
+    let settings = state.store.load_settings().map_err(fail)?;
+    let show = match seen.as_deref() {
+        Some(v) => v != VERSION,
+        None => settings.onboarded,
+    };
+    if seen.as_deref() != Some(VERSION) {
+        state.store.set_value(&key, VERSION).map_err(fail)?;
+    }
+    Ok(show)
 }
 
 /// A newer version of an installed skill.
@@ -1600,7 +1653,9 @@ commands! {
     wait skill_find(query);
     now skills_installed(project_id);
     now data_safety();
+    now whats_new(who);
     now data_backup();
+    now data_mirror_set(folder);
     now data_export(path);
     now data_import(path);
     now skill_remove(project_id, scope, name);
@@ -1648,6 +1703,42 @@ mod tests {
         fn delete(&self, _: &str) -> Result<(), Error> {
             Err(Error::Secret("no keychain".into()))
         }
+    }
+
+    fn app(dir: &Path) -> AppState {
+        AppState::open(dir, Arc::new(secrets::MemoryStore::default()), Arc::new(|_, _| {}), Arc::new(|_| Ok(()))).unwrap()
+    }
+
+    #[test]
+    fn what_is_new_is_told_once_after_an_update_and_never_to_a_newcomer() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = app(dir.path());
+        // A newcomer: nothing to tell, now or later in this version.
+        assert!(!whats_new(&s, "window".into()).unwrap());
+        assert!(!whats_new(&s, "window".into()).unwrap());
+        // Someone who used an older version: told once, in the window and in the terminal.
+        s.store.set_value("whats_new.window", "0.0.1").unwrap();
+        assert!(whats_new(&s, "window".into()).unwrap());
+        assert!(!whats_new(&s, "window".into()).unwrap());
+        let mut settings = s.store.load_settings().unwrap();
+        settings.onboarded = true;
+        s.store.save_settings(&settings).unwrap();
+        assert!(whats_new(&s, "terminal".into()).unwrap(), "used before this version came");
+        assert!(!whats_new(&s, "terminal".into()).unwrap());
+        assert!(whats_new(&s, "elsewhere".into()).is_err());
+    }
+
+    #[test]
+    fn a_second_folder_gets_the_copies_and_can_be_forgotten() {
+        let (dir, usb) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let s = app(dir.path());
+        assert!(data_mirror_set(&s, Some(usb.path().join("missing").to_string_lossy().to_string())).is_err());
+        let d = data_mirror_set(&s, Some(usb.path().to_string_lossy().to_string())).unwrap();
+        assert_eq!(d.mirrored.len(), 1);
+        assert_eq!(d.mirror_error, None);
+        let d = data_mirror_set(&s, None).unwrap();
+        assert_eq!(d.mirror_folder, None);
+        assert_eq!(baguette_core::safekeep::mirrored(usb.path()).len(), 1, "copies already made stay");
     }
 
     #[test]

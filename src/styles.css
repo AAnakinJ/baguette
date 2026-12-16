@@ -2109,3 +2109,15 @@ ul.conv-files .mono {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Once after an update: what is new. */
+.whats-new {
+  align-items: flex-start;
+}
+.whats-new ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+.whats-new li + li {
+  margin-top: 0.2rem;
+}

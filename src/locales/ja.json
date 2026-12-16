@@ -214,7 +214,8 @@
     "other": "{{name}} を使用しています",
     "rateLimited": "利用上限に達しました。{{time}} にリセットされます。",
     "retrying": "接続の問題があり、再試行しています…",
-    "modelSwitched": "上限が近いため、{{model}} が作業を仕上げます。"
+    "modelSwitched": "上限が近いため、{{model}} が作業を仕上げます。",
+    "retryingSignIn": "Claude Code がログインを更新しています。再試行中…"
   },
   "history": {
     "title": "履歴",
@@ -822,7 +823,8 @@
     "waiting_failed": "待機中のリクエストを送れませんでした",
     "night_done": "夜間の作業が終わりました：{{count}} 件",
     "prepared": "リクエストの準備ができました",
-    "spend_alert": "支出アラート：今月 {{amount}} を使いました"
+    "spend_alert": "支出アラート：今月 {{amount}} を使いました",
+    "share_near": "今日の割り当てがほぼ使われました。今日は週の約 {{left}} が残っています。"
   },
   "spending": {
     "title": "支出",
@@ -1041,6 +1043,20 @@
     "importReadyCli": "ファイルを確認しました。次に Baguette を起動したときに使われます（ウィンドウが開いていれば閉じてください）。",
     "importBad": "このファイルは Baguette のエクスポートではないか、壊れています。",
     "restart": "今すぐ再起動",
-    "cliNext": "コピー: baguette data backup。ログ全体: baguette data log。パソコンの移行: baguette data export <ファイル> の後、移行先で baguette data import <ファイル>。"
+    "cliNext": "コピー: baguette data backup。ログ全体: baguette data log。パソコンの移行: baguette data export <ファイル> の後、移行先で baguette data import <ファイル>。",
+    "mirrorTitle": "2 つ目のフォルダー",
+    "mirrorIntro": "毎日のコピーを別のフォルダーにも置けます。USB メモリや、OneDrive・Google Drive・iCloud で同期しているフォルダーなどです。パソコンが壊れてもデータは残ります。同期フォルダーはコピーをそのサービスに送ります。",
+    "mirrorChoose": "フォルダーを選ぶ…",
+    "mirrorChange": "変更",
+    "mirrorStop": "やめる",
+    "mirrorOn": "コピーは {{path}} の「baguette-backups」フォルダーにも置かれます（そこに {{count}} 個）。",
+    "mirrorFailed": "最新のコピーを {{path}} に置けませんでした。USB メモリはつながっていますか？次の起動時にもう一度試します。",
+    "mirrorOff": "2 つ目のフォルダーはありません。baguette data mirror <フォルダー> で選べます。",
+    "mirrorMissing": "このフォルダーが見つかりません: {{path}}"
+  },
+  "whatsNew": {
+    "title": "Baguette {{version}} の新機能",
+    "close": "OK",
+    "v0_1_29": "毎日のコピーを USB メモリなど 2 つ目のフォルダーにも置けます：設定 → あなたのデータ。\n今日の週間上限の割り当てが 80 % 使われたら、新しい依頼が止まる前にお知らせします。\nClaude Code がログインを更新したとき、「接続の問題」ではなくそう表示します。\nこのお知らせ：アップデートのたびに新しい点を表示します。"
   }
 }

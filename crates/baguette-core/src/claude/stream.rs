@@ -371,9 +371,28 @@ fn parse_result(v: &Value) -> RunResult {
     }
 }
 
+/// The sentence shown when Claude Code tries a request again: its sign-in being renewed (an expired
+/// or revoked key, refused with 401) is not a connection problem.
+pub fn retry_key(reason: &str) -> &'static str {
+    let r = reason.to_ascii_lowercase();
+    if r.contains("401") || r.contains("authentication_error") || r.contains("oauth") {
+        "event.retryingSignIn"
+    } else {
+        "event.retrying"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sign_in_being_renewed_is_not_a_connection_problem() {
+        let r = r#"{"message":"401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"OAuth access token has been revoked.\"}}"}"#;
+        assert_eq!(retry_key(r), "event.retryingSignIn");
+        assert_eq!(retry_key("529 overloaded_error"), "event.retrying");
+        assert_eq!(retry_key(""), "event.retrying");
+    }
 
     // Lines captured from Claude Code 2.1.220 (spike, 2026-11-24).
     const INIT: &str = r#"{"type":"system","subtype":"init","cwd":"C:\\x","session_id":"f2190052-40f9-48b4-bd21-0abe16dacfc3","tools":[],"mcp_servers":[],"model":"claude-haiku-4-5-20251001","permissionMode":"default","apiKeySource":"none","claude_code_version":"2.1.220","output_style":"default"}"#;

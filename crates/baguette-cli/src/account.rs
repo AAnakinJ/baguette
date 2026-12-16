@@ -747,8 +747,9 @@ mod tests {
             missing.extend(subs.into_iter().filter(|p| !SETTINGS.iter().any(|s| s.at == p)));
         }
         // The exchange rate follows the currency, "onboarded" is not a choice: the window shows neither.
+        // The second folder of the copies is chosen with `baguette data mirror`.
         missing.sort();
-        assert_eq!(missing, ["/onboarded", "/usd_to_eur"]);
+        assert_eq!(missing, ["/backup_folder", "/onboarded", "/usd_to_eur"]);
         let en = Text::new("en");
         assert!(SETTINGS.iter().filter(|s| en.find(&format!("pro.{}", s.label)).is_some()).count() > 15, "technical names of Expert mode");
         for s in SETTINGS {

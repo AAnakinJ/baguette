@@ -97,7 +97,10 @@ impl Screen {
                 if self.settings.read().expect("lock").notify && (long || !busy) {
                     self.ui.bell();
                 }
-                if kind == "spend_alert" {
+                if kind == "share_near" {
+                    let left = t.percent(title.parse().unwrap_or_default());
+                    self.ui.line(yellow(format!("● {}", t.tv("notice.share_near", &[("left", &left)]))));
+                } else if kind == "spend_alert" {
                     let usd: f64 = title.parse().unwrap_or_default();
                     let amount = t.money(usd, &self.settings.read().expect("lock"));
                     self.ui.line(yellow(format!("● {}", t.tv("notice.spend_alert", &[("amount", &amount)]))));
@@ -141,7 +144,7 @@ impl Screen {
                     self.ui.line(yellow(format!("  ! {}", t.tv("event.rateLimited", &[("time", &text::moment(at))]))));
                 }
             }
-            "retry" => self.ui.line(yellow(format!("  ! {}", t.t("event.retrying")))),
+            "retry" => self.ui.line(yellow(format!("  ! {}", t.t(baguette_core::claude::stream::retry_key(s("reason")))))),
             "model_switched" => self.ui.line(yellow(format!("  ! {}", t.tv("event.modelSwitched", &[("model", s("model"))])))),
             _ => {}
         }

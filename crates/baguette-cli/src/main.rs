@@ -36,7 +36,7 @@ const COMMANDS: &[(&str, &str)] = &[
     ("night", "night [add <task> | remove|up|down <n> | start [--budget B] [--stop-at 07:00] [--no-retry] | report]"),
     ("skills", "skills [install <n | all> | find <name | github link> | get <n> [--everywhere] | installed | remove <n> | updates | update <n | all> | scan <folder> | add <folder> [--everywhere]]"),
     ("connectors", "connectors [list [--last] | add <name> <https address> [--everywhere | --account] | sign-in <n> | remove <n> [--yes]]"),
-    ("data", "data [log | backup | export <file> | import <file> [--yes]] [--all]"),
+    ("data", "data [log | backup | mirror <folder | off> | export <file> | import <file> [--yes]] [--all]"),
     ("client", "client [edit | set <field> <value> | statement [2026-12] [--csv F] [--pdf F] | time <task> <minutes>]"),
     ("settings", "settings [<name> [<value>]]"),
     ("connect", "connect [subscription | key | login | remove-key]"),
@@ -328,6 +328,9 @@ async fn program() -> u8 {
         let s = baguette_core::settings::Settings { language: text::system_language(), ..cli.settings() };
         let _ = baguette_app::save_settings(&cli.state, s);
         cli.reload();
+    }
+    if !a.has("json") {
+        cli.whats_new();
     }
     // The data was put back from a copy, or an import is now in use: said once, whatever the command.
     if a.word(0) != Some("data") && !a.has("json") {

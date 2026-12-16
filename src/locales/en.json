@@ -214,7 +214,8 @@
     "other": "Using {{name}}",
     "rateLimited": "Usage limit reached; it resets at {{time}}.",
     "retrying": "Connection issue, retrying…",
-    "modelSwitched": "Close to the cap: {{model}} finishes the work."
+    "modelSwitched": "Close to the cap: {{model}} finishes the work.",
+    "retryingSignIn": "Claude Code is renewing your sign-in, trying again…"
   },
   "history": {
     "title": "History",
@@ -822,7 +823,8 @@
     "waiting_failed": "A waiting request could not go out",
     "night_done": "Night work finished: {{count}} tasks",
     "prepared": "Your request is ready",
-    "spend_alert": "Spending alert: {{amount}} spent this month"
+    "spend_alert": "Spending alert: {{amount}} spent this month",
+    "share_near": "Today's share is nearly used: about {{left}} of the week is left for today."
   },
   "spending": {
     "title": "Spending",
@@ -1041,6 +1043,20 @@
     "importReadyCli": "File checked. It will be used the next time Baguette starts (close the window if it is open).",
     "importBad": "This file is not a Baguette export, or it is damaged.",
     "restart": "Restart now",
-    "cliNext": "Make a copy now: baguette data backup. Whole log: baguette data log. Move to another computer: baguette data export <file>, then baguette data import <file> there."
+    "cliNext": "Make a copy now: baguette data backup. Whole log: baguette data log. Move to another computer: baguette data export <file>, then baguette data import <file> there.",
+    "mirrorTitle": "Second folder",
+    "mirrorIntro": "Each daily copy can also go to another folder: a USB key, or a folder synced by OneDrive, Google Drive or iCloud. If the computer breaks down, your data is still there. A synced folder sends the copies to that service.",
+    "mirrorChoose": "Choose a folder…",
+    "mirrorChange": "Change",
+    "mirrorStop": "Stop",
+    "mirrorOn": "Each copy also goes to {{path}}, in its “baguette-backups” folder ({{count}} there).",
+    "mirrorFailed": "The last copy could not go to {{path}}. Is the key plugged in? Baguette tries again at the next start.",
+    "mirrorOff": "No second folder. Choose one with: baguette data mirror <folder>.",
+    "mirrorMissing": "This folder cannot be found: {{path}}"
+  },
+  "whatsNew": {
+    "title": "New in Baguette {{version}}",
+    "close": "Got it",
+    "v0_1_29": "Your daily copies can also go to a second folder, such as a USB key: Settings → Your data.\nA warning when 80 % of today's share of the weekly limit is used, before new requests stop.\nWhen Claude Code renews your sign-in, Baguette now says so instead of “connection problem”.\nThis note: after each update, what is new."
   }
 }

@@ -480,6 +480,9 @@ impl Cli {
                 Some(l) => {
                     let limit = w.percent(l);
                     self.say(self.tv("waiting.todayLimit", &[("used", &used), ("limit", &limit)]));
+                    if let Some(left) = u.near_left_pct {
+                        self.warn(self.tv("notice.share_near", &[("left", &w.percent(left))]));
+                    }
                     if let Some(until) = u.blocked_until {
                         self.warn(self.tv("waiting.blocked", &[("used", &used), ("limit", &limit), ("time", &text::moment(until))]));
                     }
@@ -981,6 +984,20 @@ impl Cli {
     }
 
     /// When a project opens: what suits it, suggested or installed as the settings say.
+    /// What is new in this version, once, after an update.
+    pub fn whats_new(&self) {
+        if !baguette_app::whats_new(&self.state, "terminal".into()).unwrap_or(false) {
+            return;
+        }
+        let key = format!("whatsNew.v{}", baguette_app::VERSION.replace('.', "_"));
+        let Some(lines) = self.text().find(&key).map(str::to_string) else { return };
+        self.title(self.tv("whatsNew.title", &[("version", baguette_app::VERSION)]));
+        for l in lines.lines() {
+            self.say(format!("  • {l}"));
+        }
+        self.ui().gap();
+    }
+
     /// The daily copies, the error log, and moving Baguette to another computer.
     pub async fn data(&mut self, a: &Args) -> Res {
         let size = |b: u64| if b >= 1_048_576 { format!("{:.1} MB", b as f64 / 1_048_576.0) } else { format!("{} kB", b.div_ceil(1024)) };
@@ -1007,6 +1024,11 @@ impl Cli {
                         self.say(format!("  {}  {}", b.day, faint(size(b.bytes))));
                     }
                     self.hint(self.tv("data.folder", &[("path", &d.folder)]));
+                    match (&d.mirror_folder, &d.mirror_error) {
+                        (Some(f), None) => self.hint(self.tv("data.mirrorOn", &[("path", f), ("count", &d.mirrored.len().to_string())])),
+                        (Some(f), Some(_)) => self.warn(self.tv("data.mirrorFailed", &[("path", f)])),
+                        (None, _) => self.hint(self.t("data.mirrorOff")),
+                    }
                     self.ui().gap();
                 }
                 self.say(strong(self.t("data.logTitle")));
@@ -1019,6 +1041,23 @@ impl Cli {
                 }
                 self.ui().gap();
                 self.hint(self.t("data.cliNext"));
+            }
+            "mirror" => {
+                let folder = match a.word(2) {
+                    None => return Err(Stop::Usage("data")),
+                    Some("off") => None,
+                    Some(f) => Some(std::path::absolute(expand(f)).unwrap_or_else(|_| expand(f)).to_string_lossy().to_string()),
+                };
+                let asked = folder.clone().unwrap_or_default();
+                let d = baguette_app::data_mirror_set(&self.state, folder).map_err(|_| Stop::Said(self.tv("data.mirrorMissing", &[("path", &asked)])))?;
+                if self.json(&d) {
+                    return Ok(());
+                }
+                match (&d.mirror_folder, &d.mirror_error) {
+                    (Some(f), None) => self.ok(self.tv("data.mirrorOn", &[("path", f), ("count", &d.mirrored.len().to_string())])),
+                    (Some(f), Some(_)) => self.warn(self.tv("data.mirrorFailed", &[("path", f)])),
+                    (None, _) => self.ok(self.t("data.mirrorOff")),
+                }
             }
             "backup" => {
                 let list = baguette_app::data_backup(&self.state)?;

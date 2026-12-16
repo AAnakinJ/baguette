@@ -16,6 +16,8 @@ pub const SET_ASIDE: &str = "set-aside";
 pub const PENDING_IMPORT: &str = "baguette.db.import";
 /// Daily copies kept.
 pub const KEEP: usize = 7;
+/// Sub-folder of the second folder chosen for the copies: nothing else there is ever touched.
+pub const MIRROR: &str = "baguette-backups";
 
 /// One daily copy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,9 +86,42 @@ pub fn daily(conn: &Connection, data_dir: &Path, day: &str, force: bool) -> Resu
     Ok(true)
 }
 
+/// Puts the newest daily copy in `<folder>/baguette-backups/` too, when it is not there yet
+/// (`force`: again). Only the last seven of Baguette's own copies are kept there. Returns its day.
+pub fn mirror(data_dir: &Path, folder: &Path, force: bool) -> Result<Option<String>> {
+    if !folder.is_dir() {
+        return Err(Error::NotFound(format!("folder {}", folder.display())));
+    }
+    let Some(newest) = list(data_dir).into_iter().next() else { return Ok(None) };
+    let dir = folder.join(MIRROR);
+    std::fs::create_dir_all(&dir)?;
+    let to = dir.join(backup_name(&newest.day));
+    if !to.exists() || force {
+        let part = to.with_extension("part");
+        std::fs::copy(data_dir.join(BACKUPS).join(backup_name(&newest.day)), &part)?;
+        if to.exists() {
+            std::fs::remove_file(&to)?;
+        }
+        std::fs::rename(&part, &to)?;
+    }
+    for old in list_in(&dir).into_iter().skip(KEEP) {
+        let _ = std::fs::remove_file(dir.join(backup_name(&old.day)));
+    }
+    Ok(Some(newest.day))
+}
+
+/// The copies in the second folder, newest first.
+pub fn mirrored(folder: &Path) -> Vec<Backup> {
+    list_in(&folder.join(MIRROR))
+}
+
 /// The daily copies, newest first.
 pub fn list(data_dir: &Path) -> Vec<Backup> {
-    let Ok(entries) = std::fs::read_dir(data_dir.join(BACKUPS)) else { return Vec::new() };
+    list_in(&data_dir.join(BACKUPS))
+}
+
+fn list_in(dir: &Path) -> Vec<Backup> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut out: Vec<Backup> = entries
         .flatten()
         .filter_map(|e| {
@@ -200,6 +235,26 @@ mod tests {
         assert_eq!(kept[6].day, "2026-12-03");
         assert!(sound(&dir.path().join(BACKUPS).join("baguette-2026-12-09.db")));
         assert_eq!(who(&dir.path().join(BACKUPS).join("baguette-2026-12-09.db")), "me");
+    }
+
+    #[test]
+    fn the_newest_copy_goes_to_a_second_folder_too() {
+        let (dir, usb) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let db = dir.path().join("baguette.db");
+        make_db(&db, "me");
+        let c = Connection::open(&db).unwrap();
+        std::fs::write(usb.path().join("my-photo.jpg"), b"not ours").unwrap();
+        assert!(mirror(dir.path(), &usb.path().join("unplugged"), false).is_err());
+        assert_eq!(mirror(dir.path(), usb.path(), false).unwrap(), None, "no copy yet");
+        for d in 1..=9 {
+            daily(&c, dir.path(), &format!("2026-12-{d:02}"), false).unwrap();
+            assert_eq!(mirror(dir.path(), usb.path(), false).unwrap().as_deref(), Some(format!("2026-12-{d:02}").as_str()));
+        }
+        let there = mirrored(usb.path());
+        assert_eq!(there.len(), KEEP);
+        assert_eq!(there[0].day, "2026-12-09");
+        assert!(sound(&usb.path().join(MIRROR).join("baguette-2026-12-09.db")));
+        assert_eq!(std::fs::read(usb.path().join("my-photo.jpg")).unwrap(), b"not ours", "nothing else touched");
     }
 
     #[test]

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, on } from "../lib/api";
 import type { Answer, AppStatus, ClientQuote, Effort, LiveEvent, ProjectView, TaskRecord, TaskSpec } from "../lib/types";
-import { amount, duration, minutes, money, percent } from "../lib/format";
+import { amount, duration, minutes, money, percent, retryKey } from "../lib/format";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 import { BatchWait, canDefer, NotUrgent } from "./Batch";
 import { Moon } from "./Logo";
@@ -718,7 +718,7 @@ function EventFeed({ events }: { events: LiveEvent[] }) {
               ? [{ i, kind: "warn", text: t("event.rateLimited", { time: new Date(ev.info.resets_at * 1000).toLocaleTimeString(i18n.language) }) }]
               : [];
           case "retry":
-            return [{ i, kind: "warn", text: t("event.retrying") }];
+            return [{ i, kind: "warn", text: t(retryKey(ev.reason)) }];
           case "model_switched":
             return [{ i, kind: "warn", text: t("event.modelSwitched", { model: ev.model }) }];
           default:

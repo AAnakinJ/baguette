@@ -124,6 +124,9 @@ pub struct Spending {
     pub by_step: Vec<SpendLine>,
 }
 
+/// Store key of why the last copy to the second folder failed (empty: it worked).
+const MIRROR_ERROR: &str = "backup.mirror_error";
+
 /// Settings key of the calibration read from the Claude Code history.
 const HISTORY_CALIBRATION: &str = "calibration.history";
 
@@ -185,7 +188,32 @@ impl Store {
         if let Err(e) = store.backup(imported) {
             store.note(&format!("daily copy not made: {e}"));
         }
+        store.mirror_backup(imported);
         Ok(store)
+    }
+
+    /// The newest copy also goes to the second folder chosen in the settings (if any). A failure
+    /// (a USB key not plugged in) is kept, shown in Settings, and stops nothing.
+    pub fn mirror_backup(&self, force: bool) {
+        let (Some(dir), Ok(settings)) = (self.data_dir.as_deref(), self.load_settings()) else { return };
+        let Some(folder) = settings.backup_folder.filter(|f| !f.trim().is_empty()) else { return };
+        match crate::safekeep::mirror(dir, Path::new(&folder), force) {
+            Ok(_) => {
+                let _ = self.set_value(MIRROR_ERROR, "");
+            }
+            Err(e) => {
+                let said = format!("copy to {folder} not made: {e}");
+                if self.get_value(MIRROR_ERROR).ok().flatten().as_deref() != Some(said.as_str()) {
+                    self.note(&said);
+                }
+                let _ = self.set_value(MIRROR_ERROR, &said);
+            }
+        }
+    }
+
+    /// Why the last copy to the second folder failed (None: it worked, or there is none).
+    pub fn mirror_error(&self) -> Option<String> {
+        self.get_value(MIRROR_ERROR).ok().flatten().filter(|e| !e.is_empty())
     }
 
     /// Today's copy of the database (`force`: made again even if there is one). False: none needed.

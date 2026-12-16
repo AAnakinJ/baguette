@@ -73,6 +73,10 @@ export interface DataSafety {
   opened: { restored_from: string | null; imported: boolean };
   /** Newest first. */
   log: { at: number; text: string }[];
+  /** The second folder that also gets each copy. */
+  mirror_folder: string | null;
+  mirrored: Backup[];
+  mirror_error: string | null;
 }
 
 export interface SkillUpdate {
@@ -122,6 +126,8 @@ export interface Settings {
   daily_week_pct: number | null;
   /** A notification once a month when the month's spending reaches it (USD). */
   spend_alert_usd?: number | null;
+  /** A second folder that also gets each daily copy of the data. */
+  backup_folder?: string | null;
   onboarded: boolean;
 }
 
@@ -141,6 +147,8 @@ export interface UsageView {
   daily_limit_pct: number | null;
   /** Today's share is used up: new requests wait until then. */
   blocked_until: number | null;
+  /** Today's share is nearly used: what is left, in points of the week. */
+  near_left_pct?: number | null;
   observed_at: number;
 }
 
@@ -742,7 +750,7 @@ export interface SearchHit {
 
 /** "A task finished", "a waiting request went out": shown as a desktop notification. */
 export interface Notice {
-  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared" | "spend_alert";
+  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared" | "spend_alert" | "share_near";
   title: string;
   project_id: string | null;
   task_id: string | null;

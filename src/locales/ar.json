@@ -214,7 +214,8 @@
     "other": "استخدام {{name}}",
     "rateLimited": "تم بلوغ حد الاستخدام؛ يتجدد عند {{time}}.",
     "retrying": "مشكلة في الاتصال، جارٍ إعادة المحاولة…",
-    "modelSwitched": "اقترب الحد: {{model}} يُكمل العمل."
+    "modelSwitched": "اقترب الحد: {{model}} يُكمل العمل.",
+    "retryingSignIn": "يجدّد Claude Code تسجيل دخولك، محاولة جديدة…"
   },
   "history": {
     "title": "السجل",
@@ -822,7 +823,8 @@
     "waiting_failed": "تعذّر إرسال طلب منتظر",
     "night_done": "انتهى العمل الليلي: {{count}} مهام",
     "prepared": "طلبك جاهز",
-    "spend_alert": "تنبيه المصاريف: صُرف {{amount}} هذا الشهر"
+    "spend_alert": "تنبيه المصاريف: صُرف {{amount}} هذا الشهر",
+    "share_near": "حصة اليوم شبه مستهلكة: بقي لك نحو {{left}} من الأسبوع لهذا اليوم."
   },
   "spending": {
     "title": "المصاريف",
@@ -1041,6 +1043,20 @@
     "importReadyCli": "تم فحص الملف. سيُستخدم عند التشغيل التالي لـ Baguette (أغلق النافذة إن كانت مفتوحة).",
     "importBad": "هذا الملف ليس تصديرًا من Baguette، أو أنه تالف.",
     "restart": "إعادة التشغيل الآن",
-    "cliNext": "إنشاء نسخة: baguette data backup. السجل كاملًا: baguette data log. تغيير الحاسوب: baguette data export <ملف> ثم baguette data import <ملف> هناك."
+    "cliNext": "إنشاء نسخة: baguette data backup. السجل كاملًا: baguette data log. تغيير الحاسوب: baguette data export <ملف> ثم baguette data import <ملف> هناك.",
+    "mirrorTitle": "مجلد ثانٍ",
+    "mirrorIntro": "يمكن أن تذهب كل نسخة يومية أيضًا إلى مجلد آخر: ذاكرة USB، أو مجلد يزامنه OneDrive أو Google Drive أو iCloud. إذا تعطّل الحاسوب تبقى بياناتك. المجلد المتزامن يرسل النسخ إلى تلك الخدمة.",
+    "mirrorChoose": "اختيار مجلد…",
+    "mirrorChange": "تغيير",
+    "mirrorStop": "إيقاف",
+    "mirrorOn": "تذهب كل نسخة أيضًا إلى {{path}}، في مجلد «baguette-backups» ({{count}} هناك).",
+    "mirrorFailed": "تعذّر وضع النسخة الأخيرة في {{path}}. هل الذاكرة موصولة؟ سيحاول Baguette مجددًا عند التشغيل التالي.",
+    "mirrorOff": "لا يوجد مجلد ثانٍ. اختر واحدًا بالأمر: baguette data mirror <مجلد>.",
+    "mirrorMissing": "تعذّر العثور على هذا المجلد: {{path}}"
+  },
+  "whatsNew": {
+    "title": "الجديد في Baguette {{version}}",
+    "close": "فهمت",
+    "v0_1_29": "يمكن أن تذهب نسخك اليومية أيضًا إلى مجلد ثانٍ، مثل ذاكرة USB: الإعدادات ← بياناتك.\nتنبيه عند استهلاك 80 % من حصة اليوم من الحد الأسبوعي، قبل أن تتوقف الطلبات الجديدة.\nعندما يجدّد Claude Code تسجيل دخولك، يقول Baguette ذلك الآن بدل «مشكلة في الاتصال».\nهذه الرسالة: بعد كل تحديث، ما الجديد."
   }
 }

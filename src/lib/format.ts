@@ -122,3 +122,10 @@ export function compact(n: number, lang: string): string {
 export function dollars(usd: number, lang: string): string {
   return new Intl.NumberFormat(locale(lang), { style: "currency", currency: "USD", maximumFractionDigits: usd < 10 ? 2 : 0 }).format(usd);
 }
+
+/** The sentence shown when Claude Code tries a request again: its sign-in being renewed (refused
+ * with 401) is not a connection problem. Same rule as `retry_key` in the engine. */
+export function retryKey(reason: string | undefined): string {
+  const r = (reason ?? "").toLowerCase();
+  return r.includes("401") || r.includes("authentication_error") || r.includes("oauth") ? "event.retryingSignIn" : "event.retrying";
+}

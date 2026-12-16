@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, pickFile, pickSavePath, restartApp } from "../lib/api";
+import { api, pickFile, pickFolder, pickSavePath, restartApp } from "../lib/api";
 import type { DataSafety } from "../lib/types";
 import { Card, ErrorBanner } from "../lib/ui";
 
@@ -12,7 +12,7 @@ const when = (at: number) => {
 };
 
 /** Settings → Your data: daily copies, the error log, moving Baguette to another computer. */
-export function DataCard() {
+export function DataCard({ onSettingsChanged }: { onSettingsChanged?: () => void }) {
   const { t } = useTranslation();
   const [data, setData] = useState<DataSafety | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -73,6 +73,18 @@ export function DataCard() {
       return null;
     });
 
+  const setMirror = (folder: string | null) =>
+    act("mirror", async () => {
+      await api.dataMirrorSet(folder);
+      onSettingsChanged?.();
+      return null;
+    });
+
+  const chooseMirror = async () => {
+    const folder = await pickFolder();
+    if (folder) await setMirror(folder);
+  };
+
   const copyLog = async () => {
     if (!data) return;
     const text = data.log.map((l) => `${when(l.at)} ${l.text}`).join("\n");
@@ -104,6 +116,30 @@ export function DataCard() {
         </ul>
       )}
       {data && <p className="muted small">{t("data.folder", { path: data.folder })}</p>}
+
+      <b className="small">{t("data.mirrorTitle")}</b>
+      <p className="muted small">{t("data.mirrorIntro")}</p>
+      {data?.mirror_folder ? (
+        <>
+          {data.mirror_error ? (
+            <p className="warn-text small">{t("data.mirrorFailed", { path: data.mirror_folder })}</p>
+          ) : (
+            <p className="ok-text small">✓ {t("data.mirrorOn", { path: data.mirror_folder, count: data.mirrored.length })}</p>
+          )}
+          <div className="row">
+            <button className="btn-ghost btn-small" disabled={busy !== null} onClick={() => void chooseMirror()}>
+              {t("data.mirrorChange")}
+            </button>
+            <button className="btn-ghost btn-small" disabled={busy !== null} onClick={() => void setMirror(null)}>
+              {t("data.mirrorStop")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <button className="btn-ghost btn-small" disabled={busy !== null} onClick={() => void chooseMirror()}>
+          {t("data.mirrorChoose")}
+        </button>
+      )}
 
       <div className="row between wrap">
         <b className="small">{t("data.logTitle")}</b>

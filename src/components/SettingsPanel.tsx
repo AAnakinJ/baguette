@@ -191,7 +191,7 @@ export function SettingsPanel({ status, save, refresh }: { status: AppStatus; sa
 
       <UpdateCard status={status} />
 
-      <DataCard />
+      <DataCard onSettingsChanged={refresh} />
 
       <Card title={name("settings.caps")}>
         <p className="muted small">{t("settings.capsHelp")}</p>

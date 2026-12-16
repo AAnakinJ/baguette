@@ -52,9 +52,16 @@ export function UsageLine({ usage }: { usage: UsageView }) {
   return <p className="usage-line muted small num">{parts.join(" · ")}</p>;
 }
 
-/** Today's share of the weekly limit is used up. */
+/** Today's share of the weekly limit is used up, or nearly. */
 export function DailyLimitNotice({ usage }: { usage: UsageView }) {
   const { t, i18n } = useTranslation();
+  if (!usage.blocked_until && usage.near_left_pct != null) {
+    return (
+      <p className="cap" role="status">
+        {t("notice.share_near", { left: percent(usage.near_left_pct, i18n.language) })}
+      </p>
+    );
+  }
   if (!usage.blocked_until) return null;
   return (
     <p className="cap cap-blocked" role="status">

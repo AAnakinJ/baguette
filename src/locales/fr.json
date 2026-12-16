@@ -214,7 +214,8 @@
     "other": "Utilisation de {{name}}",
     "rateLimited": "Limite d'utilisation atteinte ; elle se recharge à {{time}}.",
     "retrying": "Souci de connexion, nouvel essai…",
-    "modelSwitched": "Plafond proche : {{model}} finit le travail."
+    "modelSwitched": "Plafond proche : {{model}} finit le travail.",
+    "retryingSignIn": "Claude Code renouvelle ta connexion, nouvel essai…"
   },
   "history": {
     "title": "Historique",
@@ -822,7 +823,8 @@
     "waiting_failed": "Une demande en attente n'a pas pu partir",
     "night_done": "Travail de nuit terminé : {{count}} tâches",
     "prepared": "Ta demande est prête",
-    "spend_alert": "Alerte de dépenses : {{amount}} dépensés ce mois-ci"
+    "spend_alert": "Alerte de dépenses : {{amount}} dépensés ce mois-ci",
+    "share_near": "La part du jour est presque utilisée : il te reste environ {{left}} de la semaine pour aujourd'hui."
   },
   "spending": {
     "title": "Dépenses",
@@ -1041,6 +1043,20 @@
     "importReadyCli": "Fichier vérifié. Il sera utilisé au prochain démarrage de Baguette (ferme la fenêtre si elle est ouverte).",
     "importBad": "Ce fichier n'est pas un export de Baguette, ou il est abîmé.",
     "restart": "Redémarrer maintenant",
-    "cliNext": "Faire une copie : baguette data backup. Journal complet : baguette data log. Changer d'ordinateur : baguette data export <fichier>, puis baguette data import <fichier> là-bas."
+    "cliNext": "Faire une copie : baguette data backup. Journal complet : baguette data log. Changer d'ordinateur : baguette data export <fichier>, puis baguette data import <fichier> là-bas.",
+    "mirrorTitle": "Deuxième dossier",
+    "mirrorIntro": "Chaque copie du jour peut aussi aller dans un autre dossier : une clé USB, ou un dossier synchronisé par OneDrive, Google Drive ou iCloud. Si l'ordinateur tombe en panne, tes données sont toujours là. Un dossier synchronisé envoie les copies à ce service.",
+    "mirrorChoose": "Choisir un dossier…",
+    "mirrorChange": "Changer",
+    "mirrorStop": "Arrêter",
+    "mirrorOn": "Chaque copie va aussi dans {{path}}, dans son dossier « baguette-backups » ({{count}} là-bas).",
+    "mirrorFailed": "La dernière copie n'a pas pu aller dans {{path}}. La clé est-elle branchée ? Baguette réessaie au prochain démarrage.",
+    "mirrorOff": "Pas de deuxième dossier. Choisis-en un avec : baguette data mirror <dossier>.",
+    "mirrorMissing": "Ce dossier est introuvable : {{path}}"
+  },
+  "whatsNew": {
+    "title": "Nouveau dans Baguette {{version}}",
+    "close": "Compris",
+    "v0_1_29": "Tes copies du jour peuvent aussi aller dans un deuxième dossier, par exemple une clé USB : Réglages → Tes données.\nUne alerte quand 80 % de ta part du jour de la limite hebdomadaire est utilisée, avant que les nouvelles demandes s'arrêtent.\nQuand Claude Code renouvelle ta connexion, Baguette le dit au lieu d'afficher « souci de connexion ».\nCe message : après chaque mise à jour, ce qui est nouveau."
   }
 }

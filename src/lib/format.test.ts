@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compact, direction, dollars, duration, minutes, moment, money, nextAt, percent, shortDay, windowShare } from "./format";
+import { compact, direction, dollars, duration, minutes, moment, money, nextAt, percent, retryKey, shortDay, windowShare } from "./format";
 import type { Quote } from "./types";
 
 const eur = { currency: "eur" as const, usd_to_eur: 0.5 };
@@ -103,5 +103,13 @@ describe("compact", () => {
     expect(compact(12_400, "fr").replace(/\s/g, " ")).toBe("12,4 k");
     expect(dollars(0.4236, "en")).toBe("$0.42");
     expect(dollars(2345.6, "en")).toBe("$2,346");
+  });
+});
+
+describe("retryKey", () => {
+  it("tells a sign-in being renewed from a connection problem", () => {
+    expect(retryKey('{"message":"401 {\\"type\\":\\"authentication_error\\"}"}')).toBe("event.retryingSignIn");
+    expect(retryKey("529 overloaded_error")).toBe("event.retrying");
+    expect(retryKey(undefined)).toBe("event.retrying");
   });
 });

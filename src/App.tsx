@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, applyTheme, isApiError, notifyDesktop, on, openUrl, pickFolder } from "./lib/api";
 import { feedbackUrl } from "./lib/feedback";
-import { money } from "./lib/format";
+import { money, percent } from "./lib/format";
 import { syncLicence } from "./lib/licence";
 import type { AppStatus, Notice, Project, ProjectView, Settings } from "./lib/types";
 import { applyLanguage } from "./i18n";
@@ -24,6 +24,7 @@ import { NightPanel } from "./components/NightPanel";
 import { FreelancePanel } from "./components/FreelancePanel";
 import { UpdateBanner } from "./components/Updates";
 import { DataNotice } from "./components/DataCard";
+import { WhatsNew } from "./components/WhatsNew";
 import { useSkillUpdates } from "./lib/skillUpdates";
 
 type View = "task" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills" | "spending" | "connectors";
@@ -69,6 +70,14 @@ export default function App() {
   const [searched, setSearched] = useState("");
   const [error, setError] = useState<unknown>(null);
   const skillUpdates = useSkillUpdates(project?.project.id ?? null);
+  // Asked once the status is known: a newcomer is not told what is new, someone who updated is.
+  const [news, setNews] = useState(false);
+  const askedNews = useRef(false);
+  useEffect(() => {
+    if (!status || askedNews.current) return;
+    askedNews.current = true;
+    api.whatsNew().then(setNews, () => undefined);
+  }, [status]);
 
   const refresh = useCallback(async () => {
     try {
@@ -118,6 +127,11 @@ export default function App() {
     let gone = false;
     void on<Notice>("notice", (n) => {
       setConvReload((k) => k + 1);
+      if (n.kind === "share_near") {
+        void refresh();
+        void notifyDesktop(t("notice.share_near", { left: percent(Number(n.title), i18n.language) }), "Baguette");
+        return;
+      }
       if (n.kind === "spend_alert") {
         void refresh();
         void notifyDesktop(t("notice.spend_alert", { amount: moneyRef.current(Number(n.title)) }), "Baguette");
@@ -285,6 +299,7 @@ export default function App() {
       <main className="main">
         <UpdateBanner status={status} />
         <DataNotice />
+        {news && status && <WhatsNew version={status.version} onClose={() => setNews(false)} />}
         <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
         {project && !["settings", "health", "skills", "night", "open", "spending", "connectors"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
         {view === "settings" ? (

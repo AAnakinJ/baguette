@@ -13,6 +13,10 @@ use serde::{Deserialize, Serialize};
 
 pub const STATE_KEY: &str = "usage.state";
 pub const WAITING_KEY: &str = "usage.waiting";
+/// Past this part of today's share, the person is told what is left (once a day).
+pub const NEAR_SHARE: f64 = 0.8;
+/// Store key of the last day the person was told today's share is nearly used.
+pub const NEAR_SENT_KEY: &str = "usage.near_sent";
 /// Extra wait after an announced reset, so a request does not arrive a little early.
 pub const RESET_MARGIN_SECS: i64 = 90;
 /// Sent requests stay in the line (with a link to their task) this long.
@@ -123,6 +127,9 @@ pub struct UsageView {
     /// Today's share is used up: new requests wait until then (the next day, after the 5-hour
     /// window running at midnight).
     pub blocked_until: Option<i64>,
+    /// Today's share is nearly used (80 % of it or more) but not yet: what is left, in points of
+    /// the week. None otherwise.
+    pub near_left_pct: Option<f64>,
     pub observed_at: i64,
 }
 
@@ -131,12 +138,17 @@ pub fn view(s: &UsageState, limit: Option<f64>, now: i64, day: &Day) -> UsageVie
     let used = used_today(s, now, &day.key);
     let limit = limit.filter(|l| *l > 0.0);
     let blocked = matches!((limit, used), (Some(l), Some(u)) if u >= l);
+    let near_left_pct = match (limit, used) {
+        (Some(l), Some(u)) if !blocked && u >= l * NEAR_SHARE => Some(((l - u) * 10.0).round() / 10.0),
+        _ => None,
+    };
     UsageView {
         five_hour,
         seven_day: s.seven_day.and_then(|w| w.current(now)),
         used_today_pct: used,
         daily_limit_pct: limit,
         blocked_until: blocked.then(|| after_window(day.next_start, five_hour)),
+        near_left_pct,
         observed_at: s.observed_at,
     }
 }
@@ -153,6 +165,18 @@ pub fn record(store: &Store, info: &RateLimitInfo, now: i64) -> Result<()> {
         store.set_value(STATE_KEY, &serde_json::to_string(&next)?)?;
     }
     Ok(())
+}
+
+/// Today's share is nearly used and the person was not told yet today: what is left (and it is
+/// marked as told).
+pub fn near_due(store: &Store, limit: Option<f64>, now: i64) -> Result<Option<f64>> {
+    let Some(left) = current_view(store, limit, now)?.near_left_pct else { return Ok(None) };
+    let day = local_day(now).key;
+    if store.get_value(NEAR_SENT_KEY)?.as_deref() == Some(day.as_str()) {
+        return Ok(None);
+    }
+    store.set_value(NEAR_SENT_KEY, &day)?;
+    Ok(Some(left))
 }
 
 pub fn current_view(store: &Store, limit: Option<f64>, now: i64) -> Result<UsageView> {
@@ -336,6 +360,22 @@ mod tests {
         assert_eq!(view(&s, Some(15.0), 2_000, &day("d1", 50_000)).blocked_until, Some(50_000));
         // The 5-hour window still runs at midnight: wait for its end too.
         assert_eq!(view(&s, Some(15.0), 2_000, &day("d1", 8_000)).blocked_until, Some(9_000 + RESET_MARGIN_SECS));
+    }
+
+    #[test]
+    fn the_person_is_told_when_today_s_share_is_nearly_used() {
+        let s = update(&UsageState::default(), &ev(Some((0.5, 9_000)), Some((0.40, 10 * DAY))), 1_000, "d1");
+        let s = update(&s, &ev(Some((0.9, 9_000)), Some((0.56, 10 * DAY))), 2_000, "d1");
+        // 16 points used: 80 % of a 20 % share is reached (4 points left), 15 % is used up, 25 % is far.
+        assert_eq!(view(&s, Some(20.0), 2_000, &day("d1", 50_000)).near_left_pct, Some(4.0));
+        assert_eq!(view(&s, Some(15.0), 2_000, &day("d1", 50_000)).near_left_pct, None);
+        assert_eq!(view(&s, Some(25.0), 2_000, &day("d1", 50_000)).near_left_pct, None);
+        assert_eq!(view(&s, None, 2_000, &day("d1", 50_000)).near_left_pct, None);
+        // Said once a day.
+        let st = Store::open_in_memory().unwrap();
+        st.set_value(STATE_KEY, &serde_json::to_string(&UsageState { day: local_day(2_000).key, ..s.clone() }).unwrap()).unwrap();
+        assert_eq!(near_due(&st, Some(20.0), 2_000).unwrap(), Some(4.0));
+        assert_eq!(near_due(&st, Some(20.0), 2_000).unwrap(), None);
     }
 
     fn item(when: When, created_at: i64, next_day_start: i64, window_end: Option<i64>) -> Waiting {

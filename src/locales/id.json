@@ -214,7 +214,8 @@
     "other": "Menggunakan {{name}}",
     "rateLimited": "Batas pemakaian tercapai; akan direset pukul {{time}}.",
     "retrying": "Masalah koneksi, mencoba lagi…",
-    "modelSwitched": "Mendekati batas: {{model}} menyelesaikan pekerjaan."
+    "modelSwitched": "Mendekati batas: {{model}} menyelesaikan pekerjaan.",
+    "retryingSignIn": "Claude Code sedang memperbarui login-mu, mencoba lagi…"
   },
   "history": {
     "title": "Riwayat",
@@ -822,7 +823,8 @@
     "waiting_failed": "Permintaan yang menunggu tidak bisa dikirim",
     "night_done": "Kerja malam selesai: {{count}} tugas",
     "prepared": "Permintaan Anda sudah siap",
-    "spend_alert": "Peringatan pengeluaran: {{amount}} terpakai bulan ini"
+    "spend_alert": "Peringatan pengeluaran: {{amount}} terpakai bulan ini",
+    "share_near": "Jatah hari ini hampir habis: tersisa sekitar {{left}} dari minggu ini untuk hari ini."
   },
   "spending": {
     "title": "Pengeluaran",
@@ -1041,6 +1043,20 @@
     "importReadyCli": "File sudah diperiksa. File ini dipakai saat Baguette dimulai lagi (tutup jendelanya jika terbuka).",
     "importBad": "File ini bukan ekspor Baguette, atau rusak.",
     "restart": "Mulai ulang sekarang",
-    "cliNext": "Buat salinan: baguette data backup. Log lengkap: baguette data log. Pindah komputer: baguette data export <file>, lalu baguette data import <file> di sana."
+    "cliNext": "Buat salinan: baguette data backup. Log lengkap: baguette data log. Pindah komputer: baguette data export <file>, lalu baguette data import <file> di sana.",
+    "mirrorTitle": "Folder kedua",
+    "mirrorIntro": "Setiap salinan harian juga bisa masuk ke folder lain: flashdisk, atau folder yang disinkronkan OneDrive, Google Drive, atau iCloud. Jika komputer rusak, datamu tetap ada. Folder yang disinkronkan mengirim salinan ke layanan itu.",
+    "mirrorChoose": "Pilih folder…",
+    "mirrorChange": "Ganti",
+    "mirrorStop": "Hentikan",
+    "mirrorOn": "Setiap salinan juga masuk ke {{path}}, di folder “baguette-backups” ({{count}} di sana).",
+    "mirrorFailed": "Salinan terakhir tidak bisa masuk ke {{path}}. Apakah flashdisk terpasang? Baguette mencoba lagi saat dimulai berikutnya.",
+    "mirrorOff": "Tidak ada folder kedua. Pilih dengan: baguette data mirror <folder>.",
+    "mirrorMissing": "Folder ini tidak ditemukan: {{path}}"
+  },
+  "whatsNew": {
+    "title": "Baru di Baguette {{version}}",
+    "close": "Oke",
+    "v0_1_29": "Salinan harianmu juga bisa masuk ke folder kedua, misalnya flashdisk: Pengaturan → Data kamu.\nPeringatan saat 80 % jatah hari ini dari batas mingguan terpakai, sebelum permintaan baru berhenti.\nSaat Claude Code memperbarui login-mu, Baguette kini mengatakannya, bukan “masalah koneksi”.\nPesan ini: setelah setiap pembaruan, apa yang baru."
   }
 }

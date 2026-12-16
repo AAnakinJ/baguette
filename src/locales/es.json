@@ -214,7 +214,8 @@
     "other": "Usando {{name}}",
     "rateLimited": "Límite de uso alcanzado; se renueva a las {{time}}.",
     "retrying": "Problema de conexión, reintentando…",
-    "modelSwitched": "Cerca del límite: {{model}} termina el trabajo."
+    "modelSwitched": "Cerca del límite: {{model}} termina el trabajo.",
+    "retryingSignIn": "Claude Code está renovando tu sesión, nuevo intento…"
   },
   "history": {
     "title": "Historial",
@@ -822,7 +823,8 @@
     "waiting_failed": "Una solicitud en espera no pudo salir",
     "night_done": "Trabajo nocturno terminado: {{count}} tareas",
     "prepared": "Tu petición está lista",
-    "spend_alert": "Alerta de gastos: {{amount}} gastados este mes"
+    "spend_alert": "Alerta de gastos: {{amount}} gastados este mes",
+    "share_near": "La parte de hoy está casi usada: te queda aproximadamente {{left}} de la semana para hoy."
   },
   "spending": {
     "title": "Gastos",
@@ -1041,6 +1043,20 @@
     "importReadyCli": "Archivo comprobado. Se usará la próxima vez que arranque Baguette (cierra la ventana si está abierta).",
     "importBad": "Este archivo no es una exportación de Baguette, o está dañado.",
     "restart": "Reiniciar ahora",
-    "cliNext": "Hacer una copia: baguette data backup. Registro completo: baguette data log. Cambiar de ordenador: baguette data export <archivo> y luego baguette data import <archivo> allí."
+    "cliNext": "Hacer una copia: baguette data backup. Registro completo: baguette data log. Cambiar de ordenador: baguette data export <archivo> y luego baguette data import <archivo> allí.",
+    "mirrorTitle": "Segunda carpeta",
+    "mirrorIntro": "Cada copia diaria puede ir también a otra carpeta: una memoria USB o una carpeta sincronizada con OneDrive, Google Drive o iCloud. Si el ordenador se estropea, tus datos siguen ahí. Una carpeta sincronizada envía las copias a ese servicio.",
+    "mirrorChoose": "Elegir una carpeta…",
+    "mirrorChange": "Cambiar",
+    "mirrorStop": "Dejar de copiar",
+    "mirrorOn": "Cada copia va también a {{path}}, en su carpeta «baguette-backups» ({{count}} allí).",
+    "mirrorFailed": "La última copia no pudo ir a {{path}}. ¿Está conectada la memoria? Baguette lo intenta de nuevo en el próximo arranque.",
+    "mirrorOff": "Sin segunda carpeta. Elige una con: baguette data mirror <carpeta>.",
+    "mirrorMissing": "No se encuentra esta carpeta: {{path}}"
+  },
+  "whatsNew": {
+    "title": "Novedades de Baguette {{version}}",
+    "close": "Entendido",
+    "v0_1_29": "Tus copias diarias pueden ir también a una segunda carpeta, como una memoria USB: Ajustes → Tus datos.\nUn aviso cuando se usa el 80 % de la parte de hoy del límite semanal, antes de que se detengan las nuevas solicitudes.\nCuando Claude Code renueva tu sesión, Baguette ahora lo dice en lugar de «problema de conexión».\nEste aviso: tras cada actualización, lo que es nuevo."
   }
 }

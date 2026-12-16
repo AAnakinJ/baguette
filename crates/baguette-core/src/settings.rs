@@ -126,6 +126,9 @@ pub struct Settings {
     /// A notification once a month when the month's spending reaches this amount (USD at list
     /// price, like the caps). It stops nothing. None = off.
     pub spend_alert_usd: Option<f64>,
+    /// A second folder (a USB key, a synced folder) that also gets each daily copy of the data, in
+    /// its own "baguette-backups" sub-folder. None = only next to the database.
+    pub backup_folder: Option<String>,
     /// A desktop notification when a task finishes or a waiting request goes out, while the
     /// window is not in front.
     pub notify: bool,
@@ -158,6 +161,7 @@ impl Default for Settings {
             batch: false,
             daily_week_pct: None,
             spend_alert_usd: None,
+            backup_folder: None,
             notify: true,
             onboarded: false,
         }
