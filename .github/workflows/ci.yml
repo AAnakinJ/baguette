@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # Branches only: a version tag points at a commit already tested on main, and its release
+  # workflow builds it again on every system.
   push:
+    branches: ["**"]
   pull_request:
 
 permissions:
