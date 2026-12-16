@@ -126,6 +126,7 @@ export const api = {
   conversationMetaSet: (id: string, change: ConvMeta) => call<void>("conversation_meta_set", { id, change }),
   taskResume: (taskId: string) => call<TaskRecord>("task_resume", { taskId }),
   taskRunning: (taskId: string) => call<boolean>("task_running", { taskId }),
+  runningProjects: () => call<string[]>("running_projects"),
   conversationContinue: (projectId: string, id: string, request: string) => call<TaskRecord>("conversation_continue", { projectId, id, request }),
   conversationRestart: (projectId: string, id: string, request: string) => call<TaskRecord>("conversation_restart", { projectId, id, request }),
   claudeKeepDaysSet: (days: number) => call<number>("claude_keep_days_set", { days }),

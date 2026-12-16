@@ -102,7 +102,8 @@
     "newChange": "Changer…",
     "newCreate": "Créer",
     "newWillBe": "Il sera créé ici : {{path}}",
-    "homeHint": "Les nouveaux projets vont dans : {{path}} (autre dossier : `baguette project new <nom> --in <dossier>`)."
+    "homeHint": "Les nouveaux projets vont dans : {{path}} (autre dossier : `baguette project new <nom> --in <dossier>`).",
+    "working": "en cours…"
   },
   "task": {
     "composeTitle": "Que veux-tu faire ?",
@@ -1096,6 +1097,7 @@
     "v0_1_29": "Tes copies du jour peuvent aussi aller dans un deuxième dossier, par exemple une clé USB : Réglages → Tes données.\nUne alerte quand 80 % de ta part du jour de la limite hebdomadaire est utilisée, avant que les nouvelles demandes s'arrêtent.\nQuand Claude Code renouvelle ta connexion, Baguette le dit au lieu d'afficher « souci de connexion ».\nCe message : après chaque mise à jour, ce qui est nouveau.",
     "v0_1_30": "Un nouveau projet en un clic : le bouton « + Nouveau projet » crée un dossier vide dans Documents\\Baguette et l'ouvre.\nDans le terminal : baguette project new.",
     "v0_1_31": "Une tâche arrêtée par la limite d'utilisation reprend toute seule, là où elle s'était arrêtée, dès que la limite est remise à zéro : une grosse tâche se fait en plusieurs fois.\n« Lancer quand même aujourd'hui » quand la part du jour de la limite hebdomadaire est utilisée.\nSupprime un projet avec son menu ⋯ : de Baguette seulement, ou son dossier aussi, à la corbeille.",
-    "v0_1_32": "Une tâche arrêtée par la limite d'utilisation reprend maintenant vraiment toute seule après la remise à zéro, et sa page propose « Reprendre maintenant ».\n« Reprends » dans sa conversation continue cette tâche au lieu de demander laquelle.\nLa page de la tâche est gardée quand tu vas sur d'autres pages ou projets, et sa barre d'avancement revient.\nNouveau projet : choisis son nom et son dossier."
+    "v0_1_32": "Une tâche arrêtée par la limite d'utilisation reprend maintenant vraiment toute seule après la remise à zéro, et sa page propose « Reprendre maintenant ».\n« Reprends » dans sa conversation continue cette tâche au lieu de demander laquelle.\nLa page de la tâche est gardée quand tu vas sur d'autres pages ou projets, et sa barre d'avancement revient.\nNouveau projet : choisis son nom et son dossier.",
+    "v0_1_33": "Un point vert à côté d'un projet montre que quelque chose y est en cours (une demande en préparation, une tâche ou une question qui tourne, une tâche reprise après la limite).\nIl s'éteint quand le travail est fini."
   }
 }

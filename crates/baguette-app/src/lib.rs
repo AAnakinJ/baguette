@@ -665,12 +665,37 @@ pub fn batch_hurry(state: &AppState, key: String) -> CmdResult<bool> {
 fn register_cancel(state: &AppState, key: &str) -> watch::Receiver<bool> {
     let (tx, rx) = watch::channel(false);
     state.running.lock().expect("lock").insert(key.to_string(), tx);
+    state.emit("running-changed", ());
     rx
 }
 
 fn unregister_cancel(state: &AppState, key: &str) {
     state.running.lock().expect("lock").remove(key);
     state.hurry.lock().expect("lock").remove(key);
+    state.emit("running-changed", ());
+}
+
+/// The projects where something is under way now (a request being prepared, a task or a
+/// question running, one sent from the waiting line): the window shows them as working.
+pub fn running_projects(state: &AppState) -> CmdResult<Vec<String>> {
+    let keys: Vec<String> = state.running.lock().expect("lock").keys().cloned().collect();
+    let projects: std::collections::HashSet<String> = state.store.list_projects().map_err(fail)?.into_iter().map(|p| p.id).collect();
+    let waiting = usage::waiting(&state.store).unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    for key in keys {
+        let id = key.split_once(':').map_or(key.as_str(), |(_, id)| id);
+        let project = if projects.contains(id) {
+            Some(id.to_string())
+        } else if let Some(t) = load_task(state, id) {
+            Some(t.project_id)
+        } else {
+            waiting.iter().find(|w| w.id == id).map(|w| w.project_id.clone())
+        };
+        if let Some(p) = project.filter(|p| !out.contains(p)) {
+            out.push(p);
+        }
+    }
+    Ok(out)
 }
 
 pub fn task_cancel(state: &AppState, key: String) -> CmdResult<bool> {
@@ -1846,6 +1871,7 @@ commands! {
     wait task_retry(task_id);
     wait task_resume(task_id);
     now task_running(task_id);
+    now running_projects();
     wait task_verify(task_id);
     wait task_ask(project_id, question, deferred);
     wait task_follow_up(task_id, request);
@@ -1969,6 +1995,27 @@ mod tests {
         // Without an id (a question), nothing to read back.
         resume_later(&s, None, &Err(Error::Invalid("rate_limit".into())));
         assert_eq!(usage::waiting(&s.store).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_project_shows_as_working_while_something_runs_in_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = app(&dir.path().join("data"));
+        let p = new_project_in(&s, &dir.path().join("Documents"), "Site").unwrap().project;
+        assert!(running_projects(&s).unwrap().is_empty());
+        let _rx = register_cancel(&s, &format!("draft:{}", p.id));
+        assert_eq!(running_projects(&s).unwrap(), vec![p.id.clone()]);
+        unregister_cancel(&s, &format!("draft:{}", p.id));
+        let t: TaskRecord = serde_json::from_value(serde_json::json!({
+            "id": "t9", "project_id": p.id, "request": "x", "status": "running",
+            "mode": "subscription", "created_at": 0, "total_cost_usd": 0.0,
+        }))
+        .unwrap();
+        s.store.put_task_json("t9", &p.id, "running", 0, 0.0, &serde_json::to_string(&t).unwrap()).unwrap();
+        let _rx = register_cancel(&s, "t9");
+        assert_eq!(running_projects(&s).unwrap(), vec![p.id.clone()]);
+        unregister_cancel(&s, "t9");
+        assert!(running_projects(&s).unwrap().is_empty());
     }
 
     #[test]

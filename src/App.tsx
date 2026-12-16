@@ -101,6 +101,19 @@ export default function App() {
   const [searched, setSearched] = useState("");
   const [error, setError] = useState<unknown>(null);
   const skillUpdates = useSkillUpdates(project?.project.id ?? null);
+  // Projects where something is under way: a moving dot next to their name.
+  const [working, setWorking] = useState<string[]>([]);
+  useEffect(() => {
+    let gone = false;
+    let off: (() => void) | undefined;
+    const load = () => api.runningProjects().then((w) => !gone && setWorking(w), () => undefined);
+    load();
+    void on("running-changed", load).then((f) => (gone ? f() : (off = f)));
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, []);
   // Asked once the status is known: a newcomer is not told what is new, someone who updated is.
   const [news, setNews] = useState(false);
   const askedNews = useRef(false);
@@ -273,6 +286,7 @@ export default function App() {
             <input type="search" value={search} placeholder={t("conversations.searchAll")} aria-label={t("conversations.searchAll")} onChange={(e) => setSearch(e.target.value)} />
           </form>
           <ProjectTree
+            working={working}
             projects={projects}
             currentId={project?.project.id ?? null}
             openConvId={view === "conversation" ? (openConv?.id ?? null) : null}
@@ -315,6 +329,7 @@ export default function App() {
             }}
           >
             {t("nav.newTask")}
+            {pid && working.includes(pid) && <span className="working-dot" title={t("project.working")} aria-label={t("project.working")} />}
           </button>
           <button className={view === "history" ? "active" : ""} disabled={!project} onClick={() => setView("history")}>
             {t("nav.history")}
@@ -378,7 +393,7 @@ export default function App() {
         ) : view === "skills" ? (
           <SkillsPanel status={status} project={project} save={saveSettings} />
         ) : view === "open" || !project ? (
-          <ProjectPicker projects={projects} onPick={chooseFolder} onNew={newProject} onOpen={openProject} onDeleted={projectDeleted} onError={setError} />
+          <ProjectPicker working={working} projects={projects} onPick={chooseFolder} onNew={newProject} onOpen={openProject} onDeleted={projectDeleted} onError={setError} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
         ) : view === "thread" ? (

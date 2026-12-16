@@ -50,8 +50,10 @@ impl Cli {
                     return Ok(());
                 }
                 self.title(self.t("project.recent"));
+                let working = baguette_app::running_projects(&self.state)?;
                 for (i, p) in list.iter().enumerate() {
-                    self.say(format!("{:>3}  {} {}", i + 1, strong(&p.name), faint(&p.path)));
+                    let busy = if working.contains(&p.id) { format!(" {}", self.t("project.working")) } else { String::new() };
+                    self.say(format!("{:>3}  {}{busy} {}", i + 1, strong(&p.name), faint(&p.path)));
                 }
                 self.hint(self.t("project.hideHint"));
                 let home = baguette_app::new_projects_folder(&self.state)?;

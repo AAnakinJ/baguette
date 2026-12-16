@@ -2186,3 +2186,22 @@ div.cap-blocked p {
   border-radius: 6px;
   background: var(--surface-2, rgba(127, 127, 127, 0.1));
 }
+
+/* Something is under way in this project: a dot that breathes. */
+.working-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--ok, #3fb950);
+  vertical-align: middle;
+  animation: working-pulse 1.4s ease-in-out infinite;
+}
+@keyframes working-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-dot { animation: none; }
+}

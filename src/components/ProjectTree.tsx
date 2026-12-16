@@ -31,7 +31,10 @@ export function ProjectTree({
   onOpenThread,
   onOpenConversation,
   onSeeAll,
+  working,
 }: {
+  /** Projects where something is under way now. */
+  working?: string[];
   projects: Project[];
   currentId: string | null;
   openConvId: string | null;
@@ -98,6 +101,7 @@ export function ProjectTree({
               </button>
               <button className="pt-name" onClick={() => onOpenProject(p)} title={p.path}>
                 {p.name}
+                {working?.includes(p.id) && <span className="working-dot" role="status" title={t("project.working")} aria-label={t("project.working")} />}
               </button>
               <ProjectMenu project={p} onDeleted={onDeleted} onError={onError} />
             </div>

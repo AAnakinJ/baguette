@@ -16,7 +16,10 @@ export function ProjectPicker({
   onOpen,
   onDeleted,
   onError,
+  working,
 }: {
+  /** Projects where something is under way now. */
+  working?: string[];
   projects: Project[];
   onPick: () => void;
   onNew: () => void;
@@ -105,7 +108,10 @@ export function ProjectPicker({
             {projects.map((p) => (
               <li key={p.id} className="row between recent-row">
                 <button className="link-row" onClick={() => onOpen(p.path)}>
-                  <strong>{p.name}</strong>
+                  <strong>
+                    {p.name}
+                    {working?.includes(p.id) && <span className="working-dot" title={t("project.working")} aria-label={t("project.working")} />}
+                  </strong>
                   <span className="muted mono">{p.path}</span>
                 </button>
                 <ProjectMenu project={p} onDeleted={onDeleted} onError={onError} />

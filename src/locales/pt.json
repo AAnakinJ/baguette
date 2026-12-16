@@ -102,7 +102,8 @@
     "newChange": "Alterar…",
     "newCreate": "Criar",
     "newWillBe": "Será criado aqui: {{path}}",
-    "homeHint": "Os novos projetos vão para: {{path}} (outra pasta: `baguette project new <nome> --in <pasta>`)."
+    "homeHint": "Os novos projetos vão para: {{path}} (outra pasta: `baguette project new <nome> --in <pasta>`).",
+    "working": "em andamento…"
   },
   "task": {
     "composeTitle": "O que você quer fazer?",
@@ -1096,6 +1097,7 @@
     "v0_1_29": "Suas cópias diárias também podem ir para uma segunda pasta, como um pendrive: Configurações → Seus dados.\nUm aviso quando 80 % da parte de hoje do limite semanal é usada, antes que novos pedidos parem.\nQuando o Claude Code renova seu login, o Baguette agora diz isso em vez de “problema de conexão”.\nEste aviso: depois de cada atualização, o que há de novo.",
     "v0_1_30": "Um novo projeto com um clique: o botão \"+ Novo projeto\" cria uma pasta vazia em Documentos\\Baguette e a abre.\nNo terminal: baguette project new.",
     "v0_1_31": "Uma tarefa parada pelo limite de uso continua sozinha, de onde parou, assim que o limite é reiniciado: uma tarefa grande é feita em várias vezes.\n\"Iniciar mesmo assim hoje\" quando a parte do dia do limite semanal foi usada.\nExclua um projeto pelo menu ⋯: só do Baguette, ou também a pasta, para a lixeira.",
-    "v0_1_32": "Uma tarefa parada pelo limite de uso agora continua mesmo sozinha após o reinício, e a página dela oferece \"Continuar agora\".\n\"Continue\" na conversa dela segue com essa tarefa em vez de perguntar qual.\nA página da tarefa é mantida enquanto você vê outras páginas ou projetos, e a barra de progresso volta.\nNovo projeto: escolha o nome e a pasta."
+    "v0_1_32": "Uma tarefa parada pelo limite de uso agora continua mesmo sozinha após o reinício, e a página dela oferece \"Continuar agora\".\n\"Continue\" na conversa dela segue com essa tarefa em vez de perguntar qual.\nA página da tarefa é mantida enquanto você vê outras páginas ou projetos, e a barra de progresso volta.\nNovo projeto: escolha o nome e a pasta.",
+    "v0_1_33": "Um ponto verde ao lado de um projeto mostra que algo está em andamento nele (um pedido sendo preparado, uma tarefa ou pergunta em execução, uma tarefa retomada após o limite).\nEle apaga quando o trabalho termina."
   }
 }

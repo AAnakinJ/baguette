@@ -102,7 +102,8 @@
     "newChange": "Change…",
     "newCreate": "Create",
     "newWillBe": "It will be made here: {{path}}",
-    "homeHint": "New projects go in: {{path}} (another folder: `baguette project new <name> --in <folder>`)."
+    "homeHint": "New projects go in: {{path}} (another folder: `baguette project new <name> --in <folder>`).",
+    "working": "working…"
   },
   "task": {
     "composeTitle": "What do you want to do?",
@@ -1096,6 +1097,7 @@
     "v0_1_29": "Your daily copies can also go to a second folder, such as a USB key: Settings → Your data.\nA warning when 80 % of today's share of the weekly limit is used, before new requests stop.\nWhen Claude Code renews your sign-in, Baguette now says so instead of “connection problem”.\nThis note: after each update, what is new.",
     "v0_1_30": "A new project in one click: the \"+ New project\" button makes an empty folder in Documents\\Baguette and opens it.\nIn the terminal: baguette project new.",
     "v0_1_31": "A task stopped by the usage limit continues by itself, where it stopped, once the limit is reset: a big task is done in several goes.\n\"Start anyway today\" when today's share of the weekly limit is used up.\nDelete a project with its ⋯ menu: from Baguette only, or its folder to the recycle bin too.",
-    "v0_1_32": "A task stopped by the usage limit now really continues by itself after the reset, and its page has \"Continue now\".\n\"Continue\" in its conversation goes on with that task instead of asking which one.\nThe task page is kept while you look at other pages or projects, and its progress bar shows again.\nNew project: choose its name and its folder."
+    "v0_1_32": "A task stopped by the usage limit now really continues by itself after the reset, and its page has \"Continue now\".\n\"Continue\" in its conversation goes on with that task instead of asking which one.\nThe task page is kept while you look at other pages or projects, and its progress bar shows again.\nNew project: choose its name and its folder.",
+    "v0_1_33": "A green dot next to a project shows that something is under way in it (a request being prepared, a task or a question running, a task continued after the limit).\nIt goes out when the work is done."
   }
 }
