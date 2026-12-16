@@ -249,6 +249,38 @@ pub fn open_project(state: &AppState, path: String) -> CmdResult<ProjectView> {
     Ok(ProjectView { stats: project::scan(&dir), project, memory })
 }
 
+/// Where projects made in one click go: Documents/Baguette, or Baguette in the home folder
+/// when there is no Documents folder.
+fn new_projects_home() -> Option<PathBuf> {
+    let home = home_dir()?;
+    let docs = home.join("Documents");
+    Some(if docs.is_dir() { docs } else { home }.join("Baguette"))
+}
+
+/// A new empty project in one click: a folder named `name` (or `name 2`, `name 3`… when that
+/// one exists) made in Documents/Baguette, then opened. No folder that exists is ever reused.
+pub fn new_project(state: &AppState, name: String) -> CmdResult<ProjectView> {
+    let base = new_projects_home().ok_or_else(|| fail(Error::NotFound("home folder".into())))?;
+    new_project_in(state, &base, &name)
+}
+
+fn new_project_in(state: &AppState, base: &Path, name: &str) -> CmdResult<ProjectView> {
+    // Only what every system accepts in a folder name.
+    let kept: String = name.chars().filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c)).collect();
+    let kept = kept.trim().trim_end_matches(['.', ' ']);
+    let kept = if kept.is_empty() { "Project" } else { kept };
+    std::fs::create_dir_all(base).map_err(|e| fail(e.into()))?;
+    for n in 1..1000 {
+        let dir = base.join(if n == 1 { kept.to_string() } else { format!("{kept} {n}") });
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return open_project(state, dir.display().to_string()),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(fail(e.into())),
+        }
+    }
+    Err(fail(Error::Invalid("too many projects with this name".into())))
+}
+
 pub fn list_projects(state: &AppState) -> CmdResult<Vec<Project>> {
     state.store.list_projects().map_err(fail)
 }
@@ -1617,6 +1649,7 @@ commands! {
     now clear_api_key();
     wait start_login();
     now open_project(path);
+    now new_project(name);
     now list_projects();
     wait claude_code_projects();
     now hide_project(project_id);
@@ -1707,6 +1740,27 @@ mod tests {
 
     fn app(dir: &Path) -> AppState {
         AppState::open(dir, Arc::new(secrets::MemoryStore::default()), Arc::new(|_, _| {}), Arc::new(|_| Ok(()))).unwrap()
+    }
+
+    #[test]
+    fn a_new_project_is_made_in_one_click_and_never_reuses_a_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = app(&dir.path().join("data"));
+        let base = dir.path().join("Documents").join("Baguette");
+        let first = new_project_in(&s, &base, "New project").unwrap();
+        assert_eq!(PathBuf::from(&first.project.path), base.join("New project"));
+        // The name is taken, even by a folder that is not a project: the next number.
+        std::fs::create_dir(base.join("New project 2")).unwrap();
+        std::fs::write(base.join("New project 2").join("mine.txt"), "x").unwrap();
+        let next = new_project_in(&s, &base, "New project").unwrap();
+        assert_eq!(PathBuf::from(&next.project.path), base.join("New project 3"));
+        assert_eq!(std::fs::read_to_string(base.join("New project 2").join("mine.txt")).unwrap(), "x");
+        // What a folder name cannot hold is left out.
+        let odd = new_project_in(&s, &base, " a/b:c? ").unwrap();
+        assert_eq!(PathBuf::from(&odd.project.path), base.join("abc"));
+        assert_eq!(new_project_in(&s, &base, "...").unwrap().project.path, base.join("Project").display().to_string());
+        // All are in Baguette's list.
+        assert_eq!(list_projects(&s).unwrap().len(), 4);
     }
 
     #[test]

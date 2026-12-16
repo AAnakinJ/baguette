@@ -490,6 +490,10 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
     case "start_login":
       if (cmd === "start_login") setTimeout(() => emit("login-finished", true), 1500);
       return r(undefined);
+    case "new_project":
+      project.name = String(args?.name ?? "project");
+      project.path = `C:/Users/demo/Documents/Baguette/${project.name}`;
+      return invoke("open_project", { path: project.path });
     case "open_project":
     case "list_projects": {
       const view: ProjectView = {

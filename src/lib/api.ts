@@ -87,6 +87,7 @@ export const api = {
   clearApiKey: () => call<void>("clear_api_key"),
   startLogin: () => call<void>("start_login"),
   openProject: (path: string) => call<ProjectView>("open_project", { path }),
+  newProject: (name: string) => call<ProjectView>("new_project", { name }),
   listProjects: () => call<Project[]>("list_projects"),
   claudeCodeProjects: () => call<PastProject[]>("claude_code_projects"),
   hideProject: (projectId: string) => call<Project[]>("hide_project", { projectId }),

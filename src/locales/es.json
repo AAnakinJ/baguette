@@ -21,7 +21,8 @@
     "connectors": "Conectores",
     "night": "Noche",
     "spending": "Gastos",
-    "client": "Cliente"
+    "client": "Cliente",
+    "newProject": "Nuevo proyecto"
   },
   "mode": {
     "beginner": "Principiante",
@@ -69,8 +70,8 @@
     "claudeMissingAuto": "Claude Code aún no está instalado. Baguette puede instalarlo por ti con el instalador oficial de Anthropic."
   },
   "project": {
-    "pickTitle": "Elige una carpeta de proyecto",
-    "pickText": "Elige un proyecto existente o una carpeta vacía para empezar uno nuevo.",
+    "pickTitle": "Empezar un proyecto",
+    "pickText": "Empieza un proyecto nuevo con un clic, o abre una carpeta que ya tengas.",
     "pick": "Elegir una carpeta",
     "recent": "Proyectos recientes",
     "claudeTitle": "Empezados con Claude Code",
@@ -84,7 +85,10 @@
     "memoryEmpty": "Aún no hay nada recordado. Tus respuestas se guardan para no preguntarte nunca dos veces.",
     "forget": "Olvidar",
     "files": "{{count}} archivos",
-    "empty": "Carpeta vacía: un proyecto nuevo"
+    "empty": "Carpeta vacía: un proyecto nuevo",
+    "newName": "Nuevo proyecto",
+    "newHint": "Baguette le crea una carpeta vacía en Documentos\\Baguette. Describe lo que quieres, Claude empieza desde cero.",
+    "newDone": "Creado en Documents/Baguette. Describe lo que quieres con `baguette ask`."
   },
   "task": {
     "composeTitle": "¿Qué quieres hacer?",
@@ -952,7 +956,7 @@
       "ask": "Hacer una pregunta sobre el proyecto (no cambia nada)",
       "task": "Abrir una tarea: iniciarla, corregirla, deshacerla, compartirla",
       "history": "Las tareas ya hechas",
-      "project": "Elegir, listar u olvidar proyectos",
+      "project": "Crear, elegir, listar u olvidar proyectos",
       "conversations": "Leer, buscar y continuar las conversaciones de Claude Code",
       "timeline": "Volver a un estado anterior del proyecto",
       "waiting": "Las peticiones que esperan a tus límites",
@@ -1057,6 +1061,7 @@
   "whatsNew": {
     "title": "Novedades de Baguette {{version}}",
     "close": "Entendido",
-    "v0_1_29": "Tus copias diarias pueden ir también a una segunda carpeta, como una memoria USB: Ajustes → Tus datos.\nUn aviso cuando se usa el 80 % de la parte de hoy del límite semanal, antes de que se detengan las nuevas solicitudes.\nCuando Claude Code renueva tu sesión, Baguette ahora lo dice en lugar de «problema de conexión».\nEste aviso: tras cada actualización, lo que es nuevo."
+    "v0_1_29": "Tus copias diarias pueden ir también a una segunda carpeta, como una memoria USB: Ajustes → Tus datos.\nUn aviso cuando se usa el 80 % de la parte de hoy del límite semanal, antes de que se detengan las nuevas solicitudes.\nCuando Claude Code renueva tu sesión, Baguette ahora lo dice en lugar de «problema de conexión».\nEste aviso: tras cada actualización, lo que es nuevo.",
+    "v0_1_30": "Un proyecto nuevo con un clic: el botón «+ Nuevo proyecto» crea una carpeta vacía en Documentos\\Baguette y la abre.\nEn la terminal: baguette project new."
   }
 }

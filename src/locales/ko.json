@@ -21,7 +21,8 @@
     "connectors": "커넥터",
     "night": "야간",
     "spending": "지출",
-    "client": "고객"
+    "client": "고객",
+    "newProject": "새 프로젝트"
   },
   "mode": {
     "beginner": "초보자",
@@ -69,8 +70,8 @@
     "claudeMissingAuto": "Claude Code가 아직 설치되지 않았습니다. Baguette이 Anthropic 공식 설치 프로그램으로 설치해 드릴 수 있습니다."
   },
   "project": {
-    "pickTitle": "프로젝트 폴더 선택",
-    "pickText": "기존 프로젝트를 고르거나, 새로 시작하려면 빈 폴더를 고르세요.",
+    "pickTitle": "프로젝트 시작하기",
+    "pickText": "한 번의 클릭으로 새 프로젝트를 시작하거나, 이미 있는 폴더를 여세요.",
     "pick": "폴더 선택",
     "recent": "최근 프로젝트",
     "claudeTitle": "Claude Code로 시작한 프로젝트",
@@ -84,7 +85,10 @@
     "memoryEmpty": "아직 기억한 것이 없습니다. 같은 질문을 두 번 하지 않도록 답변이 저장됩니다.",
     "forget": "지우기",
     "files": "파일 {{count}}개",
-    "empty": "빈 폴더: 새 프로젝트"
+    "empty": "빈 폴더: 새 프로젝트",
+    "newName": "새 프로젝트",
+    "newHint": "Baguette가 문서\\Baguette에 빈 폴더를 만듭니다. 원하는 것을 설명하면 Claude가 처음부터 시작합니다.",
+    "newDone": "Documents/Baguette에 만들었습니다. `baguette ask`로 원하는 것을 설명하세요."
   },
   "task": {
     "composeTitle": "무엇을 하고 싶나요?",
@@ -952,7 +956,7 @@
       "ask": "프로젝트에 대해 질문하기(아무것도 바꾸지 않음)",
       "task": "작업 열기: 시작, 수정, 되돌리기, 공유",
       "history": "이미 끝난 작업",
-      "project": "프로젝트 선택, 목록, 제거",
+      "project": "프로젝트 만들기, 선택, 목록, 잊기",
       "conversations": "Claude Code 대화 읽기, 검색, 이어가기",
       "timeline": "프로젝트를 이전 상태로 되돌리기",
       "waiting": "한도가 풀리기를 기다리는 요청",
@@ -1057,6 +1061,7 @@
   "whatsNew": {
     "title": "Baguette {{version}}의 새 기능",
     "close": "확인",
-    "v0_1_29": "매일의 복사본을 USB 메모리 같은 두 번째 폴더에도 둘 수 있습니다: 설정 → 내 데이터.\n오늘의 주간 한도 몫을 80 % 쓰면 새 요청이 멈추기 전에 알려 줍니다.\nClaude Code가 로그인을 갱신할 때 “연결 문제” 대신 그렇게 알려 줍니다.\n이 안내: 업데이트할 때마다 새로운 점을 보여 줍니다."
+    "v0_1_29": "매일의 복사본을 USB 메모리 같은 두 번째 폴더에도 둘 수 있습니다: 설정 → 내 데이터.\n오늘의 주간 한도 몫을 80 % 쓰면 새 요청이 멈추기 전에 알려 줍니다.\nClaude Code가 로그인을 갱신할 때 “연결 문제” 대신 그렇게 알려 줍니다.\n이 안내: 업데이트할 때마다 새로운 점을 보여 줍니다.",
+    "v0_1_30": "한 번의 클릭으로 새 프로젝트: '+ 새 프로젝트' 버튼이 문서\\Baguette에 빈 폴더를 만들고 엽니다.\n터미널에서는: baguette project new."
   }
 }

@@ -11,11 +11,13 @@ const SHOWN = 5;
 export function ProjectPicker({
   projects,
   onPick,
+  onNew,
   onOpen,
   onHide,
 }: {
   projects: Project[];
   onPick: () => void;
+  onNew: () => void;
   onOpen: (path: string) => void;
   onHide: (id: string) => void;
 }) {
@@ -47,9 +49,15 @@ export function ProjectPicker({
     <div className="narrow stack">
       <Card title={t("project.pickTitle")}>
         <p className="muted">{t("project.pickText")}</p>
-        <button className="btn" onClick={onPick}>
-          {t("project.pick")}
-        </button>
+        <div className="row">
+          <button className="btn" onClick={onNew}>
+            {t("nav.newProject")}
+          </button>
+          <button className="btn-ghost" onClick={onPick}>
+            {t("project.pick")}
+          </button>
+        </div>
+        <p className="muted small">{t("project.newHint")}</p>
       </Card>
       {offered.length > 0 && (
         <Card title={t("project.claudeTitle")}>

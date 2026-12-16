@@ -70,6 +70,16 @@ impl Cli {
                     self.ok(format!("{} {}", p.name, faint(&p.path)));
                 }
             }
+            "new" => {
+                let name = a.rest(2);
+                let name = if name.is_empty() { self.t("project.newName") } else { name };
+                let made = baguette_app::new_project(&self.state, name)?;
+                let p = self.change_project(PathBuf::from(&made.project.path))?;
+                if !self.json(&p) {
+                    self.ok(format!("{} {}", p.name, faint(&p.path)));
+                    self.hint(self.t("project.newDone"));
+                }
+            }
             "hide" => {
                 let n = a.word(2).ok_or(Stop::Usage("project"))?;
                 let p = self.found(pick(&list, n, |p| &p.id), n)?;

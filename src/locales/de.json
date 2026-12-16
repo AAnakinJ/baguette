@@ -21,7 +21,8 @@
     "connectors": "Konnektoren",
     "night": "Nacht",
     "spending": "Ausgaben",
-    "client": "Kunde"
+    "client": "Kunde",
+    "newProject": "Neues Projekt"
   },
   "mode": {
     "beginner": "Einsteiger",
@@ -69,8 +70,8 @@
     "claudeMissingAuto": "Claude Code ist noch nicht installiert. Baguette kann es mit dem offiziellen Installer von Anthropic für dich installieren."
   },
   "project": {
-    "pickTitle": "Wähle einen Projektordner",
-    "pickText": "Wähle ein bestehendes Projekt oder einen leeren Ordner für ein neues.",
+    "pickTitle": "Ein Projekt beginnen",
+    "pickText": "Starte ein neues Projekt mit einem Klick oder öffne einen Ordner, den du schon hast.",
     "pick": "Ordner wählen",
     "recent": "Letzte Projekte",
     "claudeTitle": "Mit Claude Code begonnen",
@@ -84,7 +85,10 @@
     "memoryEmpty": "Noch nichts gemerkt. Deine Antworten werden gespeichert, damit du nie zweimal gefragt wirst.",
     "forget": "Vergessen",
     "files": "{{count}} Dateien",
-    "empty": "Leerer Ordner: ein neues Projekt"
+    "empty": "Leerer Ordner: ein neues Projekt",
+    "newName": "Neues Projekt",
+    "newHint": "Baguette legt dafür einen leeren Ordner in Dokumente\\Baguette an. Beschreib, was du willst, Claude fängt bei null an.",
+    "newDone": "Angelegt in Documents/Baguette. Beschreib mit `baguette ask`, was du willst."
   },
   "task": {
     "composeTitle": "Was möchtest du tun?",
@@ -952,7 +956,7 @@
       "ask": "Eine Frage zum Projekt stellen (ändert nichts)",
       "task": "Eine Aufgabe öffnen: starten, korrigieren, rückgängig machen, teilen",
       "history": "Bereits erledigte Aufgaben",
-      "project": "Projekte wählen, auflisten oder vergessen",
+      "project": "Projekte anlegen, wählen, auflisten oder vergessen",
       "conversations": "Gespräche von Claude Code lesen, durchsuchen und fortsetzen",
       "timeline": "Zu einem früheren Stand des Projekts zurückkehren",
       "waiting": "Anfragen, die auf deine Limits warten",
@@ -1057,6 +1061,7 @@
   "whatsNew": {
     "title": "Neu in Baguette {{version}}",
     "close": "Verstanden",
-    "v0_1_29": "Deine täglichen Kopien können auch in einen zweiten Ordner gehen, etwa einen USB-Stick: Einstellungen → Deine Daten.\nEin Hinweis, wenn 80 % des heutigen Anteils am Wochenlimit verbraucht sind, bevor neue Anfragen stoppen.\nWenn Claude Code deine Anmeldung erneuert, sagt Baguette das jetzt statt „Verbindungsproblem“.\nDieser Hinweis: nach jedem Update, was neu ist."
+    "v0_1_29": "Deine täglichen Kopien können auch in einen zweiten Ordner gehen, etwa einen USB-Stick: Einstellungen → Deine Daten.\nEin Hinweis, wenn 80 % des heutigen Anteils am Wochenlimit verbraucht sind, bevor neue Anfragen stoppen.\nWenn Claude Code deine Anmeldung erneuert, sagt Baguette das jetzt statt „Verbindungsproblem“.\nDieser Hinweis: nach jedem Update, was neu ist.",
+    "v0_1_30": "Ein neues Projekt mit einem Klick: Der Knopf „+ Neues Projekt“ legt einen leeren Ordner in Dokumente\\Baguette an und öffnet ihn.\nIm Terminal: baguette project new."
   }
 }

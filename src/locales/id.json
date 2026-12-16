@@ -21,7 +21,8 @@
     "connectors": "Konektor",
     "night": "Malam",
     "spending": "Pengeluaran",
-    "client": "Klien"
+    "client": "Klien",
+    "newProject": "Proyek baru"
   },
   "mode": {
     "beginner": "Pemula",
@@ -69,8 +70,8 @@
     "claudeMissingAuto": "Claude Code belum terpasang. Baguette dapat memasangnya untuk Anda dengan penginstal resmi Anthropic."
   },
   "project": {
-    "pickTitle": "Pilih folder proyek",
-    "pickText": "Pilih proyek yang sudah ada, atau folder kosong untuk memulai yang baru.",
+    "pickTitle": "Mulai proyek",
+    "pickText": "Mulai proyek baru dengan satu klik, atau buka folder yang sudah kamu punya.",
     "pick": "Pilih folder",
     "recent": "Proyek terbaru",
     "claudeTitle": "Dimulai dengan Claude Code",
@@ -84,7 +85,10 @@
     "memoryEmpty": "Belum ada yang diingat. Jawaban Anda disimpan agar Anda tidak pernah ditanya dua kali.",
     "forget": "Lupakan",
     "files": "{{count}} file",
-    "empty": "Folder kosong: proyek baru"
+    "empty": "Folder kosong: proyek baru",
+    "newName": "Proyek baru",
+    "newHint": "Baguette membuatkan folder kosong untuknya di Documents\\Baguette. Jelaskan apa yang kamu mau, Claude mulai dari nol.",
+    "newDone": "Dibuat di Documents/Baguette. Jelaskan apa yang kamu mau dengan `baguette ask`."
   },
   "task": {
     "composeTitle": "Apa yang ingin Anda lakukan?",
@@ -952,7 +956,7 @@
       "ask": "Bertanya tentang proyek (tidak mengubah apa pun)",
       "task": "Membuka tugas: memulai, memperbaiki, membatalkan, membagikan",
       "history": "Tugas yang sudah selesai",
-      "project": "Memilih, melihat, atau melupakan proyek",
+      "project": "Buat, pilih, tampilkan, atau lupakan proyek",
       "conversations": "Membaca, mencari, dan melanjutkan percakapan Claude Code",
       "timeline": "Kembali ke keadaan proyek sebelumnya",
       "waiting": "Permintaan yang menunggu batas pemakaianmu",
@@ -1057,6 +1061,7 @@
   "whatsNew": {
     "title": "Baru di Baguette {{version}}",
     "close": "Oke",
-    "v0_1_29": "Salinan harianmu juga bisa masuk ke folder kedua, misalnya flashdisk: Pengaturan → Data kamu.\nPeringatan saat 80 % jatah hari ini dari batas mingguan terpakai, sebelum permintaan baru berhenti.\nSaat Claude Code memperbarui login-mu, Baguette kini mengatakannya, bukan “masalah koneksi”.\nPesan ini: setelah setiap pembaruan, apa yang baru."
+    "v0_1_29": "Salinan harianmu juga bisa masuk ke folder kedua, misalnya flashdisk: Pengaturan → Data kamu.\nPeringatan saat 80 % jatah hari ini dari batas mingguan terpakai, sebelum permintaan baru berhenti.\nSaat Claude Code memperbarui login-mu, Baguette kini mengatakannya, bukan “masalah koneksi”.\nPesan ini: setelah setiap pembaruan, apa yang baru.",
+    "v0_1_30": "Proyek baru dengan satu klik: tombol \"+ Proyek baru\" membuat folder kosong di Documents\\Baguette lalu membukanya.\nDi terminal: baguette project new."
   }
 }

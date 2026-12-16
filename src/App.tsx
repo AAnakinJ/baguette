@@ -177,6 +177,20 @@ export default function App() {
     }
   }, []);
 
+  // A new empty project in one click: its folder is made in Documents/Baguette.
+  const newProject = useCallback(async () => {
+    try {
+      const v = await api.newProject(t("project.newName"));
+      setProject(v);
+      setProjects(await api.listProjects());
+      setView("task");
+      setOpenTaskId(null);
+      setTaskKey((k) => k + 1);
+    } catch (e) {
+      setError(e);
+    }
+  }, [t]);
+
   const chooseFolder = useCallback(async () => {
     const path = await pickFolder();
     if (path) await openProject(path);
@@ -245,6 +259,9 @@ export default function App() {
               setView("conversations");
             }}
           />
+          <button className="btn-ghost btn-block" onClick={newProject} title={t("project.newHint")}>
+            + {t("nav.newProject")}
+          </button>
           <button className={`btn-ghost btn-block${view === "open" ? " active" : ""}`} onClick={() => setView("open")}>
             + {t("nav.openFolder")}
           </button>
@@ -324,7 +341,7 @@ export default function App() {
         ) : view === "skills" ? (
           <SkillsPanel status={status} project={project} save={saveSettings} />
         ) : view === "open" || !project ? (
-          <ProjectPicker projects={projects} onPick={chooseFolder} onOpen={openProject} onHide={hideProject} />
+          <ProjectPicker projects={projects} onPick={chooseFolder} onNew={newProject} onOpen={openProject} onHide={hideProject} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
         ) : view === "thread" ? (

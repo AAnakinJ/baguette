@@ -21,7 +21,8 @@
     "connectors": "Connectors",
     "night": "Night",
     "spending": "Spending",
-    "client": "Client"
+    "client": "Client",
+    "newProject": "New project"
   },
   "mode": {
     "beginner": "Beginner",
@@ -69,8 +70,8 @@
     "claudeMissingAuto": "Claude Code is not installed yet. Baguette can install it for you with Anthropic's official installer."
   },
   "project": {
-    "pickTitle": "Choose a project folder",
-    "pickText": "Pick an existing project, or an empty folder to start a new one.",
+    "pickTitle": "Start a project",
+    "pickText": "Start a new project in one click, or open a folder you already have.",
     "pick": "Choose a folder",
     "recent": "Recent projects",
     "claudeTitle": "Started with Claude Code",
@@ -84,7 +85,10 @@
     "memoryEmpty": "Nothing remembered yet. Answers you give are kept so you are never asked twice.",
     "forget": "Forget",
     "files": "{{count}} files",
-    "empty": "Empty folder: a new project"
+    "empty": "Empty folder: a new project",
+    "newName": "New project",
+    "newHint": "Baguette makes an empty folder for it in Documents\\Baguette. Describe what you want, Claude starts from nothing.",
+    "newDone": "Created in Documents/Baguette. Describe what you want with `baguette ask`."
   },
   "task": {
     "composeTitle": "What do you want to do?",
@@ -952,7 +956,7 @@
       "ask": "Ask a question about the project (changes nothing)",
       "task": "Open a task: start it, correct it, undo it, share it",
       "history": "Tasks already done",
-      "project": "Choose, list or forget projects",
+      "project": "Create, choose, list or forget projects",
       "conversations": "Read, search and continue Claude Code's conversations",
       "timeline": "Go back to an earlier state of the project",
       "waiting": "Requests that wait for your limits",
@@ -1057,6 +1061,7 @@
   "whatsNew": {
     "title": "New in Baguette {{version}}",
     "close": "Got it",
-    "v0_1_29": "Your daily copies can also go to a second folder, such as a USB key: Settings → Your data.\nA warning when 80 % of today's share of the weekly limit is used, before new requests stop.\nWhen Claude Code renews your sign-in, Baguette now says so instead of “connection problem”.\nThis note: after each update, what is new."
+    "v0_1_29": "Your daily copies can also go to a second folder, such as a USB key: Settings → Your data.\nA warning when 80 % of today's share of the weekly limit is used, before new requests stop.\nWhen Claude Code renews your sign-in, Baguette now says so instead of “connection problem”.\nThis note: after each update, what is new.",
+    "v0_1_30": "A new project in one click: the \"+ New project\" button makes an empty folder in Documents\\Baguette and opens it.\nIn the terminal: baguette project new."
   }
 }
