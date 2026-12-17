@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { cutShort, HEAVY_CONTEXT } from "../lib/types";
+import { LiveWork } from "./LiveWork";
 import type { Conversation, ConversationSummary, ConversationsView, ConvEntry, ConvMeta, ConvStep, ProjectView, SearchHit, TaskRecord } from "../lib/types";
 import { compact, date, dollars } from "../lib/format";
 import { Markdown } from "../lib/markdown";
@@ -416,6 +417,8 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
   const latest = loaded[loaded.length - 1];
   const totalTokens = (sessions ?? []).reduce((n, c) => n + c.tokens, 0);
   return (
+    <>
+    <LiveWork projectId={projectId} onOpenTask={onOpenTask} />
     <Card title={`${t("thread.title")} · ${project.project.name}`}>
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
       {!sessions && !error && <Spinner label={t("app.loading")} />}
@@ -462,6 +465,7 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
       )}
       <div ref={end} />
     </Card>
+    </>
   );
 }
 

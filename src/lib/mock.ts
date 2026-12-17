@@ -45,6 +45,7 @@ function nextMidnight(): number {
 /** "Start anyway today" was pressed. */
 let goOnAnyway = false;
 let mockWorking = false;
+let mockRunningTask: string | null = null;
 let newProjectsHome = "C:/Users/demo/Documents/Baguette";
 function usageView(): UsageView {
   const used = mockUsage.week - mockUsage.dayStart;
@@ -750,6 +751,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       ];
       let cost = 0;
       mockWorking = true;
+      mockRunningTask = t.id;
       emit("running-changed", null);
       setTimeout(() => {
         mockWorking = false;
@@ -787,6 +789,10 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       return false as T;
     case "running_projects":
       return (mockWorking ? [project.id] : []) as unknown as T;
+    case "running_tasks":
+      return (mockWorking && mockRunningTask ? [mockRunningTask] : []) as unknown as T;
+    case "stop_project":
+      return 0 as T;
     case "task_resume":
     case "task_retry":
     case "task_verify":

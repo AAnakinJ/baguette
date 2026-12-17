@@ -218,6 +218,19 @@ mod tests {
         }
     }
 
+    /// Linux can refuse to start a script just written while another test starts a program
+    /// at the same moment ("Text file busy"): tried again then.
+    async fn run(editor: &Path, project: &Path, limit: Duration) -> (ItemStatus, String) {
+        for _ in 0..20 {
+            let r = super::run(editor, project, limit).await;
+            if !r.1.contains("Text file busy") {
+                return r;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        super::run(editor, project, limit).await
+    }
+
     #[tokio::test]
     async fn a_failed_compile_shows_the_errors() {
         let d = unity_project("6000.3.23f1");

@@ -103,7 +103,12 @@
     "newCreate": "Erstellen",
     "newWillBe": "Er wird hier erstellt: {{path}}",
     "homeHint": "Neue Projekte kommen in: {{path}} (anderer Ordner: `baguette project new <Name> --in <Ordner>`).",
-    "working": "läuft…"
+    "working": "läuft…",
+    "stop": "Arbeit stoppen",
+    "stopped": "{{n}} Arbeit(en) gestoppt. Was erledigt ist, bleibt; eine gestoppte Aufgabe kann fortgesetzt werden.",
+    "preparing": "Anfrage wird vorbereitet…",
+    "openTask": "Aufgabe öffnen",
+    "stopping": "Wird gestoppt…"
   },
   "task": {
     "composeTitle": "Was möchtest du tun?",
@@ -1098,6 +1103,7 @@
     "v0_1_30": "Ein neues Projekt mit einem Klick: Der Knopf „+ Neues Projekt“ legt einen leeren Ordner in Dokumente\\Baguette an und öffnet ihn.\nIm Terminal: baguette project new.",
     "v0_1_31": "Eine Aufgabe, die das Nutzungslimit angehalten hat, geht von selbst dort weiter, wo sie aufgehört hat, sobald das Limit zurückgesetzt ist: Eine große Aufgabe wird in mehreren Etappen erledigt.\n„Heute trotzdem starten“, wenn der Tagesanteil des Wochenlimits aufgebraucht ist.\nLösch ein Projekt über sein ⋯-Menü: nur aus Baguette oder auch seinen Ordner, in den Papierkorb.",
     "v0_1_32": "Eine Aufgabe, die das Nutzungslimit angehalten hat, geht jetzt wirklich von selbst nach dem Zurücksetzen weiter, und ihre Seite bietet „Jetzt fortsetzen“.\n„Mach weiter“ in ihrem Gespräch setzt diese Aufgabe fort, statt zu fragen, welche.\nDie Aufgabenseite bleibt erhalten, während du andere Seiten oder Projekte ansiehst, und ihr Fortschrittsbalken kommt zurück.\nNeues Projekt: Wähl seinen Namen und seinen Ordner.",
-    "v0_1_33": "Ein grüner Punkt neben einem Projekt zeigt, dass darin gerade etwas läuft (eine Anfrage wird vorbereitet, eine Aufgabe oder Frage läuft, eine Aufgabe geht nach dem Limit weiter).\nEr erlischt, wenn die Arbeit fertig ist."
+    "v0_1_33": "Ein grüner Punkt neben einem Projekt zeigt, dass darin gerade etwas läuft (eine Anfrage wird vorbereitet, eine Aufgabe oder Frage läuft, eine Aufgabe geht nach dem Limit weiter).\nEr erlischt, wenn die Arbeit fertig ist.",
+    "v0_1_34": "Ein rotes Quadrat neben einem arbeitenden Projekt stoppt seine Arbeit; Erledigtes bleibt, und eine gestoppte Aufgabe kann fortgesetzt werden.\nDer Gesprächsverlauf zeigt die laufende Arbeit seines Projekts live, mit Aufgabe öffnen und Stoppen."
   }
 }

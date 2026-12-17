@@ -811,7 +811,7 @@ function CostBar({ task, status, spent }: { task: TaskRecord; status: AppStatus;
   );
 }
 
-function EventFeed({ events }: { events: LiveEvent[] }) {
+export function EventFeed({ events }: { events: LiveEvent[] }) {
   const { t, i18n } = useTranslation();
   const lines = useMemo(
     () =>

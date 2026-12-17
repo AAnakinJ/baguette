@@ -84,6 +84,15 @@ impl Cli {
                     self.hint(self.t("project.newDone"));
                 }
             }
+            "stop" => {
+                let n = a.word(2).ok_or(Stop::Usage("project"))?;
+                let p = self.found(pick(&list, n, |p| &p.id), n)?;
+                let tasks = baguette_app::running_tasks(&self.state, p.id.clone())?;
+                let stopped = baguette_app::stop_project(&self.state, p.id.clone())?;
+                if !self.json(&serde_json::json!({ "stopped": stopped, "tasks": tasks })) {
+                    self.ok(self.tv("project.stopped", &[("n", &stopped.to_string())]));
+                }
+            }
             "delete" => {
                 let n = a.word(2).ok_or(Stop::Usage("project"))?;
                 let p = self.found(pick(&list, n, |p| &p.id), n)?;

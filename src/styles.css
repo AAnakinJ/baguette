@@ -2205,3 +2205,17 @@ div.cap-blocked p {
 @media (prefers-reduced-motion: reduce) {
   .working-dot { animation: none; }
 }
+
+.pt-row .pt-stop {
+  flex: none;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--danger, #f85149);
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.pt-row .pt-stop:hover {
+  opacity: 1;
+}

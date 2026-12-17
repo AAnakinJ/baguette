@@ -678,24 +678,54 @@ fn unregister_cancel(state: &AppState, key: &str) {
 /// The projects where something is under way now (a request being prepared, a task or a
 /// question running, one sent from the waiting line): the window shows them as working.
 pub fn running_projects(state: &AppState) -> CmdResult<Vec<String>> {
-    let keys: Vec<String> = state.running.lock().expect("lock").keys().cloned().collect();
-    let projects: std::collections::HashSet<String> = state.store.list_projects().map_err(fail)?.into_iter().map(|p| p.id).collect();
-    let waiting = usage::waiting(&state.store).unwrap_or_default();
     let mut out: Vec<String> = Vec::new();
-    for key in keys {
-        let id = key.split_once(':').map_or(key.as_str(), |(_, id)| id);
-        let project = if projects.contains(id) {
-            Some(id.to_string())
-        } else if let Some(t) = load_task(state, id) {
-            Some(t.project_id)
-        } else {
-            waiting.iter().find(|w| w.id == id).map(|w| w.project_id.clone())
-        };
-        if let Some(p) = project.filter(|p| !out.contains(p)) {
-            out.push(p);
+    for w in running_work(state)? {
+        if !out.contains(&w.project) {
+            out.push(w.project);
         }
     }
     Ok(out)
+}
+
+/// One piece of work running now: its stop key, its project, and its task when it has one.
+struct Work {
+    key: String,
+    project: String,
+    task: Option<String>,
+}
+
+fn running_work(state: &AppState) -> CmdResult<Vec<Work>> {
+    let keys: Vec<String> = state.running.lock().expect("lock").keys().cloned().collect();
+    let projects: std::collections::HashSet<String> = state.store.list_projects().map_err(fail)?.into_iter().map(|p| p.id).collect();
+    let waiting = usage::waiting(&state.store).unwrap_or_default();
+    let mut out = Vec::new();
+    for key in keys {
+        let id = key.split_once(':').map_or(key.as_str(), |(_, id)| id);
+        let (project, task) = if projects.contains(id) {
+            (Some(id.to_string()), None)
+        } else if let Some(t) = load_task(state, id) {
+            (Some(t.project_id), Some(t.id))
+        } else {
+            (waiting.iter().find(|w| w.id == id).map(|w| w.project_id.clone()), None)
+        };
+        if let Some(project) = project {
+            out.push(Work { key: key.clone(), project, task });
+        }
+    }
+    Ok(out)
+}
+
+/// The tasks running now in a project: the discussion thread shows their progress.
+pub fn running_tasks(state: &AppState, project_id: String) -> CmdResult<Vec<String>> {
+    Ok(running_work(state)?.into_iter().filter(|w| w.project == project_id).filter_map(|w| w.task).collect())
+}
+
+/// "Stop": everything under way in the project stops (what was done is kept; a task stopped
+/// this way can be continued later). Says how many were stopped.
+pub fn stop_project(state: &AppState, project_id: String) -> CmdResult<usize> {
+    let keys: Vec<String> = running_work(state)?.into_iter().filter(|w| w.project == project_id).map(|w| w.key).collect();
+    let running = state.running.lock().expect("lock");
+    Ok(keys.iter().filter(|k| running.get(*k).is_some_and(|tx| tx.send(true).is_ok())).count())
 }
 
 pub fn task_cancel(state: &AppState, key: String) -> CmdResult<bool> {
@@ -1872,6 +1902,8 @@ commands! {
     wait task_resume(task_id);
     now task_running(task_id);
     now running_projects();
+    now running_tasks(project_id);
+    now stop_project(project_id);
     wait task_verify(task_id);
     wait task_ask(project_id, question, deferred);
     wait task_follow_up(task_id, request);
@@ -2014,8 +2046,14 @@ mod tests {
         s.store.put_task_json("t9", &p.id, "running", 0, 0.0, &serde_json::to_string(&t).unwrap()).unwrap();
         let _rx = register_cancel(&s, "t9");
         assert_eq!(running_projects(&s).unwrap(), vec![p.id.clone()]);
+        assert_eq!(running_tasks(&s, p.id.clone()).unwrap(), vec!["t9".to_string()]);
+        assert!(running_tasks(&s, "other".into()).unwrap().is_empty());
+        // Stop: the work is told to stop.
+        assert_eq!(stop_project(&s, p.id.clone()).unwrap(), 1);
+        assert!(*_rx.borrow());
         unregister_cancel(&s, "t9");
         assert!(running_projects(&s).unwrap().is_empty());
+        assert_eq!(stop_project(&s, p.id.clone()).unwrap(), 0);
     }
 
     #[test]

@@ -103,6 +103,11 @@ export function ProjectTree({
                 {p.name}
                 {working?.includes(p.id) && <span className="working-dot" role="status" title={t("project.working")} aria-label={t("project.working")} />}
               </button>
+              {working?.includes(p.id) && (
+                <button className="pt-stop" title={t("project.stop")} aria-label={t("project.stop")} onClick={() => void api.stopProject(p.id).catch(onError)}>
+                  ■
+                </button>
+              )}
               <ProjectMenu project={p} onDeleted={onDeleted} onError={onError} />
             </div>
             {unfolded && (
