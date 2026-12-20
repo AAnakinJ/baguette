@@ -1104,6 +1104,7 @@
     "v0_1_31": "Uma tarefa parada pelo limite de uso continua sozinha, de onde parou, assim que o limite é reiniciado: uma tarefa grande é feita em várias vezes.\n\"Iniciar mesmo assim hoje\" quando a parte do dia do limite semanal foi usada.\nExclua um projeto pelo menu ⋯: só do Baguette, ou também a pasta, para a lixeira.",
     "v0_1_32": "Uma tarefa parada pelo limite de uso agora continua mesmo sozinha após o reinício, e a página dela oferece \"Continuar agora\".\n\"Continue\" na conversa dela segue com essa tarefa em vez de perguntar qual.\nA página da tarefa é mantida enquanto você vê outras páginas ou projetos, e a barra de progresso volta.\nNovo projeto: escolha o nome e a pasta.",
     "v0_1_33": "Um ponto verde ao lado de um projeto mostra que algo está em andamento nele (um pedido sendo preparado, uma tarefa ou pergunta em execução, uma tarefa retomada após o limite).\nEle apaga quando o trabalho termina.",
-    "v0_1_34": "Um quadrado vermelho ao lado de um projeto em andamento para o trabalho; o que foi feito é mantido e uma tarefa parada pode ser retomada.\nO fio da conversa mostra ao vivo o trabalho em andamento no projeto, com Abrir a tarefa e Parar."
+    "v0_1_34": "Um quadrado vermelho ao lado de um projeto em andamento para o trabalho; o que foi feito é mantido e uma tarefa parada pode ser retomada.\nO fio da conversa mostra ao vivo o trabalho em andamento no projeto, com Abrir a tarefa e Parar.",
+    "v0_1_35": "O fio da conversa agora mostra no topo a página da tarefa em andamento: perguntas, orçamento, trabalho em andamento com Parar.\nClicar no projeto a encontra de novo."
   }
 }

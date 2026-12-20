@@ -1104,6 +1104,7 @@
     "v0_1_31": "Una tarea detenida por el límite de uso continúa sola, donde se quedó, en cuanto el límite se reinicia: una tarea grande se hace en varias veces.\n«Lanzar igualmente hoy» cuando la parte del día del límite semanal está usada.\nElimina un proyecto con su menú ⋯: solo de Baguette, o también su carpeta, a la papelera.",
     "v0_1_32": "Una tarea detenida por el límite de uso ahora sí continúa sola tras el reinicio, y su página ofrece «Continuar ahora».\n«Continúa» en su conversación sigue con esa tarea en lugar de preguntar cuál.\nLa página de la tarea se conserva mientras miras otras páginas o proyectos, y su barra de progreso vuelve.\nProyecto nuevo: elige su nombre y su carpeta.",
     "v0_1_33": "Un punto verde junto a un proyecto indica que hay algo en curso en él (una solicitud en preparación, una tarea o una pregunta en marcha, una tarea retomada tras el límite).\nSe apaga cuando el trabajo termina.",
-    "v0_1_34": "Un cuadrado rojo junto a un proyecto que trabaja detiene su trabajo; lo hecho se conserva y una tarea detenida se puede continuar.\nEl hilo de conversación muestra en directo el trabajo en curso de su proyecto, con Abrir la tarea y Detener."
+    "v0_1_34": "Un cuadrado rojo junto a un proyecto que trabaja detiene su trabajo; lo hecho se conserva y una tarea detenida se puede continuar.\nEl hilo de conversación muestra en directo el trabajo en curso de su proyecto, con Abrir la tarea y Detener.",
+    "v0_1_35": "El hilo de conversación ahora muestra arriba la página de la tarea en curso: preguntas, presupuesto, trabajo en curso con Detener.\nAl hacer clic en el proyecto la vuelves a encontrar."
   }
 }

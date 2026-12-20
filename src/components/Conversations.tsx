@@ -341,7 +341,7 @@ type ThreadItem = { kind: "session"; conv: Conversation; summary: ConversationSu
 /** Every conversation of the project, oldest first, read as one long conversation that goes on:
  * a thin line marks where each session started. The latest sessions load first, older ones on
  * demand. */
-export function ProjectThread({ project, reload, onOpenTask, onOpenConversation, onNewTask }: { project: ProjectView; reload: number; onOpenTask: (taskId: string, resume?: boolean) => void; onOpenConversation: (c: ConversationSummary) => void; onNewTask: () => void }) {
+export function ProjectThread({ project, reload, onOpenTask, onOpenConversation, onNewTask, followed }: { followed?: string | null; project: ProjectView; reload: number; onOpenTask: (taskId: string, resume?: boolean) => void; onOpenConversation: (c: ConversationSummary) => void; onNewTask: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const projectId = project.project.id;
@@ -418,7 +418,7 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
   const totalTokens = (sessions ?? []).reduce((n, c) => n + c.tokens, 0);
   return (
     <>
-    <LiveWork projectId={projectId} onOpenTask={onOpenTask} />
+    <LiveWork projectId={projectId} onOpenTask={onOpenTask} skip={followed ?? null} />
     <Card title={`${t("thread.title")} · ${project.project.name}`}>
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
       {!sessions && !error && <Spinner label={t("app.loading")} />}

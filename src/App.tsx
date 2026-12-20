@@ -68,7 +68,7 @@ export default function App() {
   const [view, setView] = useState<View>("task");
   // Per project, the task page: which task it shows (kept across restarts while it is under way)
   // and whether that task is under way. Leaving the page or the project does not lose it.
-  const [flows, setFlows] = useState<Record<string, { key: number; taskId: string | null; active: boolean; resume?: boolean }>>({});
+  const [flows, setFlows] = useState<Record<string, { key: number; taskId: string | null; active: boolean; resume?: boolean; current?: string | null }>>({});
   const pid = project?.project.id ?? null;
   const flow = pid ? (flows[pid] ?? { key: 0, taskId: savedTask(pid), active: false }) : null;
   const openTask = useCallback(
@@ -88,7 +88,7 @@ export default function App() {
       else localStorage.removeItem(`task.open.${pid}`);
       setFlows((f) => {
         const cur = f[pid] ?? { key: 0, taskId: id, active: false };
-        return cur.active === active && f[pid] ? f : { ...f, [pid]: { ...cur, active } };
+        return cur.active === active && (cur.current ?? null) === id && f[pid] ? f : { ...f, [pid]: { ...cur, active, current: id } };
       });
     },
     [pid],
@@ -265,7 +265,10 @@ export default function App() {
   }
 
   // The task page stays mounted while another page is shown: work, answers and progress are kept.
-  const taskPage = !!project && !["settings", "connectors", "spending", "health", "night", "skills", "open", "client", "thread", "search", "conversations", "history"].includes(view) && !(view === "conversation" && openConv);
+  // The discussion thread also shows the task page under it while that page has a task
+  // (questions, quote, work in progress, report): clicking the project finds it there.
+  const inThread = view === "thread" && !!flow?.current && !!flow?.active;
+  const taskPage = !!project && (inThread || (!["settings", "connectors", "spending", "health", "night", "skills", "open", "client", "thread", "search", "conversations", "history"].includes(view) && !(view === "conversation" && openConv)));
 
   return (
     <div className="shell">
@@ -373,6 +376,12 @@ export default function App() {
         <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
         {making && <NewProject onCreate={createProject} onClose={() => setMaking(false)} />}
         {project && !["settings", "health", "skills", "night", "open", "spending", "connectors"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
+        {/* First, so that in the discussion thread the task under way comes before the conversations. */}
+        {project && status && flow && (
+          <div hidden={!taskPage}>
+            <TaskFlow key={`${project.project.id}:${flow.key}`} project={project} status={status} taskId={flow.taskId} resumeOnOpen={flow.resume} onChanged={refresh} onNew={() => openTask(null)} onTask={taskChanged} />
+          </div>
+        )}
         {view === "settings" ? (
           <SettingsPanel status={status} save={saveSettings} refresh={refresh} />
         ) : view === "connectors" ? (
@@ -399,6 +408,7 @@ export default function App() {
         ) : view === "thread" ? (
           <ProjectThread
             key={project.project.id}
+            followed={inThread ? (flow?.current ?? null) : null}
             project={project}
             reload={convReload}
             onNewTask={() => {
@@ -454,11 +464,6 @@ export default function App() {
           />
         ) : (
           null
-        )}
-        {project && status && flow && (
-          <div hidden={!taskPage}>
-            <TaskFlow key={`${project.project.id}:${flow.key}`} project={project} status={status} taskId={flow.taskId} resumeOnOpen={flow.resume} onChanged={refresh} onNew={() => openTask(null)} onTask={taskChanged} />
-          </div>
         )}
       </main>
     </div>

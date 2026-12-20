@@ -1104,6 +1104,7 @@
     "v0_1_31": "Tugas yang dihentikan batas pemakaian lanjut sendiri, dari tempat berhenti, begitu batas direset: tugas besar selesai dalam beberapa kali.\n\"Tetap mulai hari ini\" saat jatah hari ini dari batas mingguan sudah terpakai.\nHapus proyek lewat menu ⋯: dari Baguette saja, atau foldernya juga ke tempat sampah.",
     "v0_1_32": "Tugas yang dihentikan batas pemakaian kini benar-benar lanjut sendiri setelah reset, dan halamannya punya \"Lanjutkan sekarang\".\n\"Lanjutkan\" di percakapannya meneruskan tugas itu, bukan bertanya tugas yang mana.\nHalaman tugas tetap tersimpan saat kamu membuka halaman atau proyek lain, dan bilah progresnya muncul lagi.\nProyek baru: pilih nama dan foldernya.",
     "v0_1_33": "Titik hijau di samping proyek menunjukkan ada yang sedang berjalan di dalamnya (permintaan sedang disiapkan, tugas atau pertanyaan berjalan, tugas dilanjutkan setelah batas).\nTitik itu padam saat pekerjaan selesai.",
-    "v0_1_34": "Kotak merah di samping proyek yang sedang bekerja menghentikan pekerjaannya; yang sudah dikerjakan tetap ada dan tugas yang dihentikan bisa dilanjutkan.\nUtas percakapan menampilkan pekerjaan yang berjalan di proyeknya secara langsung, dengan Buka tugas dan Hentikan."
+    "v0_1_34": "Kotak merah di samping proyek yang sedang bekerja menghentikan pekerjaannya; yang sudah dikerjakan tetap ada dan tugas yang dihentikan bisa dilanjutkan.\nUtas percakapan menampilkan pekerjaan yang berjalan di proyeknya secara langsung, dengan Buka tugas dan Hentikan.",
+    "v0_1_35": "Utas percakapan kini menampilkan halaman tugas yang sedang berjalan di bagian atas: pertanyaan, penawaran, pekerjaan berjalan dengan Hentikan.\nKlik proyeknya untuk menemukannya lagi."
   }
 }

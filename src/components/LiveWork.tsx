@@ -7,7 +7,8 @@ import { EventFeed } from "./TaskFlow";
 
 /** The work running now in a project, followed live wherever it is shown (the discussion
  * thread): what Claude Code does, and a button to stop it. */
-export function LiveWork({ projectId, onOpenTask }: { projectId: string; onOpenTask?: (taskId: string) => void }) {
+/** `skip`: the task already shown in full on the same page (its own task page). */
+export function LiveWork({ projectId, onOpenTask, skip }: { projectId: string; onOpenTask?: (taskId: string) => void; skip?: string | null }) {
   const { t } = useTranslation();
   const [tasks, setTasks] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
@@ -32,13 +33,15 @@ export function LiveWork({ projectId, onOpenTask }: { projectId: string; onOpenT
     };
   }, [projectId]);
 
-  if (tasks.length === 0 && !working) return null;
+  const shown = tasks.filter((id) => id !== skip);
+  // The task page shown above already says what is being prepared.
+  if (shown.length === 0 && (!working || skip)) return null;
   return (
     <div className="stack">
-      {tasks.map((id) => (
+      {shown.map((id) => (
         <LiveTask key={id} id={id} onOpen={onOpenTask} />
       ))}
-      {tasks.length === 0 && (
+      {shown.length === 0 && (
         <Card
           title={t("project.preparing")}
           actions={

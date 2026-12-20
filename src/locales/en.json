@@ -1104,6 +1104,7 @@
     "v0_1_31": "A task stopped by the usage limit continues by itself, where it stopped, once the limit is reset: a big task is done in several goes.\n\"Start anyway today\" when today's share of the weekly limit is used up.\nDelete a project with its ⋯ menu: from Baguette only, or its folder to the recycle bin too.",
     "v0_1_32": "A task stopped by the usage limit now really continues by itself after the reset, and its page has \"Continue now\".\n\"Continue\" in its conversation goes on with that task instead of asking which one.\nThe task page is kept while you look at other pages or projects, and its progress bar shows again.\nNew project: choose its name and its folder.",
     "v0_1_33": "A green dot next to a project shows that something is under way in it (a request being prepared, a task or a question running, a task continued after the limit).\nIt goes out when the work is done.",
-    "v0_1_34": "A red square next to a working project stops its work; what was done is kept and a stopped task can be continued.\nThe discussion thread shows the work running in its project live, with Open the task and Stop."
+    "v0_1_34": "A red square next to a working project stops its work; what was done is kept and a stopped task can be continued.\nThe discussion thread shows the work running in its project live, with Open the task and Stop.",
+    "v0_1_35": "The discussion thread now shows the page of the task under way on top: questions, quote, work in progress with Stop.\nClicking the project finds it again."
   }
 }
