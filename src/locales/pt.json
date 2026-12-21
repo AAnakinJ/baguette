@@ -1134,7 +1134,8 @@
     "v0_1_33": "Um ponto verde ao lado de um projeto mostra que algo está em andamento nele (um pedido sendo preparado, uma tarefa ou pergunta em execução, uma tarefa retomada após o limite).\nEle apaga quando o trabalho termina.",
     "v0_1_34": "Um quadrado vermelho ao lado de um projeto em andamento para o trabalho; o que foi feito é mantido e uma tarefa parada pode ser retomada.\nO fio da conversa mostra ao vivo o trabalho em andamento no projeto, com Abrir a tarefa e Parar.",
     "v0_1_35": "O fio da conversa agora mostra no topo a página da tarefa em andamento: perguntas, orçamento, trabalho em andamento com Parar.\nClicar no projeto a encontra de novo.",
-    "v0_1_36": "Um único fio de conversa por projeto: escreva seu próximo pedido embaixo e volte a qualquer tarefa a partir dele.\nO Claude pode parar para fazer uma pergunta durante o trabalho e continua com sua resposta.\nBotões Abrir para o que foi feito, e pedidos agendados para um dia e uma hora.\nSkills e conectores sugeridos com o orçamento, e uma página Memória para organizar o que o Baguette e o Claude Code lembram."
+    "v0_1_36": "Um único fio de conversa por projeto: escreva seu próximo pedido embaixo e volte a qualquer tarefa a partir dele.\nO Claude pode parar para fazer uma pergunta durante o trabalho e continua com sua resposta.\nBotões Abrir para o que foi feito, e pedidos agendados para um dia e uma hora.\nSkills e conectores sugeridos com o orçamento, e uma página Memória para organizar o que o Baguette e o Claude Code lembram.",
+    "v0_1_37": "O botão Abrir dá ao Windows o caminho normal de um arquivo: mais programas conseguem abri-lo.\nAbrir recusa endereços web que poderiam esconder um comando."
   },
   "help": {
     "title": "Isto pode ajudar",

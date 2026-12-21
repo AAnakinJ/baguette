@@ -1134,7 +1134,8 @@
     "v0_1_33": "Titik hijau di samping proyek menunjukkan ada yang sedang berjalan di dalamnya (permintaan sedang disiapkan, tugas atau pertanyaan berjalan, tugas dilanjutkan setelah batas).\nTitik itu padam saat pekerjaan selesai.",
     "v0_1_34": "Kotak merah di samping proyek yang sedang bekerja menghentikan pekerjaannya; yang sudah dikerjakan tetap ada dan tugas yang dihentikan bisa dilanjutkan.\nUtas percakapan menampilkan pekerjaan yang berjalan di proyeknya secara langsung, dengan Buka tugas dan Hentikan.",
     "v0_1_35": "Utas percakapan kini menampilkan halaman tugas yang sedang berjalan di bagian atas: pertanyaan, penawaran, pekerjaan berjalan dengan Hentikan.\nKlik proyeknya untuk menemukannya lagi.",
-    "v0_1_36": "Satu utas percakapan per proyek: tulis permintaan berikutnya di bawahnya, dan kembali ke tugas mana pun dari sana.\nClaude bisa berhenti untuk bertanya saat bekerja, lalu lanjut dengan jawabanmu.\nTombol Jalankan untuk hasil yang dibuat, dan permintaan yang dijadwalkan untuk hari dan jam tertentu.\nSkill dan konektor disarankan bersama penawaran, dan halaman Memori untuk merapikan yang diingat Baguette dan Claude Code."
+    "v0_1_36": "Satu utas percakapan per proyek: tulis permintaan berikutnya di bawahnya, dan kembali ke tugas mana pun dari sana.\nClaude bisa berhenti untuk bertanya saat bekerja, lalu lanjut dengan jawabanmu.\nTombol Jalankan untuk hasil yang dibuat, dan permintaan yang dijadwalkan untuk hari dan jam tertentu.\nSkill dan konektor disarankan bersama penawaran, dan halaman Memori untuk merapikan yang diingat Baguette dan Claude Code.",
+    "v0_1_37": "Tombol Jalankan memberi Windows jalur file yang biasa, sehingga lebih banyak program bisa membukanya.\nJalankan menolak alamat web yang bisa menyembunyikan perintah."
   },
   "help": {
     "title": "Ini mungkin membantu",

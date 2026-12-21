@@ -1134,7 +1134,8 @@
     "v0_1_33": "Un point vert à côté d'un projet montre que quelque chose y est en cours (une demande en préparation, une tâche ou une question qui tourne, une tâche reprise après la limite).\nIl s'éteint quand le travail est fini.",
     "v0_1_34": "Un carré rouge à côté d'un projet qui travaille arrête son travail ; ce qui a été fait est gardé et une tâche arrêtée peut être reprise.\nLe fil de discussion montre en direct le travail en cours dans son projet, avec Ouvrir la tâche et Arrêter.",
     "v0_1_35": "Le fil de discussion affiche maintenant en haut la page de la tâche en cours : questions, devis, travail en cours avec Arrêter.\nCliquer sur le projet la retrouve.",
-    "v0_1_36": "Un seul fil de discussion par projet : écris ta demande en dessous, reviens à n'importe quelle tâche depuis le fil.\nClaude peut s'arrêter pour te poser une question pendant le travail, puis il continue avec ta réponse.\nDes boutons Lancer pour ce qui a été fait, et des demandes planifiées à un jour et une heure.\nDes skills et connecteurs proposés avec le devis, et une page Mémoire pour trier ce que retiennent Baguette et Claude Code."
+    "v0_1_36": "Un seul fil de discussion par projet : écris ta demande en dessous, reviens à n'importe quelle tâche depuis le fil.\nClaude peut s'arrêter pour te poser une question pendant le travail, puis il continue avec ta réponse.\nDes boutons Lancer pour ce qui a été fait, et des demandes planifiées à un jour et une heure.\nDes skills et connecteurs proposés avec le devis, et une page Mémoire pour trier ce que retiennent Baguette et Claude Code.",
+    "v0_1_37": "Le bouton Lancer donne à Windows le chemin habituel d'un fichier : plus de programmes peuvent l'ouvrir.\nLancer refuse les adresses web qui pourraient cacher une commande."
   },
   "help": {
     "title": "Ça peut t'aider",

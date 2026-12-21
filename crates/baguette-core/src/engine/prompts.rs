@@ -480,6 +480,16 @@ Say plainly in the final summary if something could not be finished. Write it in
 mod tests {
     use super::*;
 
+    /// The end of two real answers of Sonnet 5.5 (2026-12-21), the folder's name aside.
+    #[test]
+    fn real_answers_are_read() {
+        let (keep, q, l) = read_final("Je n'ai encore rien créé.\n\nQUESTION: Quel est le nom de votre boutique (par exemple vêtements, bougies)?\nQUESTION: Quelles coordonnées afficher?");
+        assert_eq!((keep.as_str(), q.len(), l.len()), ("Je n'ai encore rien créé.", 2, 0));
+        let (keep, q, l) = read_final("J'ai créé la page.\n\nLAUNCH: Navigateur | - | C:\\Sites\\shop\\index.html");
+        assert_eq!((keep.as_str(), q.len()), ("J'ai créé la page.", 0));
+        assert_eq!(l, vec![Launch { label: "Navigateur".into(), command: String::new(), open: "C:\\Sites\\shop\\index.html".into() }]);
+    }
+
     #[test]
     fn questions_and_ways_to_start_are_taken_out_of_the_summary() {
         let text = "Le site est fait.\n\nQUESTION: Quel est le nom de la boutique ?\n- **QUESTION:** Tu vends quoi ? [pain, gâteaux]\nLAUNCH: Navigateur | `npm start` | http://localhost:3000\nLAUNCH: Fichier | - | index.html\nLAUNCH: Rien | - | -";

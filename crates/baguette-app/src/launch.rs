@@ -15,14 +15,17 @@ pub fn target(dir: &Path, open: &str) -> Option<String> {
     }
     let lower = open.to_ascii_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
-        return Some(open.to_string());
+        // It is given to the system's command line: nothing that could end the address there.
+        let odd = |c: char| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '`' | '<' | '>' | '^');
+        return (!open.contains(odd)).then(|| open.to_string());
     }
     if lower.contains("://") {
         return None;
     }
     let path = if Path::new(open).is_absolute() { PathBuf::from(open) } else { dir.join(open) };
-    let path = path.canonicalize().ok()?;
-    let root = dir.canonicalize().ok()?;
+    // The usual form: many programs do not open the \\?\ one of Windows.
+    let path = crate::dunce_canonical(&path).ok()?;
+    let root = crate::dunce_canonical(dir).ok()?;
     path.starts_with(&root).then(|| path.display().to_string())
 }
 
@@ -141,6 +144,8 @@ mod tests {
         std::fs::write(dir.path().join("index.html"), "<p>hi</p>").unwrap();
         assert_eq!(target(dir.path(), "http://localhost:3000").as_deref(), Some("http://localhost:3000"));
         assert!(target(dir.path(), "index.html").is_some_and(|p| p.ends_with("index.html")));
+        assert_eq!(target(dir.path(), "http://localhost:3000/?a=1&b=2").as_deref(), Some("http://localhost:3000/?a=1&b=2"));
+        assert_eq!(target(dir.path(), "http://localhost\" & calc \""), None);
         assert_eq!(target(dir.path(), "file:///etc/passwd"), None);
         assert_eq!(target(dir.path(), "../outside.html"), None);
         assert_eq!(target(dir.path(), "missing.html"), None);
@@ -152,5 +157,37 @@ mod tests {
         assert_eq!(local_port("http://localhost:3000/game").as_deref(), Some("127.0.0.1:3000"));
         assert_eq!(local_port("http://127.0.0.1:5173").as_deref(), Some("127.0.0.1:5173"));
         assert_eq!(local_port("https://example.com/x"), None);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    fn wait_for(file: &Path) -> bool {
+        (0..60).any(|_| {
+            std::thread::sleep(Duration::from_millis(100));
+            file.is_file()
+        })
+    }
+
+    /// Really starts things: the windows close by themselves.
+    #[test]
+    fn a_file_opens_and_a_command_runs_in_the_project_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("My project");
+        std::fs::create_dir(&project).unwrap();
+        // What opening gives to Windows: a plain path, as a person would write it.
+        std::fs::write(project.join("page.cmd"), "@echo ok> \"%~dp0opened.txt\"\r\n@exit\r\n").unwrap();
+        let page = target(&project, "page.cmd").unwrap();
+        assert!(!page.starts_with(r"\\?\"), "{page}");
+        open_with_system(&page).unwrap();
+        assert!(wait_for(&project.join("opened.txt")), "file not opened: {page}");
+        // An absolute path, as Claude may write it.
+        let absolute = project.join("page.cmd").display().to_string();
+        assert!(target(&project, &absolute).is_some());
+        run_in_window(&project, "Test & co", "echo one> one.txt && echo two> \"two words.txt\" && exit").unwrap();
+        assert!(wait_for(&project.join("two words.txt")), "command not run");
+        assert!(project.join("one.txt").is_file());
     }
 }

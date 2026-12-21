@@ -598,6 +598,10 @@ fn protected_folder(state: &AppState, dir: &Path) -> bool {
 fn dunce_canonical(p: &Path) -> std::io::Result<PathBuf> {
     let c = std::fs::canonicalize(p)?;
     let s = c.display().to_string();
+    // A folder of the network: \\?\UNC\server\share is \\server\share.
+    if let Some(share) = s.strip_prefix(r"\\?\UNC\") {
+        return Ok(PathBuf::from(format!(r"\\{share}")));
+    }
     Ok(PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s)))
 }
 
