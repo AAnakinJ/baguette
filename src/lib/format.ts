@@ -45,6 +45,18 @@ export function windowShare(task: Pick<TaskRecord, "mode" | "quote">): number | 
   return task.mode === "subscription" && q?.quota && q.likely_usd > 0 ? q.quota.likely_pct / q.likely_usd : null;
 }
 
+/**
+ * What the spending bar shows while a task runs (0 to 1), always the amount written next to it:
+ * out of the cap if there is one, else of the 5-hour window (subscription) or of the quote's maximum.
+ */
+export function spendRatio(task: Pick<TaskRecord, "mode" | "quote" | "cap_check">, spent: number): { ratio: number; cap: number | null; share: number | null } {
+  const c = task.cap_check;
+  const cap = c?.status === "ok" || c?.status === "warn" ? c.effective_cap_usd : null;
+  const share = windowShare(task);
+  const of = cap ? spent / cap : share !== null ? (spent * share) / 100 : task.quote ? spent / Math.max(task.quote.high_usd, 0.01) : 0;
+  return { ratio: Math.min(1, Math.max(0, of)), cap: cap || null, share };
+}
+
 /** Share of the subscription window, e.g. "11 %". */
 export function percent(pct: number, lang: string): string {
   return new Intl.NumberFormat(locale(lang), {

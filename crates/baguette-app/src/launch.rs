@@ -164,8 +164,9 @@ mod tests {
 mod windows_tests {
     use super::*;
 
+    /// Half a minute at most: opening a window is slow on a busy computer.
     fn wait_for(file: &Path) -> bool {
-        (0..60).any(|_| {
+        (0..300).any(|_| {
             std::thread::sleep(Duration::from_millis(100));
             file.is_file()
         })

@@ -4,7 +4,7 @@ import { api, isApiError, on } from "../lib/api";
 import type { Answer, AppStatus, ClientQuote, Effort, LiveEvent, ProjectView, TaskRecord, TaskSpec } from "../lib/types";
 import { cutShort, HEAVY_CONTEXT } from "../lib/types";
 import { HelpCard, LaunchBar, ModelLine, QuestionCard } from "./TaskExtras";
-import { amount, duration, minutes, moment, money, percent, retryKey } from "../lib/format";
+import { amount, duration, minutes, moment, money, percent, retryKey, spendRatio } from "../lib/format";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 import { BatchWait, canDefer, NotUrgent } from "./Batch";
 import { Moon } from "./Logo";
@@ -839,23 +839,28 @@ function QuoteStage({
 
 function CostBar({ task, status, spent }: { task: TaskRecord; status: AppStatus; spent: number }) {
   const { t, i18n } = useTranslation();
-  const cap = task.cap_check?.status === "ok" || task.cap_check?.status === "warn" ? task.cap_check.effective_cap_usd : null;
-  const ratio = cap ? Math.min(1, spent / cap) : task.quote ? Math.min(1, spent / Math.max(task.quote.high_usd, 0.01)) : 0;
+  const lang = i18n.language;
+  const { ratio, cap, share } = spendRatio(task, spent);
   const q = task.quote;
-  const pctPerUsd = task.mode === "subscription" && q?.quota && q.likely_usd > 0 ? q.quota.likely_pct / q.likely_usd : null;
-  const fmt = (usd: number) => (pctPerUsd ? percent(usd * pctPerUsd, i18n.language) : money(usd, status.settings, i18n.language));
+  const fmt = (usd: number) => (share !== null ? percent(usd * share, lang) : money(usd, status.settings, lang));
+  const now = cap || share === null ? fmt(spent) : t("task.quotaShare", { pct: fmt(spent) });
+  const max = cap ?? (share === null && q ? q.high_usd : null);
   return (
     <div className="costbar">
       <div className="row between small">
         <span>{t("task.spentSoFar")}</span>
         <b>
-          {fmt(spent)}
-          {cap ? ` / ${fmt(cap)}` : ""}
+          {now}
+          {max ? ` / ${fmt(max)}` : ""}
         </b>
       </div>
-      <div className="bar" role="progressbar" aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div className="bar" role="progressbar" aria-label={t("task.spentSoFar")} aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${ratio * 100}%` }} className={ratio > 0.85 ? "hot" : ""} />
       </div>
+      <p className="muted small">
+        {t("task.spendNotProgress")}
+        {q ? ` ${t("task.spendQuoted", { low: fmt(q.low_usd), high: fmt(q.high_usd) })}` : ""}
+      </p>
     </div>
   );
 }

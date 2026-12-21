@@ -228,7 +228,9 @@
       "tiny": "eine winzige Aufgabe: schnell und günstiger",
       "huge": "eine sehr große Aufgabe: das stärkste",
       "chosen": "das, das du gewählt hast"
-    }
+    },
+    "spendNotProgress": "Dieser Balken zeigt den Verbrauch, nicht den Fortschritt der Arbeit.",
+    "spendQuoted": "Angebot: {{low}} bis {{high}}."
   },
   "verdict": {
     "success": "Alles funktioniert",
@@ -1135,7 +1137,8 @@
     "v0_1_34": "Ein rotes Quadrat neben einem arbeitenden Projekt stoppt seine Arbeit; Erledigtes bleibt, und eine gestoppte Aufgabe kann fortgesetzt werden.\nDer Gesprächsverlauf zeigt die laufende Arbeit seines Projekts live, mit Aufgabe öffnen und Stoppen.",
     "v0_1_35": "Der Gesprächsverlauf zeigt jetzt oben die Seite der laufenden Aufgabe: Fragen, Angebot, laufende Arbeit mit Stoppen.\nEin Klick auf das Projekt findet sie wieder.",
     "v0_1_36": "Ein einziger Gesprächsverlauf pro Projekt: Schreib deine nächste Anfrage darunter und kehre von dort zu jeder Aufgabe zurück.\nClaude kann während der Arbeit anhalten, um dir eine Frage zu stellen, und macht mit deiner Antwort weiter.\nStarten-Knöpfe für das, was gemacht wurde, und Anfragen, geplant für Tag und Uhrzeit.\nSkills und Konnektoren werden mit dem Angebot vorgeschlagen, und eine Seite Gedächtnis zeigt, was Baguette und Claude Code sich merken.",
-    "v0_1_37": "Der Starten-Knopf gibt Windows den üblichen Pfad einer Datei: Mehr Programme können sie öffnen.\nStarten lehnt Webadressen ab, die einen Befehl verstecken könnten."
+    "v0_1_37": "Der Starten-Knopf gibt Windows den üblichen Pfad einer Datei: Mehr Programme können sie öffnen.\nStarten lehnt Webadressen ab, die einen Befehl verstecken könnten.",
+    "v0_1_38": "Während einer Aufgabe zeigen der Verbrauchsbalken und die Zahl daneben jetzt dasselbe.\nDas Angebot steht unter dem Balken, mit dem Hinweis: Er zeigt den Verbrauch, nicht den Fortschritt der Arbeit."
   },
   "help": {
     "title": "Das kann helfen",

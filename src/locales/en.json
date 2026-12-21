@@ -228,7 +228,9 @@
       "tiny": "a tiny task: quick and cheaper",
       "huge": "a very large task: the strongest",
       "chosen": "the one you chose"
-    }
+    },
+    "spendNotProgress": "This bar shows what is spent, not how far the work is.",
+    "spendQuoted": "Quote: {{low}} to {{high}}."
   },
   "verdict": {
     "success": "Everything works",
@@ -1135,7 +1137,8 @@
     "v0_1_34": "A red square next to a working project stops its work; what was done is kept and a stopped task can be continued.\nThe discussion thread shows the work running in its project live, with Open the task and Stop.",
     "v0_1_35": "The discussion thread now shows the page of the task under way on top: questions, quote, work in progress with Stop.\nClicking the project finds it again.",
     "v0_1_36": "One discussion thread per project: write your next request under it, go back to any task from it.\nClaude can stop to ask you a question during the work, then goes on with your answer.\nLaunch buttons for what was made, and requests planned for a day and time.\nSkills and connectors suggested with the quote, and a Memory page to sort what Baguette and Claude Code remember.",
-    "v0_1_37": "The Launch button gives Windows the usual path of a file, so more programs can open it.\nLaunch refuses web addresses that could hide a command."
+    "v0_1_37": "The Launch button gives Windows the usual path of a file, so more programs can open it.\nLaunch refuses web addresses that could hide a command.",
+    "v0_1_38": "While a task runs, the spending bar and the number next to it now show the same thing.\nThe quote is written under the bar, with a reminder that it shows what is spent, not how far the work is."
   },
   "help": {
     "title": "This may help",

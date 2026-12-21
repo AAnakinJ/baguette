@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compact, direction, dollars, duration, minutes, moment, money, nextAt, percent, retryKey, shortDay, windowShare } from "./format";
+import { compact, direction, dollars, duration, minutes, moment, money, nextAt, percent, retryKey, shortDay, windowShare, spendRatio } from "./format";
 import type { Quote } from "./types";
 
 const eur = { currency: "eur" as const, usd_to_eur: 0.5 };
@@ -111,5 +111,20 @@ describe("retryKey", () => {
     expect(retryKey('{"message":"401 {\\"type\\":\\"authentication_error\\"}"}')).toBe("event.retryingSignIn");
     expect(retryKey("529 overloaded_error")).toBe("event.retrying");
     expect(retryKey(undefined)).toBe("event.retrying");
+  });
+});
+
+describe("spendRatio", () => {
+  // A real case: 41 % of the window written next to a bar at 8 % (of the quote's maximum).
+  const quote = { likely_usd: 28, high_usd: 51.45, quota: { low_pct: 72, likely_pct: 280, high_pct: 514.5, measured: false } } as never;
+  it("is the share of the 5-hour window written next to it", () => {
+    const r = spendRatio({ mode: "subscription", quote, cap_check: { status: "ok", effective_cap_usd: null } as never }, 4.1);
+    expect(r.ratio).toBeCloseTo(0.41);
+    expect(r.cap).toBeNull();
+    expect(spendRatio({ mode: "subscription", quote, cap_check: null }, 20).ratio).toBe(1);
+  });
+  it("is out of the cap, or of the quote's maximum with an API key", () => {
+    expect(spendRatio({ mode: "subscription", quote, cap_check: { status: "ok", effective_cap_usd: 10 } as never }, 5).ratio).toBeCloseTo(0.5);
+    expect(spendRatio({ mode: "api_key", quote, cap_check: null } as never, 5.145).ratio).toBeCloseTo(0.1);
   });
 });

@@ -228,7 +228,9 @@
       "tiny": "una tarea muy pequeña: rápido y más barato",
       "huge": "una tarea muy grande: el más potente",
       "chosen": "el que elegiste"
-    }
+    },
+    "spendNotProgress": "Esta barra muestra el gasto, no el avance del trabajo.",
+    "spendQuoted": "Presupuesto: de {{low}} a {{high}}."
   },
   "verdict": {
     "success": "Todo funciona",
@@ -1135,7 +1137,8 @@
     "v0_1_34": "Un cuadrado rojo junto a un proyecto que trabaja detiene su trabajo; lo hecho se conserva y una tarea detenida se puede continuar.\nEl hilo de conversación muestra en directo el trabajo en curso de su proyecto, con Abrir la tarea y Detener.",
     "v0_1_35": "El hilo de conversación ahora muestra arriba la página de la tarea en curso: preguntas, presupuesto, trabajo en curso con Detener.\nAl hacer clic en el proyecto la vuelves a encontrar.",
     "v0_1_36": "Un solo hilo de conversación por proyecto: escribe tu próxima petición debajo y vuelve a cualquier tarea desde él.\nClaude puede detenerse para hacerte una pregunta durante el trabajo y sigue con tu respuesta.\nBotones Abrir para lo que se hizo, y peticiones programadas para un día y una hora.\nSkills y conectores sugeridos con el presupuesto, y una página Memoria para ordenar lo que recuerdan Baguette y Claude Code.",
-    "v0_1_37": "El botón Abrir da a Windows la ruta habitual de un archivo: más programas pueden abrirlo.\nAbrir rechaza las direcciones web que podrían ocultar un comando."
+    "v0_1_37": "El botón Abrir da a Windows la ruta habitual de un archivo: más programas pueden abrirlo.\nAbrir rechaza las direcciones web que podrían ocultar un comando.",
+    "v0_1_38": "Durante una tarea, la barra de gasto y el número de al lado muestran ahora lo mismo.\nEl presupuesto aparece debajo de la barra, con un recordatorio: muestra el gasto, no el avance del trabajo."
   },
   "help": {
     "title": "Esto puede ayudarte",

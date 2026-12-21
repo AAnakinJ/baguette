@@ -228,7 +228,9 @@
       "tiny": "une toute petite tâche : rapide et moins cher",
       "huge": "une très grosse tâche : le plus puissant",
       "chosen": "celui que tu as choisi"
-    }
+    },
+    "spendNotProgress": "Cette barre montre la dépense, pas l'avancement du travail.",
+    "spendQuoted": "Devis : de {{low}} à {{high}}."
   },
   "verdict": {
     "success": "Tout fonctionne",
@@ -1135,7 +1137,8 @@
     "v0_1_34": "Un carré rouge à côté d'un projet qui travaille arrête son travail ; ce qui a été fait est gardé et une tâche arrêtée peut être reprise.\nLe fil de discussion montre en direct le travail en cours dans son projet, avec Ouvrir la tâche et Arrêter.",
     "v0_1_35": "Le fil de discussion affiche maintenant en haut la page de la tâche en cours : questions, devis, travail en cours avec Arrêter.\nCliquer sur le projet la retrouve.",
     "v0_1_36": "Un seul fil de discussion par projet : écris ta demande en dessous, reviens à n'importe quelle tâche depuis le fil.\nClaude peut s'arrêter pour te poser une question pendant le travail, puis il continue avec ta réponse.\nDes boutons Lancer pour ce qui a été fait, et des demandes planifiées à un jour et une heure.\nDes skills et connecteurs proposés avec le devis, et une page Mémoire pour trier ce que retiennent Baguette et Claude Code.",
-    "v0_1_37": "Le bouton Lancer donne à Windows le chemin habituel d'un fichier : plus de programmes peuvent l'ouvrir.\nLancer refuse les adresses web qui pourraient cacher une commande."
+    "v0_1_37": "Le bouton Lancer donne à Windows le chemin habituel d'un fichier : plus de programmes peuvent l'ouvrir.\nLancer refuse les adresses web qui pourraient cacher une commande.",
+    "v0_1_38": "Pendant une tâche, la barre de dépense et le chiffre à côté montrent maintenant la même chose.\nLe devis est écrit sous la barre, avec un rappel : elle montre la dépense, pas l'avancement du travail."
   },
   "help": {
     "title": "Ça peut t'aider",
