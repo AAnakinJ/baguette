@@ -395,6 +395,67 @@ pub fn fresh_context(title: &str) -> String {
     )
 }
 
+/// Added to the system prompt of every run of a task: how to ask the person something in the
+/// middle of the work, and how to say how to start what was made. Baguette reads both from the
+/// final message (`QUESTION:` and `LAUNCH:` lines) and takes them out of what the person reads.
+pub const WORK_RULES: &str = r#"The person follows your work in Baguette, an app that runs you. They cannot answer you while you work, except through this rule (the AskUserQuestion tool does not reach them).
+When you reach a choice that only they can make and that changes the result in a way they would notice (what the thing does, who it is for, facts only they know such as names, prices or contact details, money, accounts, anything hard to undo), and no safe default exists: stop working right away instead of guessing or inventing placeholders. Write in one sentence what is done so far, then each question on its own line starting with "QUESTION: " (three at most, short, in the language of the summary, the choices you see in brackets). End your answer there: the work is kept, and the answers come back in this same conversation, then you go on. Small choices with a sensible default (colors, layout, wording): take the default and list it at the end instead of asking.
+When the work is finished and what you made can be started or opened (a website, a game, an app, a program, a document), end the summary with one line per way to start it, as the last lines: "LAUNCH: <one or two words naming the version, e.g. Browser, Windows, Android> | <the command to run in the project folder, or - if nothing has to run> | <the address or file to open, or -  if none>". Example: "LAUNCH: Browser | npm start | http://localhost:3000". Use only commands you checked work, that need no key or secret, and that you built for this. Nothing installs or deletes anything on the person's computer outside the project folder. No LAUNCH line when there is nothing to start."#;
+
+/// A way to start what a task made, read from a `LAUNCH:` line.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Launch {
+    pub label: String,
+    /// Run in the project folder, in a window of its own; empty when nothing has to run.
+    #[serde(default)]
+    pub command: String,
+    /// Opened once the command has had time to start (an address or a file of the project).
+    #[serde(default)]
+    pub open: String,
+}
+
+/// The final message, split into what the person reads, the questions Claude waits on and the
+/// ways to start what it made.
+pub fn read_final(text: &str) -> (String, Vec<String>, Vec<Launch>) {
+    let mut keep = Vec::new();
+    let mut questions = Vec::new();
+    let mut launches = Vec::new();
+    for line in text.lines() {
+        let bare = line.trim().trim_start_matches(['-', '*', '>', ' ']).trim_start_matches("**").trim();
+        let upper = bare.to_ascii_uppercase();
+        if let Some(rest) = upper.strip_prefix("QUESTION").and_then(|r| r.trim_start_matches("**").trim_start().strip_prefix(':')) {
+            let q = bare[bare.len() - rest.len()..].trim().trim_start_matches("**").trim();
+            if !q.is_empty() && questions.len() < 5 {
+                questions.push(q.to_string());
+            }
+            continue;
+        }
+        if let Some(rest) = upper.strip_prefix("LAUNCH:") {
+            let raw = &bare[bare.len() - rest.len()..];
+            let parts: Vec<&str> = raw.split('|').map(str::trim).collect();
+            let none = |s: &str| if s == "-" || s.eq_ignore_ascii_case("none") { String::new() } else { s.trim_matches('`').to_string() };
+            let label = parts.first().map(|s| s.trim_matches('*').trim().to_string()).unwrap_or_default();
+            let command = parts.get(1).map(|s| none(s)).unwrap_or_default();
+            let open = parts.get(2).map(|s| none(s)).unwrap_or_default();
+            if !label.is_empty() && (!command.is_empty() || !open.is_empty()) && launches.len() < 6 {
+                launches.push(Launch { label: label.chars().take(24).collect(), command, open });
+            }
+            continue;
+        }
+        keep.push(line);
+    }
+    (keep.join("\n").trim_end().to_string(), questions, launches)
+}
+
+/// The person's answers to the questions Claude stopped on, sent in the same session.
+pub fn answers(text: &str, lang: &str) -> String {
+    format!(
+        "The person answered your questions:\n\n{}\n\nGo on with the work from where you stopped, with these answers. Do not redo what is done. Write the final summary in {}.",
+        text.trim(),
+        language_name(lang)
+    )
+}
+
 /// Sent in the same session after a usage limit or an outage cut the run short.
 pub fn resume_after_limit(lang: &str) -> String {
     format!(
@@ -418,6 +479,20 @@ Say plainly in the final summary if something could not be finished. Write it in
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn questions_and_ways_to_start_are_taken_out_of_the_summary() {
+        let text = "Le site est fait.\n\nQUESTION: Quel est le nom de la boutique ?\n- **QUESTION:** Tu vends quoi ? [pain, gâteaux]\nLAUNCH: Navigateur | `npm start` | http://localhost:3000\nLAUNCH: Fichier | - | index.html\nLAUNCH: Rien | - | -";
+        let (keep, q, l) = read_final(text);
+        assert_eq!(keep, "Le site est fait.");
+        assert_eq!(q, vec!["Quel est le nom de la boutique ?", "Tu vends quoi ? [pain, gâteaux]"]);
+        assert_eq!(l, vec![
+            Launch { label: "Navigateur".into(), command: "npm start".into(), open: "http://localhost:3000".into() },
+            Launch { label: "Fichier".into(), command: String::new(), open: "index.html".into() },
+        ]);
+        let (same, none, nothing) = read_final("Done: no question here, see QUESTION: in the middle.");
+        assert_eq!((same.as_str(), none.len(), nothing.len()), ("Done: no question here, see QUESTION: in the middle.", 0, 0));
+    }
 
     fn spec() -> TaskSpec {
         TaskSpec {

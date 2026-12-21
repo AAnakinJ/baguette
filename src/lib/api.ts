@@ -1,6 +1,6 @@
 // Calls into the Rust backend. Outside Tauri (plain browser preview, UI tests) a mock
 // backend answers instead, so every screen can be shown without Claude Code.
-import type { Answer, ApiError, AppStatus, DoctorItem, ScanReport, Snapshot, LiveEvent, ClientQuote, Conversation, ConversationsView, ConvMeta, SearchHit, FreelanceProfile, LicenceView, RefreshRequest, Statement, MemoryItem, NightOptions, NightReport, NightView, PastProject, Project, ProjectView, RouteOverrides, Settings, TaskRecord, WaitWhen, WaitingView, SkillSuggestion, SkillOutcome, Spending, Connector, ConnectorScope, FoundSkill, InstalledSkill, SkillUpdate, Backup, DataSafety } from "./types";
+import type { Answer, ApiError, AppStatus, DoctorItem, ScanReport, Snapshot, LiveEvent, ClientQuote, Conversation, ConversationsView, ConvMeta, SearchHit, FreelanceProfile, LicenceView, RefreshRequest, Statement, MemoryItem, NightOptions, NightReport, NightView, PastProject, Project, ProjectView, RouteOverrides, Settings, TaskRecord, WaitWhen, WaitingView, SkillSuggestion, SkillOutcome, Spending, Connector, ConnectorScope, FoundSkill, InstalledSkill, SkillUpdate, Backup, DataSafety, TaskHelp, MemoryFact } from "./types";
 import { mock } from "./mock";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -125,6 +125,11 @@ export const api = {
   conversationsSearch: (query: string) => call<SearchHit[]>("conversations_search", { query }),
   conversationMetaSet: (id: string, change: ConvMeta) => call<void>("conversation_meta_set", { id, change }),
   taskResume: (taskId: string) => call<TaskRecord>("task_resume", { taskId }),
+  taskAnswer: (taskId: string, answer: string) => call<TaskRecord>("task_answer", { taskId, answer }),
+  taskLaunch: (taskId: string, index: number) => call<void>("task_launch", { taskId, index }),
+  taskSuggestions: (taskId: string) => call<TaskHelp>("task_suggestions", { taskId }),
+  memoryView: (projectId: string) => call<MemoryFact[]>("memory_view", { projectId }),
+  memoryForget: (projectId: string, baguetteKey: string | null, claudeFile: string | null) => call<MemoryFact[]>("memory_forget", { projectId, baguetteKey, claudeFile }),
   taskRunning: (taskId: string) => call<boolean>("task_running", { taskId }),
   runningProjects: () => call<string[]>("running_projects"),
   runningTasks: (projectId: string) => call<string[]>("running_tasks", { projectId }),
@@ -132,7 +137,7 @@ export const api = {
   conversationContinue: (projectId: string, id: string, request: string) => call<TaskRecord>("conversation_continue", { projectId, id, request }),
   conversationRestart: (projectId: string, id: string, request: string) => call<TaskRecord>("conversation_restart", { projectId, id, request }),
   claudeKeepDaysSet: (days: number) => call<number>("claude_keep_days_set", { days }),
-  waitingAdd: (projectId: string, text: string, question: boolean, when: WaitWhen) => call<WaitingView>("waiting_add", { projectId, text, question, when }),
+  waitingAdd: (projectId: string, text: string, question: boolean, when: WaitWhen, at?: number) => call<WaitingView>("waiting_add", { projectId, text, question, when, at: at ?? null }),
   waitingRemove: (id: string) => call<WaitingView>("waiting_remove", { id }),
   dailyShareAnyway: () => call<WaitingView>("daily_share_anyway"),
   waitingSendNow: (id: string) => call<WaitingView>("waiting_send_now", { id }),

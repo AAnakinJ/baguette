@@ -138,6 +138,12 @@ pub struct Attempt {
     /// Last subscription rate-limit state seen during the run (night pilot pauses on it).
     #[serde(default)]
     pub rate_limit: Option<crate::claude::RateLimitInfo>,
+    /// What Claude asks the person: the work waits on the answers when it stopped for them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<String>,
+    /// Ways to start what was made (a button each).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub launches: Vec<prompts::Launch>,
 }
 
 /// A task changes the project and is verified; a question only reads it and answers.
@@ -244,6 +250,25 @@ impl TaskRecord {
             && matches!(self.status, TaskStatus::Failed | TaskStatus::Stopped)
             && self.last_attempt().is_some_and(|a| a.session_id.is_some() && (a.error.is_some() || a.stopped.is_some()))
     }
+}
+
+/// How to start what a run made when Claude did not say: the project's own start script, or
+/// its page. Nothing when neither is there.
+pub fn guess_launches(dir: &Path) -> Vec<prompts::Launch> {
+    let pkg = dir.join("package.json");
+    if let Some(scripts) = std::fs::read_to_string(&pkg).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()).and_then(|v| v.get("scripts").cloned()) {
+        let install = if dir.join("node_modules").is_dir() { "" } else { "npm install && " };
+        for (name, command) in [("dev", "npm run dev"), ("start", "npm start")] {
+            if scripts.get(name).is_some() {
+                return vec![prompts::Launch { label: String::new(), command: format!("{install}{command}"), open: String::new() }];
+            }
+        }
+        return vec![];
+    }
+    if dir.join("index.html").is_file() {
+        return vec![prompts::Launch { label: String::new(), command: String::new(), open: "index.html".into() }];
+    }
+    vec![]
 }
 
 /// Live event sent to the UI during a run.
@@ -678,6 +703,9 @@ impl<'a> Pipeline<'a> {
         inv.partial_messages = true;
         inv.no_connectors = route.no_connectors;
         inv.fallback_model = self.fallback_for(inv.model.as_deref());
+        if t.kind == TaskKind::Task {
+            inv.append_system_prompt = Some(prompts::WORK_RULES.to_string());
+        }
         if route.lean {
             let mut tools: Vec<String> = routing::LEAN_TOOLS.iter().map(|t| t.to_string()).collect();
             if route.no_skills && !project_skills(dir) {
@@ -740,6 +768,7 @@ impl<'a> Pipeline<'a> {
         let mut context = 0;
         let mut next_model = None;
         let mut open_tools = std::collections::HashSet::new();
+        let mut needs_person = None;
         let mut outcome = self
             .runner
             .run(&inv, cancel.clone(), |ev| {
@@ -754,6 +783,7 @@ impl<'a> Pipeline<'a> {
                     _ => {}
                 }
                 match ev {
+                    Event::NeedsPerson { detail } => needs_person = Some(detail.clone()),
                     Event::ToolUse { id, .. } => drop(open_tools.insert(id.clone())),
                     Event::ToolResult { tool_use_id, .. } => drop(open_tools.remove(tool_use_id)),
                     _ => {}
@@ -827,6 +857,19 @@ impl<'a> Pipeline<'a> {
         }
         t.timings.run_ms += clock.elapsed().as_millis() as u64;
         let result = outcome.result.clone().unwrap_or_default();
+        // Questions and ways to start what was made come out of the summary the person reads.
+        let (summary, mut questions, mut launches) = prompts::read_final(&result.text);
+        let asks = !questions.is_empty() && outcome.stopped.is_none() && outcome.succeeded();
+        if questions.is_empty() {
+            // Claude Code saw the turn end on something only the person can give: shown with
+            // an answer box, the work is still checked.
+            questions.extend(needs_person.filter(|_| outcome.succeeded()));
+        }
+        if asks {
+            launches.clear();
+        } else if launches.is_empty() && outcome.succeeded() {
+            launches = guess_launches(&dir);
+        }
 
         // What changed, and does any of it leak a secret?
         let (snapshot_after, changes) = match (&timeline, &snapshot_before) {
@@ -852,8 +895,8 @@ impl<'a> Pipeline<'a> {
             turns: result.num_turns,
             // Claude Code only knows the length of the second part.
             duration_ms: if finished_with.is_some() { clock.elapsed().as_millis() as u64 } else { result.duration_ms },
-            summary: result.text.clone(),
-            stopped: outcome.stopped,
+            summary,
+            stopped: if asks { Some(StopReason::Question) } else { outcome.stopped },
             error: outcome
                 .api_error
                 .clone()
@@ -866,10 +909,12 @@ impl<'a> Pipeline<'a> {
             leaks,
             screenshots: vec![],
             rate_limit: outcome.rate_limit.clone(),
+            questions,
+            launches,
         });
 
         // Calibrate future quotes on finished first attempts only.
-        if outcome.stopped.is_none() && finished_with.is_none() && t.attempts.len() == 1 && cost > 0.0 && !outside {
+        if outcome.stopped.is_none() && !asks && finished_with.is_none() && t.attempts.len() == 1 && cost > 0.0 && !outside {
             if let (Some(spec), Some(route)) = (&t.spec, &t.route) {
                 let stats = project::scan(&dir);
                 let est = quote::base_estimate_usd(spec.size, route.effort.unwrap_or(Effort::Medium), &self.price_model(&route.model), stats.size_factor());
@@ -880,6 +925,7 @@ impl<'a> Pipeline<'a> {
         }
 
         t.status = match (outcome.stopped, outcome.succeeded()) {
+            _ if asks => TaskStatus::Stopped,
             (Some(_), _) => TaskStatus::Stopped,
             (None, true) => TaskStatus::Verifying,
             (None, false) => TaskStatus::Failed,
@@ -1359,6 +1405,34 @@ impl<'a> Pipeline<'a> {
             None => t.prompt.clone().ok_or_else(|| Error::Invalid("no prompt".into()))?,
         };
         self.run_attempt(&mut t, prompt, resume, None, cancel.clone(), on_event).await?;
+        if t.status == TaskStatus::Verifying {
+            self.verify_record(&mut t, cancel).await?;
+        }
+        Ok(t)
+    }
+
+    /// The person's answers to what Claude asked: they go to the same session, the work goes
+    /// on, then it is checked like a normal run.
+    pub async fn answer_questions(
+        &self,
+        task_id: &str,
+        text: &str,
+        cancel: watch::Receiver<bool>,
+        on_event: &mut (dyn FnMut(LiveEvent) + Send),
+    ) -> Result<TaskRecord> {
+        let mut t = self.load(task_id)?;
+        if text.trim().is_empty() {
+            return Err(Error::Invalid("empty request".into()));
+        }
+        let session = t
+            .last_attempt()
+            .filter(|a| !a.questions.is_empty())
+            .and_then(|a| a.session_id.clone())
+            .ok_or_else(|| Error::Invalid("no_question".into()))?;
+        if matches!(t.status, TaskStatus::Running | TaskStatus::Verifying) {
+            return Err(Error::Invalid("the task is running".into()));
+        }
+        self.run_attempt(&mut t, prompts::answers(text, &self.settings.language), Some(session), None, cancel.clone(), on_event).await?;
         if t.status == TaskStatus::Verifying {
             self.verify_record(&mut t, cancel).await?;
         }

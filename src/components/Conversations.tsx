@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { cutShort, HEAVY_CONTEXT } from "../lib/types";
 import { LiveWork } from "./LiveWork";
+import { Timeline } from "./Timeline";
 import type { Conversation, ConversationSummary, ConversationsView, ConvEntry, ConvMeta, ConvStep, ProjectView, SearchHit, TaskRecord } from "../lib/types";
 import { compact, date, dollars } from "../lib/format";
 import { Markdown } from "../lib/markdown";
@@ -341,7 +342,49 @@ type ThreadItem = { kind: "session"; conv: Conversation; summary: ConversationSu
 /** Every conversation of the project, oldest first, read as one long conversation that goes on:
  * a thin line marks where each session started. The latest sessions load first, older ones on
  * demand. */
-export function ProjectThread({ project, reload, onOpenTask, onOpenConversation, onNewTask, followed }: { followed?: string | null; project: ProjectView; reload: number; onOpenTask: (taskId: string, resume?: boolean) => void; onOpenConversation: (c: ConversationSummary) => void; onNewTask: () => void }) {
+/** "Revenir ici" on a Baguette task of the thread: the project goes back to how it was just after
+ * that task (the files of now are saved first, so it can be undone). */
+function BackHere({ projectId, taskId }: { projectId: string; taskId: string }) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState<"idle" | "confirm" | "busy" | "done">("idle");
+  const [error, setError] = useState<unknown>(null);
+  const go = async () => {
+    setStep("busy");
+    try {
+      const task = await api.taskGet(taskId);
+      const snap = [...(task.attempts ?? [])].reverse().find((a) => a.snapshot_after)?.snapshot_after;
+      if (!snap) throw { code: "not_found", message: t("timeline.empty") };
+      await api.timelineRestore(projectId, snap);
+      setStep("done");
+    } catch (e) {
+      setError(e);
+      setStep("idle");
+    }
+  };
+  if (step === "done") return <span className="ok-text small">✓ {t("timeline.restored")}</span>;
+  return (
+    <>
+      {step === "confirm" ? (
+        <span className="row thread-back">
+          <span className="warn-text small">{t("timeline.confirm")}</span>
+          <button className="btn-ghost btn-small" onClick={() => setStep("idle")}>
+            {t("health.cancel")}
+          </button>
+          <button className="btn-small" onClick={() => void go()}>
+            {t("health.confirm")}
+          </button>
+        </span>
+      ) : (
+        <button className="btn-ghost btn-small thread-back" disabled={step === "busy"} onClick={() => setStep("confirm")} title={t("thread.backHint")}>
+          ↺ {t("timeline.restore")}
+        </button>
+      )}
+      <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
+    </>
+  );
+}
+
+export function ProjectThread({ project, reload, onOpenTask, onOpenConversation, onLatest, followed }: { followed?: string | null; project: ProjectView; reload: number; onOpenTask: (taskId: string, resume?: boolean) => void; onOpenConversation: (c: ConversationSummary) => void; onLatest?: (c: { id: string; contextTokens: number } | null) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const projectId = project.project.id;
@@ -391,9 +434,20 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
   useEffect(() => {
     if (!scrolled.current && loaded.length > 0) {
       scrolled.current = true;
-      end.current?.scrollIntoView({ block: "end" });
+      // The page of the task under way, or the box for the next request, under the thread.
+      const flow = document.querySelector(".main .flow");
+      if (flow) flow.scrollIntoView({ block: "start" });
+      else end.current?.scrollIntoView({ block: "end" });
     }
   }, [loaded]);
+
+  // The box for the next request, under the thread, goes on in its latest conversation.
+  const latestConv = loaded[loaded.length - 1];
+  useEffect(() => {
+    if (!sessions) return;
+    onLatest?.(latestConv ? { id: latestConv.id, contextTokens: latestConv.context_tokens } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestConv?.id, latestConv?.context_tokens, sessions]);
 
   const older = async () => {
     if (hiddenItems > 0) {
@@ -414,7 +468,6 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
     }
   };
 
-  const latest = loaded[loaded.length - 1];
   const totalTokens = (sessions ?? []).reduce((n, c) => n + c.tokens, 0);
   return (
     <>
@@ -422,13 +475,12 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
     <Card title={`${t("thread.title")} · ${project.project.name}`}>
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
       {!sessions && !error && <Spinner label={t("app.loading")} />}
-      {sessions && sessions.length === 0 && (
-        <div className="stack">
-          <p className="muted">{t("thread.empty")}</p>
-          <div className="row">
-            <button onClick={onNewTask}>{t("nav.newTask")}</button>
-          </div>
-        </div>
+      {sessions && sessions.length === 0 && <p className="muted">{t("thread.empty")}</p>}
+      {sessions && sessions.length > 0 && (
+        <details className="thread-points">
+          <summary className="small muted">{t("thread.allPoints")}</summary>
+          <Timeline projectId={projectId} />
+        </details>
       )}
       {sessions && sessions.length > 0 && (
         <>
@@ -452,6 +504,7 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
                     {it.summary.task_id ? " · Baguette" : ""}
                   </button>
                   <span className="thread-line" aria-hidden />
+                  {it.summary.task_id && <BackHere projectId={projectId} taskId={it.summary.task_id} />}
                 </div>
               ) : it.shown.kind === "actions" ? (
                 <Actions key={it.key} actions={it.shown.actions} />
@@ -460,7 +513,6 @@ export function ProjectThread({ project, reload, onOpenTask, onOpenConversation,
               ),
             )}
           </div>
-          {latest && <ContinueHere projectId={projectId} id={latest.id} contextTokens={latest.context_tokens} onPrepared={(task) => onOpenTask(task.id, cutShort(task))} />}
         </>
       )}
       <div ref={end} />

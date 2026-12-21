@@ -153,7 +153,7 @@ export interface UsageView {
   observed_at: number;
 }
 
-export type WaitWhen = "five_hour" | "next_day";
+export type WaitWhen = "five_hour" | "next_day" | "at";
 
 export interface WaitingItem {
   id: string;
@@ -161,6 +161,8 @@ export interface WaitingItem {
   text: string;
   question: boolean;
   when: WaitWhen;
+  /** The time chosen for a planned request (unix seconds). */
+  at?: number | null;
   created_at: number;
   next_day_start: number;
   window_end: number | null;
@@ -474,6 +476,27 @@ export interface ProjectStats {
   truncated: boolean;
 }
 
+/** A way to start what a task made: a command run in the project folder, then an address or a file opened. */
+export interface Launch {
+  label: string;
+  command: string;
+  open: string;
+}
+
+/** What may help a task before it runs: skills to install, services to connect to Claude. */
+export interface TaskHelp {
+  skills: SkillSuggestion[];
+  connectors: string[];
+}
+
+/** One fact of the Memory page, from Baguette, from Claude Code, or from both. */
+export interface MemoryFact {
+  text: string;
+  detail: string;
+  baguette_key: string | null;
+  claude_file: string | null;
+}
+
 export interface MemoryItem {
   key: string;
   question: string;
@@ -602,7 +625,11 @@ export interface Attempt {
   turns: number;
   duration_ms: number;
   summary: string;
-  stopped: "budget" | "cancelled" | "retry_limit" | null;
+  stopped: "budget" | "cancelled" | "retry_limit" | "near_cap" | "question" | null;
+  /** What Claude asks the person; the work waits on the answers when `stopped` is "question". */
+  questions?: string[];
+  /** Ways to start what was made (a button each). */
+  launches?: Launch[];
   error: string | null;
   denials: PermissionDenial[];
   snapshot_before: string | null;
@@ -692,6 +719,7 @@ export type StreamEvent =
   | { kind: "api_error"; code: string; message: string }
   | { kind: "retry"; reason: string }
   | { kind: "model_switched"; model: string }
+  | { kind: "needs_person"; detail: string }
   | { kind: "rate_limit"; info: { status: string; limit_type: string | null; resets_at: number | null } }
   | { kind: "result"; result: { is_error: boolean; text: string; total_cost_usd: number } };
 
@@ -760,7 +788,7 @@ export interface SearchHit {
 
 /** "A task finished", "a waiting request went out": shown as a desktop notification. */
 export interface Notice {
-  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared" | "spend_alert" | "share_near" | "waiting_resume";
+  kind: "task_done" | "task_failed" | "answered" | "waiting_sent" | "waiting_failed" | "night_done" | "prepared" | "spend_alert" | "share_near" | "waiting_resume" | "task_question";
   title: string;
   project_id: string | null;
   task_id: string | null;

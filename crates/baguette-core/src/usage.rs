@@ -215,6 +215,9 @@ pub enum When {
     FiveHour,
     /// The next day, once the 5-hour window running at midnight is over.
     NextDay,
+    /// At the time the person chose ("Plan"): the task is then prepared and, when nothing needs
+    /// their answer and the quote is within the caps, done by itself.
+    At,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -242,6 +245,9 @@ pub struct Waiting {
     /// Not a new request: the task cut short by the usage limit, to continue where it stopped.
     #[serde(default)]
     pub resume_task: Option<String>,
+    /// The time chosen for a planned request (`When::At`), unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
 }
 
 /// A task is resumed by itself at most this many times (then it is left to the person).
@@ -255,6 +261,8 @@ pub fn due_at(w: &Waiting, v: &UsageView) -> i64 {
     let base = match w.when {
         When::FiveHour => after_window(w.created_at, five),
         When::NextDay => after_window(w.next_day_start, five),
+        // A planned time is kept as it is, even if the window then still runs.
+        When::At => w.at.unwrap_or(w.created_at),
     };
     // A resumed task never goes before the reset Claude Code announced, even when the latest
     // reading is older than the limit that stopped it.
@@ -273,11 +281,15 @@ fn save_waiting(store: &Store, items: &[Waiting]) -> Result<()> {
     store.set_value(WAITING_KEY, &serde_json::to_string(items)?)
 }
 
-pub fn add_waiting(store: &Store, project_id: &str, text: &str, question: bool, when: When, now: i64) -> Result<Waiting> {
+pub fn add_waiting(store: &Store, project_id: &str, text: &str, question: bool, when: When, at: Option<i64>, now: i64) -> Result<Waiting> {
     let text = text.trim();
     if text.is_empty() {
         return Err(Error::Invalid("empty request".into()));
     }
+    let at = match when {
+        When::At => Some(at.filter(|a| *a > now - 60).ok_or_else(|| Error::Invalid("plan_time".into()))?),
+        _ => None,
+    };
     let five = state(store)?.five_hour.and_then(|w| w.current(now)).and_then(|w| w.resets_at);
     let w = Waiting {
         id: uuid::Uuid::new_v4().to_string(),
@@ -292,6 +304,7 @@ pub fn add_waiting(store: &Store, project_id: &str, text: &str, question: bool, 
         task_id: None,
         error: None,
         resume_task: None,
+        at,
     };
     let mut items = waiting(store)?;
     items.retain(|i| i.sent_at.map_or(true, |t| now - t < KEEP_SENT_SECS));
@@ -322,6 +335,7 @@ pub fn add_resume(store: &Store, project_id: &str, task_id: &str, title: &str, u
         task_id: None,
         error: None,
         resume_task: Some(task_id.into()),
+        at: None,
     };
     items.push(w.clone());
     save_waiting(store, &items)?;
@@ -435,7 +449,7 @@ mod tests {
     }
 
     fn item(when: When, created_at: i64, next_day_start: i64, window_end: Option<i64>) -> Waiting {
-        Waiting { id: "w".into(), project_id: "p".into(), text: "x".into(), question: false, when, created_at, next_day_start, window_end, sent_at: None, task_id: None, error: None, resume_task: None }
+        Waiting { id: "w".into(), project_id: "p".into(), text: "x".into(), question: false, when, created_at, next_day_start, window_end, sent_at: None, task_id: None, error: None, resume_task: None, at: None }
     }
 
     #[test]
@@ -503,6 +517,9 @@ mod tests {
         let list = vec![item(When::FiveHour, 1_000, 50_000, Some(9_000)), item(When::NextDay, 1_000, 50_000, Some(9_000)), sent];
         assert_eq!(due(&list, &v, 9_200).len(), 1);
         assert_eq!(due(&list, &v, 50_000).len(), 2);
+        // A planned time is kept, even inside a window.
+        let planned = Waiting { at: Some(7_000), ..item(When::At, 1_000, 50_000, Some(9_000)) };
+        assert_eq!(due_at(&planned, &v), 7_000);
     }
 
     #[test]

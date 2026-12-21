@@ -14,6 +14,7 @@ pub mod entitlements;
 pub mod error;
 pub mod guard;
 pub mod licence;
+pub mod memory;
 pub mod pricing;
 pub mod product;
 pub mod quote;

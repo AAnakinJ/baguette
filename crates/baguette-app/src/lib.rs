@@ -26,6 +26,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::watch;
 
 mod awake;
+pub mod launch;
 
 /// What the program around does with an event ("task-event", "notice"...).
 pub type Emit = Arc<dyn Fn(&str, Value) + Send + Sync>;
@@ -600,6 +601,32 @@ fn dunce_canonical(p: &Path) -> std::io::Result<PathBuf> {
     Ok(PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s)))
 }
 
+/// The "Memory" page of a project: Baguette's memory and Claude Code's, a fact both hold once.
+pub fn memory_view(state: &AppState, project_id: String) -> CmdResult<Vec<baguette_core::memory::Fact>> {
+    let project = state.store.get_project(&project_id).map_err(fail)?;
+    let ours = state.store.memory(&project_id).map_err(fail)?;
+    let theirs = history::projects_dir()
+        .and_then(|d| baguette_core::memory::claude_dir(&d, Path::new(&project.path)))
+        .map(|d| baguette_core::memory::read_claude(&d))
+        .unwrap_or_default();
+    Ok(baguette_core::memory::merge(&ours, &theirs))
+}
+
+/// Forgets a fact of the "Memory" page, on each side that holds it.
+pub fn memory_forget(state: &AppState, project_id: String, baguette_key: Option<String>, claude_file: Option<String>) -> CmdResult<Vec<baguette_core::memory::Fact>> {
+    let project = state.store.get_project(&project_id).map_err(fail)?;
+    if let Some(key) = &baguette_key {
+        state.store.forget(&project_id, key).map_err(fail)?;
+    }
+    if let Some(file) = &claude_file {
+        let dir = history::projects_dir()
+            .and_then(|d| baguette_core::memory::claude_dir(&d, Path::new(&project.path)))
+            .ok_or_else(|| fail(Error::NotFound("memory".into())))?;
+        baguette_core::memory::forget_claude(&dir, file).map_err(|e| fail(e.into()))?;
+    }
+    memory_view(state, project_id)
+}
+
 pub fn forget_memory(state: &AppState, project_id: String, key: String) -> CmdResult<Vec<MemoryItem>> {
     state.store.forget(&project_id, &key).map_err(fail)?;
     state.store.memory(&project_id).map_err(fail)
@@ -930,7 +957,9 @@ fn notify_run(state: &AppState, task_id: Option<&str>, r: &Result<TaskRecord, Er
     if t.status == TaskStatus::Stopped {
         notify_spending(state);
     }
+    let asks = t.last_attempt().is_some_and(|a| a.stopped == Some(baguette_core::claude::StopReason::Question));
     let kind = match (t.kind, t.status) {
+        (_, TaskStatus::Stopped) if asks => "task_question",
         (_, TaskStatus::Stopped) => return,
         (TaskKind::Question, _) => "answered",
         (_, TaskStatus::Failed) => "task_failed",
@@ -994,6 +1023,41 @@ pub async fn task_resume(state: &AppState, task_id: String) -> CmdResult<TaskRec
     unregister_cancel(state, &task_id);
     notify_run(state, Some(&task_id), &r);
     r.map_err(fail)
+}
+
+/// The person answers what Claude asked during the work: the work goes on in its session.
+pub async fn task_answer(state: &AppState, task_id: String, answer: String) -> CmdResult<TaskRecord> {
+    let settings = state.store.load_settings().map_err(fail)?;
+    let mut runner = make_runner(state, &settings).map_err(fail)?;
+    allow_batches(state, &settings, &mut runner, &task_id);
+    let p = Pipeline { store: &state.store, runner: &runner, settings: &settings, entitlements: state.ent() };
+    let rx = register_cancel(state, &task_id);
+    let mut on_event = emitter(state);
+    let r = p.answer_questions(&task_id, &answer, rx, &mut on_event).await;
+    unregister_cancel(state, &task_id);
+    notify_run(state, Some(&task_id), &r);
+    r.map_err(fail)
+}
+
+/// Starts what a task made: its `index`-th way to start it (a button each), as the task's
+/// record holds it. The command runs in a terminal window of its own, in the project folder.
+pub async fn task_launch(state: &AppState, task_id: String, index: u32) -> CmdResult<()> {
+    let t = load_task(state, &task_id).ok_or_else(|| fail(Error::NotFound("task".into())))?;
+    let l = t
+        .attempts
+        .iter()
+        .rev()
+        .find(|a| !a.launches.is_empty())
+        .and_then(|a| a.launches.get(index as usize).cloned())
+        .ok_or_else(|| fail(Error::NotFound("launch".into())))?;
+    let project = state.store.get_project(&t.project_id).map_err(fail)?;
+    let dir = PathBuf::from(&project.path);
+    let open = launch::target(&dir, &l.open);
+    if l.command.trim().is_empty() && open.is_none() {
+        return Err(fail(Error::NotFound("launch".into())));
+    }
+    let title = format!("{} · {}", project.name, if l.label.is_empty() { "Baguette" } else { &l.label });
+    launch::start(dir, title, l.command.clone(), open).await.map_err(|e| fail(e.into()))
 }
 
 /// Is this task's work running now (in this window, the waiting line or the night)? A task
@@ -1142,9 +1206,9 @@ pub fn daily_share_anyway(state: &AppState) -> CmdResult<WaitingView> {
     waiting_view(state)
 }
 
-pub fn waiting_add(state: &AppState, project_id: String, text: String, question: bool, when: usage::When) -> CmdResult<WaitingView> {
+pub fn waiting_add(state: &AppState, project_id: String, text: String, question: bool, when: usage::When, at: Option<i64>) -> CmdResult<WaitingView> {
     state.store.get_project(&project_id).map_err(fail)?;
-    usage::add_waiting(&state.store, &project_id, &text, question, when, now_secs()).map_err(fail)?;
+    usage::add_waiting(&state.store, &project_id, &text, question, when, at, now_secs()).map_err(fail)?;
     waiting_view(state)
 }
 
@@ -1174,9 +1238,24 @@ async fn send_waiting(state: &AppState, item: &usage::Waiting) -> Result<TaskRec
         let mut on_event = emitter(state);
         p.ask(&project, &item.text, rx, &mut on_event).await
     } else {
-        match p.start(&project, &item.text, rx.clone()).await {
+        let planned = match p.start(&project, &item.text, rx.clone()).await {
             // A clear request is planned at once, as when the user presses Prepare.
-            Ok(t) if t.questions.is_empty() && t.status == TaskStatus::Draft => p.plan(&t.id, Vec::new(), rx).await,
+            Ok(t) if t.questions.is_empty() && t.status == TaskStatus::Draft => p.plan(&t.id, Vec::new(), rx.clone()).await,
+            other => other,
+        };
+        // Planned for a time: done by itself when nothing waits on the person (no question,
+        // the quote within the caps). Otherwise it waits for them, with a notice.
+        match planned {
+            Ok(t) if item.when == usage::When::At && t.status == TaskStatus::Planned => {
+                let mut on_event = emitter(state);
+                let id = t.id.clone();
+                unregister_cancel(state, &key);
+                let rx = register_cancel(state, &id);
+                let r = p.execute(&id, rx, &mut on_event).await;
+                unregister_cancel(state, &id);
+                notify_run(state, Some(&id), &r);
+                return r;
+            }
             other => other,
         }
     };
@@ -1321,6 +1400,42 @@ pub fn skills_suggested(state: &AppState, project_id: String) -> CmdResult<Vec<b
     let dir = PathBuf::from(state.store.get_project(&project_id).map_err(fail)?.path);
     let stack = baguette_core::engine::project::scan(&dir).stack;
     Ok(baguette_core::skillhub::suggestions(&dir, &stack, home_dir().as_deref()))
+}
+
+/// What may help a task before it runs: skills of the catalog for the project and for the
+/// request (a project still empty is known by its request only), and services the request
+/// names that are not connected to Claude yet.
+#[derive(Debug, Clone, Serialize)]
+pub struct TaskHelp {
+    pub skills: Vec<baguette_core::skillhub::Suggestion>,
+    pub connectors: Vec<String>,
+}
+
+pub async fn task_suggestions(state: &AppState, task_id: String) -> CmdResult<TaskHelp> {
+    use baguette_core::engine::routing;
+    let t = load_task(state, &task_id).ok_or_else(|| fail(Error::NotFound("task".into())))?;
+    let project = state.store.get_project(&t.project_id).map_err(fail)?;
+    let dir = PathBuf::from(&project.path);
+    let mut stack = project::scan(&dir).stack;
+    let words = format!("{}\n{}", t.request, t.spec.as_ref().map(|s| format!("{}\n{}", s.title, s.objective)).unwrap_or_default());
+    stack.extend(routing::kinds_from_words(&words));
+    if stack.iter().any(|s| s == "express" || s == "node") && dir.join("public").is_dir() {
+        stack.push("static-web".into());
+    }
+    let skills = baguette_core::skillhub::suggestions(&dir, &stack, home_dir().as_deref()).into_iter().filter(|s| !s.installed).collect();
+    let mut connectors = t.spec.as_ref().map(routing::services_named).unwrap_or_default();
+    if !connectors.is_empty() {
+        // Those already connected (the last list Claude Code gave) are not suggested again.
+        let known: Vec<String> = connectors_cached(state, Some(t.project_id.clone()))
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+            .iter()
+            .map(|c| c.label.to_lowercase())
+            .collect();
+        connectors.retain(|s| !known.iter().any(|k| k.contains(s.as_str()) || s.contains(k.as_str())));
+    }
+    Ok(TaskHelp { skills, connectors })
 }
 
 /// Downloads suggested skills from their official repository, has the antivirus read them and
@@ -1886,6 +2001,8 @@ commands! {
     now hide_project(project_id);
     now delete_project(project_id, folder);
     now forget_memory(project_id, key);
+    now memory_view(project_id);
+    now memory_forget(project_id, baguette_key, claude_file);
     wait task_start(project_id, request, deferred);
     wait task_plan(task_id, answers);
     now task_override(task_id, overrides);
@@ -1900,6 +2017,8 @@ commands! {
     wait task_run(task_id);
     wait task_retry(task_id);
     wait task_resume(task_id);
+    wait task_answer(task_id, answer);
+    wait task_launch(task_id, index);
     now task_running(task_id);
     now running_projects();
     now running_tasks(project_id);
@@ -1919,6 +2038,7 @@ commands! {
     now skill_scan(path);
     now skill_install(path, project_id);
     now skills_suggested(project_id);
+    wait task_suggestions(task_id);
     wait skills_install_suggested(project_id, ids);
     wait skill_find(query);
     now skills_installed(project_id);
@@ -1953,7 +2073,7 @@ commands! {
     now licence_forget(keep_key);
     now flags_apply(token);
     now waiting_get();
-    now waiting_add(project_id, text, question, when);
+    now waiting_add(project_id, text, question, when, at);
     now waiting_remove(id);
     wait waiting_send_now(id);
 }

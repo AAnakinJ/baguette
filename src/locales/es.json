@@ -22,7 +22,8 @@
     "night": "Noche",
     "spending": "Gastos",
     "client": "Cliente",
-    "newProject": "Nuevo proyecto"
+    "newProject": "Nuevo proyecto",
+    "memory": "Memoria"
   },
   "mode": {
     "beginner": "Principiante",
@@ -211,7 +212,23 @@
     "splitWindow": "Lo que queda de tu ventana de 5 h (unos {{left}}) puede no bastar. Puedes lanzarla igualmente: si el límite la detiene, Baguette la continúa sola después de las {{time}}.",
     "splitWindowOff": "Lo que queda de tu ventana de 5 h (unos {{left}}) puede no bastar. Puedes lanzarla igualmente; si el límite la detiene, continúala más tarde desde su página.",
     "cutShort": "Esta tarea se detuvo antes del final (límite de uso, fallo o detenida). Puede continuar donde se quedó, en la misma conversación.",
-    "runningNow": "Esta tarea está en curso ahora."
+    "runningNow": "Esta tarea está en curso ahora.",
+    "asksTitle": "Claude tiene una pregunta para ti",
+    "asksHint": "El trabajo está en pausa. Sigue donde se detuvo en cuanto respondas.",
+    "answerPlaceholder": "Tu respuesta…",
+    "answerSend": "Responder y seguir",
+    "launchTitle": "Probar lo que se hizo",
+    "launch": "Abrir",
+    "launchAs": "Abrir · {{label}}",
+    "launchHint": "Se abre en una ventana aparte, en la carpeta del proyecto. Cierra esa ventana para detenerlo.",
+    "launchStarted": "Iniciado: la página se abre en cuanto responda.",
+    "modelLine": "Modelo: {{model}} · {{why}}",
+    "modelWhy": {
+      "default": "el que elige Claude Code, la mejor relación medida para este tamaño de tarea",
+      "tiny": "una tarea muy pequeña: rápido y más barato",
+      "huge": "una tarea muy grande: el más potente",
+      "chosen": "el que elegiste"
+    }
   },
   "verdict": {
     "success": "Todo funciona",
@@ -787,7 +804,12 @@
     "resumeFailed": "No ha funcionado. Inténtalo de nuevo en un momento.",
     "anyway": "Lanzar igualmente hoy",
     "anywayHelp": "La parte del día ya no bloquea nada hasta mañana. Los límites de Claude (5 h, semana) siguen ahí: una tarea que detengan continúa tras su reinicio.",
-    "anywayDone": "La parte del día ya no bloquea nada hasta mañana."
+    "anywayDone": "La parte del día ya no bloquea nada hasta mañana.",
+    "plan": "Programar…",
+    "planHint": "Elige un día y una hora: Baguette prepara la petición en ese momento y la hace sola, salvo si Claude tiene una pregunta o el presupuesto supera tus límites.",
+    "planWhen": "Día y hora",
+    "planButton": "Programar",
+    "dueAt": "Programada: {{time}}"
   },
   "conversations": {
     "title": "Conversaciones",
@@ -866,7 +888,8 @@
     "prepared": "Tu petición está lista",
     "spend_alert": "Alerta de gastos: {{amount}} gastados este mes",
     "share_near": "La parte de hoy está casi usada: te queda aproximadamente {{left}} de la semana para hoy.",
-    "waiting_resume": "Límite alcanzado: la tarea continuará sola"
+    "waiting_resume": "Límite alcanzado: la tarea continuará sola",
+    "task_question": "Claude tiene una pregunta para ti"
   },
   "spending": {
     "title": "Gastos",
@@ -940,12 +963,16 @@
     "lastKnown": "Última lista conocida (sin volver a comprobar)."
   },
   "thread": {
-    "title": "Todo el hilo",
+    "title": "Hilo de conversación",
     "sidebar": "Todo el hilo",
     "intro": "Todas las conversaciones de este proyecto, una tras otra, leídas como una sola que continúa. Sesiones: {{count}}",
     "olderSessions": "Sesiones anteriores ({{count}})",
     "openAlone": "Abrir solo esta sesión",
-    "empty": "Todavía no hay conversaciones en este proyecto."
+    "empty": "Aún no hay conversación en este proyecto. Escribe tu primera petición abajo.",
+    "goesOn": "Tu petición sigue la conversación de este proyecto: Claude recuerda lo dicho.",
+    "goesOnHeavy": "Esta conversación es muy larga: tu petición empieza una sesión nueva con un resumen (más barato).",
+    "backHint": "Dejar el proyecto como estaba justo después de esta tarea (tus archivos actuales se guardan antes).",
+    "allPoints": "Todos los puntos de retorno del proyecto"
   },
   "batch": {
     "title": "Peticiones que pueden esperar",
@@ -1014,7 +1041,8 @@
       "help": "Esta ayuda",
       "quit": "Salir",
       "data": "Tus datos: copias diarias, registro de errores, pasar a otro ordenador"
-    }
+    },
+    "answerHint": "Escribe tu respuesta y pulsa Intro: el trabajo sigue."
   },
   "pro": {
     "settings": {
@@ -1105,6 +1133,28 @@
     "v0_1_32": "Una tarea detenida por el límite de uso ahora sí continúa sola tras el reinicio, y su página ofrece «Continuar ahora».\n«Continúa» en su conversación sigue con esa tarea en lugar de preguntar cuál.\nLa página de la tarea se conserva mientras miras otras páginas o proyectos, y su barra de progreso vuelve.\nProyecto nuevo: elige su nombre y su carpeta.",
     "v0_1_33": "Un punto verde junto a un proyecto indica que hay algo en curso en él (una solicitud en preparación, una tarea o una pregunta en marcha, una tarea retomada tras el límite).\nSe apaga cuando el trabajo termina.",
     "v0_1_34": "Un cuadrado rojo junto a un proyecto que trabaja detiene su trabajo; lo hecho se conserva y una tarea detenida se puede continuar.\nEl hilo de conversación muestra en directo el trabajo en curso de su proyecto, con Abrir la tarea y Detener.",
-    "v0_1_35": "El hilo de conversación ahora muestra arriba la página de la tarea en curso: preguntas, presupuesto, trabajo en curso con Detener.\nAl hacer clic en el proyecto la vuelves a encontrar."
+    "v0_1_35": "El hilo de conversación ahora muestra arriba la página de la tarea en curso: preguntas, presupuesto, trabajo en curso con Detener.\nAl hacer clic en el proyecto la vuelves a encontrar.",
+    "v0_1_36": "Un solo hilo de conversación por proyecto: escribe tu próxima petición debajo y vuelve a cualquier tarea desde él.\nClaude puede detenerse para hacerte una pregunta durante el trabajo y sigue con tu respuesta.\nBotones Abrir para lo que se hizo, y peticiones programadas para un día y una hora.\nSkills y conectores sugeridos con el presupuesto, y una página Memoria para ordenar lo que recuerdan Baguette y Claude Code."
+  },
+  "help": {
+    "title": "Esto puede ayudarte",
+    "later": "Ahora no",
+    "skills": "Skills listas para este tipo de trabajo: {{names}}.",
+    "install": "Instalarlas",
+    "read": "Leer {{name}}",
+    "installed": "Instaladas: {{names}}",
+    "connectors": "Tu petición menciona {{names}}, aún no conectado a Claude. Conéctalo para que Claude pueda usarlo.",
+    "connect": "Conectar en claude.ai"
+  },
+  "memory": {
+    "title": "Memoria",
+    "intro": "Lo que recuerdan Baguette (tus respuestas a sus preguntas) y Claude Code (sus propias notas sobre este proyecto). Un recuerdo compartido aparece una sola vez.",
+    "empty": "Aún no hay nada en memoria para este proyecto.",
+    "filter": "Buscar en la memoria",
+    "both": "Baguette + Claude Code",
+    "forget": "Olvidar",
+    "forgetConfirm": "Olvidarlo",
+    "forgetBoth": "Olvidado por Baguette y por Claude Code. No se puede deshacer.",
+    "forgetOne": "Olvidado para siempre. No se puede deshacer."
   }
 }

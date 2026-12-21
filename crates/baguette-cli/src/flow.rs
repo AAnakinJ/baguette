@@ -45,6 +45,9 @@ pub fn later(v: &str) -> Res<When> {
     }
 }
 
+/// Menu keys of the ways to start what a task made (six at most).
+const LAUNCH: [&str; 6] = ["launch0", "launch1", "launch2", "launch3", "launch4", "launch5"];
+
 impl Cli {
     /// The request given on the line, or on the standard input with `-`.
     pub fn request(&self, a: &Args, from: usize, usage: &'static str) -> Res<String> {
@@ -125,6 +128,7 @@ impl Cli {
                     }
                     chosen = true;
                     self.show_quote(&t)?;
+                    self.show_help(&t).await;
                     if a.has("night") {
                         baguette_app::night_enqueue(&self.state, t.id.clone())?;
                         self.ok(self.t("night.queued"));
@@ -185,6 +189,20 @@ impl Cli {
         let cost = Cost { task: Some(t.id.clone()), share: share(t), cap: cap(t) };
         self.title(self.t("task.liveTitle"));
         self.work(&self.t("task.running"), &t.id, cost, baguette_app::task_resume(&self.state, t.id.clone())).await
+    }
+
+    /// The answers to what Claude asked: the work goes on in its session.
+    pub async fn answer(&self, t: &TaskRecord, text: String) -> Res<TaskRecord> {
+        let cost = Cost { task: Some(t.id.clone()), share: share(t), cap: cap(t) };
+        self.title(self.t("task.liveTitle"));
+        self.work(&self.t("task.running"), &t.id, cost, baguette_app::task_answer(&self.state, t.id.clone(), text)).await
+    }
+
+    /// Starts what the task made, in a window of its own.
+    pub async fn launch(&self, t: &TaskRecord, index: usize) -> Res<()> {
+        baguette_app::task_launch(&self.state, t.id.clone(), index as u32).await.map_err(Stop::Failed)?;
+        self.hint(self.t("task.launchHint"));
+        Ok(())
     }
 
     pub async fn verify(&self, t: &TaskRecord) -> Res<TaskRecord> {
@@ -249,6 +267,18 @@ impl Cli {
     }
 
     // ---------- quote ----------
+
+    /// Skills that may help the task and services it names that are not connected yet.
+    pub async fn show_help(&self, t: &TaskRecord) {
+        let Ok(h) = baguette_app::task_suggestions(&self.state, t.id.clone()).await else { return };
+        if !h.skills.is_empty() {
+            let names: Vec<&str> = h.skills.iter().map(|s| s.id.as_str()).collect();
+            self.hint(self.tv("help.skills", &[("names", &names.join(", "))]));
+        }
+        if !h.connectors.is_empty() {
+            self.hint(format!("{}  https://claude.ai/settings/connectors", self.tv("help.connectors", &[("names", &h.connectors.join(", "))])));
+        }
+    }
 
     pub fn show_quote(&self, t: &TaskRecord) -> Res {
         let (Some(q), Some(spec)) = (&t.quote, &t.spec) else { return Ok(()) };
@@ -428,6 +458,15 @@ impl Cli {
 
     pub fn show_report(&self, t: &TaskRecord) {
         let last = t.last_attempt();
+        if let Some(a) = last.filter(|a| !a.questions.is_empty()) {
+            self.title(self.t("task.asksTitle"));
+            for q in &a.questions {
+                self.say(format!("? {q}"));
+            }
+            if a.stopped == Some(StopReason::Question) {
+                self.hint(self.t("task.asksHint"));
+            }
+        }
         self.title(title(t));
         if t.parent_id.is_some() {
             self.hint(format!("↳ {}", self.t("followUp.badge")));
@@ -450,6 +489,7 @@ impl Cli {
             }
             Some(StopReason::Cancelled) => self.warn(self.t("task.stoppedUser")),
             Some(StopReason::RetryLimit) => self.warn(self.t("task.stoppedRetryLimit")),
+            Some(StopReason::Question) => {}
             None if t.report.is_none() => self.say(format!("{} {}", mark(false), self.t("task.failedRun"))),
             None => {}
         }
@@ -589,12 +629,19 @@ impl Cli {
             if t.report.is_some() {
                 menu.push(("share", self.t("demo.make")));
             }
-            if t.cut_short() {
+            let asks = last.is_some_and(|a| !a.questions.is_empty() && a.session_id.is_some());
+            let launches = last.map(|a| a.launches.clone()).unwrap_or_default();
+            for (i, l) in launches.iter().enumerate().rev() {
+                let what = if l.label.is_empty() { self.t("task.launch") } else { format!("{} · {}", self.t("task.launch"), l.label) };
+                let how = if l.command.is_empty() { l.open.clone() } else { l.command.clone() };
+                menu.insert(0, (LAUNCH[i.min(LAUNCH.len() - 1)], format!("▶ {what} {}", faint(how))));
+            }
+            if t.cut_short() && !asks {
                 menu.insert(0, ("resume", self.t("waiting.resumeNow")));
             }
             let follow = last.is_some_and(|a| a.session_id.is_some());
             self.ui().gap();
-            self.hint(self.t(if follow { "cli.followUp" } else { "cli.typeNumber" }));
+            self.hint(self.t(if asks { "cli.answerHint" } else if follow { "cli.followUp" } else { "cli.typeNumber" }));
             let labels: Vec<String> = menu.iter().map(|(_, l)| l.clone()).collect();
             let r = match self.choose(&labels, follow).await? {
                 Choice::Nothing => return Ok(None),
@@ -603,11 +650,13 @@ impl Cli {
                     self.next = Some(line);
                     return Ok(None);
                 }
+                Choice::Text(answer) if asks => return self.answer(&t, answer).await.map(Some),
                 Choice::Text(request) => return self.follow_up(&t, request).await.map(Some),
                 Choice::Number(n) => match menu[n].0 {
                     "retry" => return self.execute(&t, true).await.map(Some),
                     "resume" => return self.resume(&t).await.map(Some),
                     "verify" => return self.verify(&t).await.map(Some),
+                    key if key.starts_with("launch") => self.launch(&t, LAUNCH.iter().position(|k| *k == key).unwrap_or(0)).await,
                     "shots" => {
                         self.open_shots(&t);
                         Ok(())

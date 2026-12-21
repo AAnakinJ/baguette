@@ -139,9 +139,13 @@ export function DailyLimitNotice({ usage, onView }: { usage: UsageView; onView?:
 }
 
 /** Above the text box: put what is written on hold. */
-export function HoldBar({ usage, disabled, onHold }: { usage: UsageView | null; disabled: boolean; onHold: (when: WaitWhen) => void }) {
+export function HoldBar({ usage, disabled, onHold }: { usage: UsageView | null; disabled: boolean; onHold: (when: WaitWhen, at?: number) => void }) {
   const { t, i18n } = useTranslation();
   const end = usage?.five_hour?.resets_at ?? null;
+  const [planning, setPlanning] = useState(false);
+  const [when, setWhen] = useState("");
+  const at = when ? Math.floor(new Date(when).getTime() / 1000) : NaN;
+  const later = Number.isFinite(at) && at * 1000 > Date.now();
   return (
     <div className="hold-bar">
       <span className="muted small">⏸ {t("waiting.hold")}</span>
@@ -156,6 +160,25 @@ export function HoldBar({ usage, disabled, onHold }: { usage: UsageView | null; 
       <button className="btn-ghost btn-small" disabled={disabled} title={t("waiting.nextDayHint")} onClick={() => onHold("next_day")}>
         {t("waiting.nextDay")}
       </button>
+      <button className="btn-ghost btn-small" disabled={disabled} title={t("waiting.planHint")} aria-expanded={planning} onClick={() => setPlanning((p) => !p)}>
+        🗓 {t("waiting.plan")}
+      </button>
+      {planning && (
+        <span className="row plan-at">
+          <input type="datetime-local" value={when} aria-label={t("waiting.planWhen")} onChange={(e) => setWhen(e.target.value)} />
+          <button
+            className="btn-small"
+            disabled={disabled || !later}
+            onClick={() => {
+              onHold("at", at);
+              setPlanning(false);
+              setWhen("");
+            }}
+          >
+            {t("waiting.planButton")}
+          </button>
+        </span>
+      )}
     </div>
   );
 }
@@ -202,7 +225,7 @@ export function WaitingList({
                   ? t("waiting.sent", { time: moment(i.sent_at, i18n.language) })
                   : i.error
                     ? t("waiting.failed", { reason: t(`errors.${i.error}`, { defaultValue: t("errors.unknown") }) })
-                    : t(i.when === "five_hour" ? "waiting.dueWindow" : "waiting.dueNextDay", { time: moment(i.due_at, i18n.language) })}
+                    : t(i.when === "five_hour" ? "waiting.dueWindow" : i.when === "at" ? "waiting.dueAt" : "waiting.dueNextDay", { time: moment(i.due_at, i18n.language) })}
               </span>
             </div>
             <span className="row">

@@ -116,14 +116,44 @@ impl Cli {
                     self.hint(self.t("project.hideHint"));
                 }
             }
+            // What Baguette and Claude Code remember of the project, a fact both hold once.
+            "memory" => {
+                let p = self.project()?;
+                let facts = baguette_app::memory_view(&self.state, p.id)?;
+                if self.json(&facts) {
+                    return Ok(());
+                }
+                self.title(self.t("memory.title"));
+                self.hint(self.t("memory.intro"));
+                if facts.is_empty() {
+                    self.say(self.t("memory.empty"));
+                }
+                for (i, f) in facts.iter().enumerate() {
+                    let from = match (&f.baguette_key, &f.claude_file) {
+                        (Some(_), Some(_)) => self.t("memory.both"),
+                        (Some(_), None) => "Baguette".into(),
+                        _ => "Claude Code".into(),
+                    };
+                    self.say(format!("{:>3}  {} {}", i + 1, one_line(&f.text, 100), faint(format!("[{from}]"))));
+                }
+            }
             "forget" => {
                 let n = a.word(2).ok_or(Stop::Usage("project"))?;
                 let p = self.project()?;
-                let memory = baguette_app::open_project(&self.state, p.path.clone())?.memory;
-                let m = self.found(pick(&memory, n, |m| &m.key), n)?;
-                let left = baguette_app::forget_memory(&self.state, p.id, m.key.clone())?;
-                if !self.json(&left) {
-                    self.ok(&m.question);
+                let facts = baguette_app::memory_view(&self.state, p.id.clone())?;
+                let f = n.parse::<usize>().ok().and_then(|i| i.checked_sub(1)).and_then(|i| facts.get(i)).or_else(|| facts.iter().find(|f| f.baguette_key.as_deref() == Some(n)));
+                let f = self.found(f, n)?.clone();
+                let warn = if f.baguette_key.is_some() && f.claude_file.is_some() { "memory.forgetBoth" } else { "memory.forgetOne" };
+                if !self.confirm(&format!("{} — {}", one_line(&f.text, 80), self.t(warn)), a).await? {
+                    return Ok(());
+                }
+                // Only Baguette holds it: its own list comes back, as before.
+                let shown = match (&f.baguette_key, &f.claude_file) {
+                    (Some(key), None) => self.json(&baguette_app::forget_memory(&self.state, p.id, key.clone())?),
+                    _ => self.json(&baguette_app::memory_forget(&self.state, p.id, f.baguette_key.clone(), f.claude_file.clone())?),
+                };
+                if !shown {
+                    self.ok(one_line(&f.text, 80));
                 }
             }
             "past" => {
@@ -491,7 +521,7 @@ impl Cli {
 
     /// Puts a request on hold until the end of the 5-hour window, or tomorrow.
     pub fn hold(&self, project: &str, text: String, question: bool, when: When) -> Res {
-        let v = baguette_app::waiting_add(&self.state, project.to_string(), text, question, when)?;
+        let v = baguette_app::waiting_add(&self.state, project.to_string(), text, question, when, None)?;
         if !self.json(&v) {
             self.show_waiting(&v);
         }
@@ -541,7 +571,7 @@ impl Cli {
             let state = match (&w.error, w.sent_at) {
                 (Some(e), _) => self.tv("waiting.failed", &[("reason", &self.t(&format!("errors.{e}")))]),
                 (None, Some(sent)) => self.tv("waiting.sent", &[("time", &text::moment(sent))]),
-                _ => self.tv(if w.when == When::FiveHour { "waiting.dueWindow" } else { "waiting.dueNextDay" }, &[("time", &at)]),
+                _ => self.tv(match w.when { When::FiveHour => "waiting.dueWindow", When::NextDay => "waiting.dueNextDay", When::At => "waiting.dueAt" }, &[("time", &at)]),
             };
             let kind = if w.question {
                 format!("[{}] ", self.t("history.question"))
@@ -588,7 +618,7 @@ impl Cli {
                     return Err(Stop::Usage("waiting"));
                 }
                 // Added before the old one goes: nothing is lost if it is refused.
-                baguette_app::waiting_add(&self.state, old.project_id, text, old.question, old.when)?;
+                baguette_app::waiting_add(&self.state, old.project_id, text, old.question, old.when, old.at)?;
                 baguette_app::waiting_remove(&self.state, old.id)?
             }
             "watch" => {

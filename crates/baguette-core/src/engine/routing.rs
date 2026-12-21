@@ -193,6 +193,32 @@ pub fn needs_connectors(spec: &TaskSpec) -> bool {
     spec.connectors || spec.risks.contains(&Risk::ExternalMessages) || mentions(spec, SERVICE_WORDS, CONNECTOR_WORDS)
 }
 
+/// The services the brief names, as written in `SERVICE_WORDS` ("mcp" left out): the person
+/// may connect them to Claude when they are not yet.
+pub fn services_named(spec: &TaskSpec) -> Vec<String> {
+    SERVICE_WORDS.iter().filter(|w| **w != "mcp" && mentions(spec, &[**w], &[])).map(|w| w.to_string()).collect()
+}
+
+/// Kinds of the skill catalog a request points to, from its words (a project still empty has
+/// no files to tell them): a website, office documents, a Unity game.
+pub fn kinds_from_words(text: &str) -> Vec<String> {
+    let t = text.to_lowercase();
+    let tokens: Vec<&str> = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    // Whole words, or their start (sites, pages); other scripts and phrases as they are written.
+    let has = |words: &[&str]| words.iter().any(|w| if w.is_ascii() && !w.contains(' ') { tokens.iter().any(|k| k.starts_with(w)) } else { t.contains(w) });
+    let mut out = Vec::new();
+    if has(&["site", "website", "web", "page", "html", "landing", "navigateur", "browser", "navegador", "webseite", "웹", "ウェブ", "वेबसाइट", "موقع", "situs"]) {
+        out.push("static-web".to_string());
+    }
+    if has(&["pdf", "word", "docx", "excel", "xlsx", "powerpoint", "pptx", "tableur", "spreadsheet", "présentation", "presentation", "diaporama", "slides", "hoja de cálculo", "planilha", "tabelle", "folien"]) {
+        out.push("documents".to_string());
+    }
+    if has(&["unity"]) {
+        out.push("unity (c#)".to_string());
+    }
+    out
+}
+
 /// The brief names one of the person's connectors (their names as Claude Code lists them, 3
 /// letters at least, whole words).
 pub fn names_one_of(spec: &TaskSpec, names: &[String]) -> bool {
@@ -253,6 +279,15 @@ pub fn switch_now(spent: f64, cap: f64, reading_again: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_points_to_skills_and_services_by_its_words() {
+        assert_eq!(kinds_from_words("Fais-moi un site pour ma boulangerie"), vec!["static-web"]);
+        assert_eq!(kinds_from_words("Turn this table into an Excel file"), vec!["documents"]);
+        assert!(kinds_from_words("Rename the variables").is_empty());
+        let spec = TaskSpec { title: "Envoie le résumé sur Slack et dans Notion".into(), ..spec(TaskSize::Small) };
+        assert_eq!(services_named(&spec), vec!["notion", "slack"]);
+    }
     use crate::engine::spec::{Check, Criterion};
 
     #[test]

@@ -22,7 +22,8 @@
     "night": "Malam",
     "spending": "Pengeluaran",
     "client": "Klien",
-    "newProject": "Proyek baru"
+    "newProject": "Proyek baru",
+    "memory": "Memori"
   },
   "mode": {
     "beginner": "Pemula",
@@ -211,7 +212,23 @@
     "splitWindow": "Sisa jendela 5 jam kamu (sekitar {{left}}) mungkin tidak cukup. Kamu tetap bisa memulai: jika batas menghentikan tugas, Baguette melanjutkannya sendiri setelah {{time}}.",
     "splitWindowOff": "Sisa jendela 5 jam kamu (sekitar {{left}}) mungkin tidak cukup. Kamu tetap bisa memulai; jika batas menghentikan tugas, lanjutkan nanti dari halamannya.",
     "cutShort": "Tugas ini berhenti sebelum selesai (batas pemakaian, gangguan, atau dihentikan). Tugas bisa lanjut dari tempat berhenti, di percakapan yang sama.",
-    "runningNow": "Tugas ini sedang berjalan sekarang."
+    "runningNow": "Tugas ini sedang berjalan sekarang.",
+    "asksTitle": "Claude punya pertanyaan untukmu",
+    "asksHint": "Pekerjaan dijeda. Akan lanjut dari titik berhenti begitu kamu menjawab.",
+    "answerPlaceholder": "Jawabanmu…",
+    "answerSend": "Jawab dan lanjutkan",
+    "launchTitle": "Coba hasilnya",
+    "launch": "Jalankan",
+    "launchAs": "Jalankan · {{label}}",
+    "launchHint": "Terbuka di jendela tersendiri, di folder proyek. Tutup jendela itu untuk menghentikannya.",
+    "launchStarted": "Sudah jalan: halaman terbuka begitu siap.",
+    "modelLine": "Model: {{model}} · {{why}}",
+    "modelWhy": {
+      "default": "yang dipilih Claude Code, nilai terbaik yang terukur untuk ukuran tugas ini",
+      "tiny": "tugas sangat kecil: cepat dan lebih murah",
+      "huge": "tugas sangat besar: yang paling kuat",
+      "chosen": "yang kamu pilih"
+    }
   },
   "verdict": {
     "success": "Semua berfungsi",
@@ -787,7 +804,12 @@
     "resumeFailed": "Tidak berhasil. Coba lagi sebentar lagi.",
     "anyway": "Tetap mulai hari ini",
     "anywayHelp": "Jatah hari ini tidak menghalangi apa pun sampai besok. Batas Claude sendiri (5 jam, minggu) tetap berlaku: tugas yang dihentikannya lanjut setelah direset.",
-    "anywayDone": "Jatah hari ini tidak menghalangi apa pun sampai besok."
+    "anywayDone": "Jatah hari ini tidak menghalangi apa pun sampai besok.",
+    "plan": "Jadwalkan…",
+    "planHint": "Pilih hari dan jam: Baguette menyiapkan permintaan saat itu dan mengerjakannya sendiri, kecuali Claude punya pertanyaan atau perkiraan biaya melewati batasmu.",
+    "planWhen": "Hari dan jam",
+    "planButton": "Jadwalkan",
+    "dueAt": "Dijadwalkan: {{time}}"
   },
   "conversations": {
     "title": "Percakapan",
@@ -866,7 +888,8 @@
     "prepared": "Permintaan Anda sudah siap",
     "spend_alert": "Peringatan pengeluaran: {{amount}} terpakai bulan ini",
     "share_near": "Jatah hari ini hampir habis: tersisa sekitar {{left}} dari minggu ini untuk hari ini.",
-    "waiting_resume": "Batas tercapai: tugas akan lanjut sendiri"
+    "waiting_resume": "Batas tercapai: tugas akan lanjut sendiri",
+    "task_question": "Claude punya pertanyaan untukmu"
   },
   "spending": {
     "title": "Pengeluaran",
@@ -940,12 +963,16 @@
     "lastKnown": "Daftar terakhir yang diketahui (tidak dicek ulang)."
   },
   "thread": {
-    "title": "Seluruh alur",
+    "title": "Utas percakapan",
     "sidebar": "Seluruh alur",
     "intro": "Semua percakapan proyek ini, berurutan, dibaca sebagai satu percakapan yang terus berlanjut. Sesi: {{count}}",
     "olderSessions": "Sesi sebelumnya ({{count}})",
     "openAlone": "Buka sesi ini saja",
-    "empty": "Belum ada percakapan di proyek ini."
+    "empty": "Belum ada percakapan di proyek ini. Tulis permintaan pertamamu di bawah.",
+    "goesOn": "Permintaanmu melanjutkan percakapan proyek ini: Claude ingat apa yang sudah dibahas.",
+    "goesOnHeavy": "Percakapan ini sangat panjang: permintaanmu memulai sesi baru dengan ringkasannya (lebih murah).",
+    "backHint": "Kembalikan proyek seperti sesaat setelah tugas ini (file-mu saat ini disimpan dulu).",
+    "allPoints": "Semua titik kembali proyek"
   },
   "batch": {
     "title": "Permintaan yang bisa menunggu",
@@ -1014,7 +1041,8 @@
       "help": "Bantuan ini",
       "quit": "Keluar",
       "data": "Data kamu: salinan harian, log kesalahan, pindah ke komputer lain"
-    }
+    },
+    "answerHint": "Ketik jawabanmu lalu Enter: pekerjaan berlanjut."
   },
   "pro": {
     "settings": {
@@ -1105,6 +1133,28 @@
     "v0_1_32": "Tugas yang dihentikan batas pemakaian kini benar-benar lanjut sendiri setelah reset, dan halamannya punya \"Lanjutkan sekarang\".\n\"Lanjutkan\" di percakapannya meneruskan tugas itu, bukan bertanya tugas yang mana.\nHalaman tugas tetap tersimpan saat kamu membuka halaman atau proyek lain, dan bilah progresnya muncul lagi.\nProyek baru: pilih nama dan foldernya.",
     "v0_1_33": "Titik hijau di samping proyek menunjukkan ada yang sedang berjalan di dalamnya (permintaan sedang disiapkan, tugas atau pertanyaan berjalan, tugas dilanjutkan setelah batas).\nTitik itu padam saat pekerjaan selesai.",
     "v0_1_34": "Kotak merah di samping proyek yang sedang bekerja menghentikan pekerjaannya; yang sudah dikerjakan tetap ada dan tugas yang dihentikan bisa dilanjutkan.\nUtas percakapan menampilkan pekerjaan yang berjalan di proyeknya secara langsung, dengan Buka tugas dan Hentikan.",
-    "v0_1_35": "Utas percakapan kini menampilkan halaman tugas yang sedang berjalan di bagian atas: pertanyaan, penawaran, pekerjaan berjalan dengan Hentikan.\nKlik proyeknya untuk menemukannya lagi."
+    "v0_1_35": "Utas percakapan kini menampilkan halaman tugas yang sedang berjalan di bagian atas: pertanyaan, penawaran, pekerjaan berjalan dengan Hentikan.\nKlik proyeknya untuk menemukannya lagi.",
+    "v0_1_36": "Satu utas percakapan per proyek: tulis permintaan berikutnya di bawahnya, dan kembali ke tugas mana pun dari sana.\nClaude bisa berhenti untuk bertanya saat bekerja, lalu lanjut dengan jawabanmu.\nTombol Jalankan untuk hasil yang dibuat, dan permintaan yang dijadwalkan untuk hari dan jam tertentu.\nSkill dan konektor disarankan bersama penawaran, dan halaman Memori untuk merapikan yang diingat Baguette dan Claude Code."
+  },
+  "help": {
+    "title": "Ini mungkin membantu",
+    "later": "Nanti saja",
+    "skills": "Skill siap pakai untuk pekerjaan semacam ini: {{names}}.",
+    "install": "Pasang",
+    "read": "Baca {{name}}",
+    "installed": "Terpasang: {{names}}",
+    "connectors": "Permintaanmu menyebut {{names}}, belum tersambung ke Claude. Sambungkan agar Claude bisa memakainya.",
+    "connect": "Sambungkan di claude.ai"
+  },
+  "memory": {
+    "title": "Memori",
+    "intro": "Yang diingat Baguette (jawabanmu atas pertanyaannya) dan Claude Code (catatannya sendiri tentang proyek ini). Ingatan yang sama hanya tampil sekali.",
+    "empty": "Belum ada yang diingat untuk proyek ini.",
+    "filter": "Cari di memori",
+    "both": "Baguette + Claude Code",
+    "forget": "Lupakan",
+    "forgetConfirm": "Lupakan",
+    "forgetBoth": "Dilupakan oleh Baguette dan Claude Code. Tidak bisa dibatalkan.",
+    "forgetOne": "Dilupakan selamanya. Tidak bisa dibatalkan."
   }
 }

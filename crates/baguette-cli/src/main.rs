@@ -29,7 +29,7 @@ const COMMANDS: &[(&str, &str)] = &[
     ("ask", "ask <text | -> [--not-urgent] [--later window|tomorrow]"),
     ("task", "task [<n | id | last>] [show | run | retry | resume | verify | continue <text> | full | undo | night | engine --model M --effort E --turns N | prompt [edit | --file F] | approve <n> | tick <n> yes|no | shots | share [--out F.gif] [--no-logo] | price] [--answer A]… [--yes]"),
     ("history", "history [--all]"),
-    ("project", "project [list | new [name] [--in FOLDER] | open <n | folder> | hide <n> | stop <n> | delete <n> [--files] [--yes] | forget <n> | past [--all]]"),
+    ("project", "project [list | new [name] [--in FOLDER] | open <n | folder> | hide <n> | stop <n> | delete <n> [--files] [--yes] | memory | forget <n> | past [--all]]"),
     ("conversations", "conversations [list [alone|baguette] [words] [--all] | search <words> | show <n> [--all] | plans <n> | files <n> | file <n> <f> | reveal <n> <f> | rename <n> [name] | pin|unpin|hide|unhide <n> | continue|restart <n> <text> | thread [--all] | keep <days>]"),
     ("timeline", "timeline [restore <n>]"),
     ("waiting", "waiting [send <n> | edit <n> <text> | remove <n> | anyway | watch]"),

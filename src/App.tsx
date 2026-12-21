@@ -15,6 +15,7 @@ import { NewProject } from "./components/NewProject";
 import { History } from "./components/History";
 import { ConversationDetail, Conversations, ProjectThread, SearchResults } from "./components/Conversations";
 import { ProjectTree } from "./components/ProjectTree";
+import { MemoryPanel } from "./components/MemoryPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SpendingPanel } from "./components/SpendingPanel";
 import { ConnectorsPanel } from "./components/ConnectorsPanel";
@@ -28,7 +29,7 @@ import { DataNotice } from "./components/DataCard";
 import { WhatsNew } from "./components/WhatsNew";
 import { useSkillUpdates } from "./lib/skillUpdates";
 
-type View = "task" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills" | "spending" | "connectors";
+type View = "task" | "memory" | "open" | "history" | "thread" | "conversations" | "conversation" | "search" | "client" | "night" | "settings" | "health" | "skills" | "spending" | "connectors";
 
 /** The last failures at start (code and message), kept in this window for a report. */
 function noteStartError(code: string, message: string) {
@@ -65,7 +66,7 @@ export default function App() {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<ProjectView | null>(null);
-  const [view, setView] = useState<View>("task");
+  const [view, setView] = useState<View>("thread");
   // Per project, the task page: which task it shows (kept across restarts while it is under way)
   // and whether that task is under way. Leaving the page or the project does not lose it.
   const [flows, setFlows] = useState<Record<string, { key: number; taskId: string | null; active: boolean; resume?: boolean; current?: string | null }>>({});
@@ -77,7 +78,7 @@ export default function App() {
       if (!p) return;
       if (!id) localStorage.removeItem(`task.open.${p}`);
       setFlows((f) => ({ ...f, [p]: { key: (f[p]?.key ?? 0) + 1, taskId: id, active: false, resume } }));
-      setView("task");
+      setView("thread");
     },
     [pid],
   );
@@ -94,6 +95,8 @@ export default function App() {
     [pid],
   );
   const [openConv, setOpenConv] = useState<{ id: string; taskId: string | null } | null>(null);
+  // The latest conversation of the open project: a new request in its thread goes on in it.
+  const [latest, setLatest] = useState<{ projectId: string; id: string; contextTokens: number } | null>(null);
   // Bumped when conversations may have changed: the sidebar reads them again.
   const [convReload, setConvReload] = useState(0);
   const bumpConvs = useCallback(() => setConvReload((n) => n + 1), []);
@@ -204,7 +207,7 @@ export default function App() {
       const v = await api.openProject(path);
       setProject(v);
       setProjects(await api.listProjects());
-      setView("task");
+      setView("thread");
     } catch (e) {
       setError(e);
     }
@@ -231,7 +234,7 @@ export default function App() {
       const v = await api.newProject(name, folder);
       setProject(v);
       setProjects(await api.listProjects());
-      setView("task");
+      setView("thread");
       setMaking(false);
     } catch (e) {
       setError(e);
@@ -264,11 +267,11 @@ export default function App() {
     return <Onboarding status={status} refresh={refresh} save={saveSettings} />;
   }
 
-  // The task page stays mounted while another page is shown: work, answers and progress are kept.
-  // The discussion thread also shows the task page under it while that page has a task
-  // (questions, quote, work in progress, report): clicking the project finds it there.
-  const inThread = view === "thread" && !!flow?.current && !!flow?.active;
-  const taskPage = !!project && (inThread || (!["settings", "connectors", "spending", "health", "night", "skills", "open", "client", "thread", "search", "conversations", "history"].includes(view) && !(view === "conversation" && openConv)));
+  // A project is one discussion thread: what was said and done in it, then, under it, the box
+  // for the next request and the page of the task under way (questions, quote, work, report).
+  // That page stays mounted while another page is shown: work, answers and progress are kept.
+  const taskPage = !!project && view === "thread";
+  const inThread = taskPage && !!flow?.current && !!flow?.active;
 
   return (
     <div className="shell">
@@ -292,27 +295,11 @@ export default function App() {
             working={working}
             projects={projects}
             currentId={project?.project.id ?? null}
-            openConvId={view === "conversation" ? (openConv?.id ?? null) : null}
-            reload={convReload}
-            onChanged={bumpConvs}
             onDeleted={projectDeleted}
             onError={setError}
             onOpenProject={async (p) => {
-              await openProject(p.path);
-              setView("thread");
-            }}
-            onOpenThread={async (p) => {
               if (project?.project.id !== p.id) await openProject(p.path);
               setView("thread");
-            }}
-            onOpenConversation={async (p, c) => {
-              if (project?.project.id !== p.id) await openProject(p.path);
-              setOpenConv({ id: c.id, taskId: c.task_id });
-              setView("conversation");
-            }}
-            onSeeAll={async (p) => {
-              if (project?.project.id !== p.id) await openProject(p.path);
-              setView("conversations");
             }}
           />
           <button className="btn-ghost btn-block" onClick={newProject} title={t("project.newHint")}>
@@ -323,19 +310,8 @@ export default function App() {
           </button>
         </nav>
         <nav className="views">
-          <button
-            className={view === "task" ? "active" : ""}
-            disabled={!project}
-            onClick={() => {
-              if (view !== "task" && flow?.active) setView("task");
-              else openTask(null);
-            }}
-          >
-            {t("nav.newTask")}
-            {pid && working.includes(pid) && <span className="working-dot" title={t("project.working")} aria-label={t("project.working")} />}
-          </button>
-          <button className={view === "history" ? "active" : ""} disabled={!project} onClick={() => setView("history")}>
-            {t("nav.history")}
+          <button className={view === "memory" ? "active" : ""} disabled={!project} onClick={() => setView("memory")}>
+            {t("nav.memory")}
           </button>
           <button className={view === "client" ? "active" : ""} disabled={!project} onClick={() => setView("client")}>
             {t("nav.client")}
@@ -375,13 +351,7 @@ export default function App() {
         {news && status && <WhatsNew version={status.version} onClose={() => setNews(false)} />}
         <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
         {making && <NewProject onCreate={createProject} onClose={() => setMaking(false)} />}
-        {project && !["settings", "health", "skills", "night", "open", "spending", "connectors"].includes(view) && <SkillsBanner key={`skills-${project.project.id}`} status={status} project={project} onSee={() => setView("skills")} />}
-        {/* First, so that in the discussion thread the task under way comes before the conversations. */}
-        {project && status && flow && (
-          <div hidden={!taskPage}>
-            <TaskFlow key={`${project.project.id}:${flow.key}`} project={project} status={status} taskId={flow.taskId} resumeOnOpen={flow.resume} onChanged={refresh} onNew={() => openTask(null)} onTask={taskChanged} />
-          </div>
-        )}
+        {project && !["settings", "health", "skills", "night", "open", "spending", "connectors"].includes(view) && <SkillsBanner key={`skills-${project.project.id}-${convReload}`} status={status} project={project} onSee={() => setView("skills")} />}
         {view === "settings" ? (
           <SettingsPanel status={status} save={saveSettings} refresh={refresh} />
         ) : view === "connectors" ? (
@@ -403,6 +373,8 @@ export default function App() {
           <SkillsPanel status={status} project={project} save={saveSettings} />
         ) : view === "open" || !project ? (
           <ProjectPicker working={working} projects={projects} onPick={chooseFolder} onNew={newProject} onOpen={openProject} onDeleted={projectDeleted} onError={setError} />
+        ) : view === "memory" ? (
+          <MemoryPanel key={project.project.id} project={project} />
         ) : view === "client" ? (
           <FreelancePanel key={project.project.id} project={project} status={status} />
         ) : view === "thread" ? (
@@ -411,9 +383,7 @@ export default function App() {
             followed={inThread ? (flow?.current ?? null) : null}
             project={project}
             reload={convReload}
-            onNewTask={() => {
-              openTask(null);
-            }}
+            onLatest={(c) => setLatest(c ? { projectId: project.project.id, ...c } : null)}
             onOpenTask={(id) => {
               openTask(id);
             }}
@@ -449,7 +419,7 @@ export default function App() {
             projectId={project.project.id}
             id={openConv.id}
             taskId={openConv.taskId}
-            onBack={() => setView("conversations")}
+            onBack={() => setView("thread")}
             onOpenTask={(id) => {
               openTask(id);
             }}
@@ -464,6 +434,24 @@ export default function App() {
           />
         ) : (
           null
+        )}
+        {project && status && flow && (
+          <div hidden={!taskPage}>
+            <TaskFlow
+              key={`${project.project.id}:${flow.key}`}
+              project={project}
+              status={status}
+              taskId={flow.taskId}
+              resumeOnOpen={flow.resume}
+              latest={latest?.projectId === project.project.id ? latest : null}
+              onChanged={() => {
+                refresh();
+                bumpConvs();
+              }}
+              onNew={() => openTask(null)}
+              onTask={taskChanged}
+            />
+          </div>
         )}
       </main>
     </div>

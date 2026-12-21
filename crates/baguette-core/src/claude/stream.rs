@@ -191,6 +191,11 @@ pub enum Event {
     Result {
         result: RunResult,
     },
+    /// Claude Code's own reading of the turn that just ended: it waits on the person (a
+    /// question, a missing fact). Only when it says so.
+    NeedsPerson {
+        detail: String,
+    },
     /// Added by Baguette: close to the cap, the run goes on with a cheaper model.
     ModelSwitched {
         model: String,
@@ -257,6 +262,14 @@ pub fn parse_line(line: &str) -> Vec<Event> {
                 reason: v.get("error").map(|e| truncate(&redact(&e.to_string()), 200)).unwrap_or_default(),
             }],
             st if st.contains("rate_limit") => vec![Event::RateLimit { info: RateLimitInfo::from_value(&v) }],
+            "post_turn_summary" if s(&v, "status_category") == "blocked" => {
+                let detail = opt_s(&v, "needs_action").or_else(|| opt_s(&v, "status_detail")).unwrap_or_default();
+                if detail.trim().is_empty() {
+                    vec![Event::Other { raw_type: "system/post_turn_summary".into() }]
+                } else {
+                    vec![Event::NeedsPerson { detail: truncate(&redact(detail.trim()), 600) }]
+                }
+            }
             other => vec![Event::Other { raw_type: format!("system/{other}") }],
         },
         "assistant" => parse_assistant(&v),
@@ -410,6 +423,14 @@ mod tests {
         assert!(matches!(&parse_line(end)[0], Event::PartialUsage { message: None, usage, .. } if usage.output_tokens == 4200));
         let chunk = r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hi"}}}"#;
         assert!(parse_line(chunk).is_empty(), "chunks never reach the interface");
+    }
+
+    #[test]
+    fn a_turn_that_waits_on_the_person_is_seen() {
+        let blocked = r#"{"type":"system","subtype":"post_turn_summary","summarizes_uuid":"2eb6","status_category":"blocked","status_detail":"So I'll ask directly: which color do you prefer, Red or Blue?","needs_action":"Which color do you prefer, Red or Blue?","uuid":"916d","session_id":"458b"}"#;
+        assert_eq!(parse_line(blocked), vec![Event::NeedsPerson { detail: "Which color do you prefer, Red or Blue?".into() }]);
+        let done = r#"{"type":"system","subtype":"post_turn_summary","status_category":"done","status_detail":"Finished","uuid":"1"}"#;
+        assert!(matches!(&parse_line(done)[0], Event::Other { .. }));
     }
 
     #[test]

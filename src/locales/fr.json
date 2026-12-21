@@ -22,7 +22,8 @@
     "night": "Nuit",
     "spending": "Dépenses",
     "client": "Client",
-    "newProject": "Nouveau projet"
+    "newProject": "Nouveau projet",
+    "memory": "Mémoire"
   },
   "mode": {
     "beginner": "Débutant",
@@ -211,7 +212,23 @@
     "splitWindow": "Ce qui reste de ta fenêtre de 5 h (environ {{left}}) risque de ne pas suffire. Tu peux quand même lancer : si la limite arrête la tâche, Baguette la reprend toute seule après {{time}}.",
     "splitWindowOff": "Ce qui reste de ta fenêtre de 5 h (environ {{left}}) risque de ne pas suffire. Tu peux quand même lancer ; si la limite arrête la tâche, reprends-la plus tard depuis sa page.",
     "cutShort": "Cette tâche s'est arrêtée avant la fin (limite d'utilisation, panne ou arrêt). Elle peut reprendre là où elle s'est arrêtée, dans la même conversation.",
-    "runningNow": "Cette tâche est en cours en ce moment."
+    "runningNow": "Cette tâche est en cours en ce moment.",
+    "asksTitle": "Claude te pose une question",
+    "asksHint": "Le travail est en pause. Il reprend là où il s'est arrêté dès que tu réponds.",
+    "answerPlaceholder": "Ta réponse…",
+    "answerSend": "Répondre et continuer",
+    "launchTitle": "Essayer ce qui a été fait",
+    "launch": "Lancer",
+    "launchAs": "Lancer · {{label}}",
+    "launchHint": "S'ouvre dans une fenêtre à part, dans le dossier du projet. Ferme cette fenêtre pour l'arrêter.",
+    "launchStarted": "Lancé : la page s'ouvre dès qu'elle répond.",
+    "modelLine": "Modèle : {{model}} · {{why}}",
+    "modelWhy": {
+      "default": "celui que choisit Claude Code, le meilleur rapport mesuré pour cette taille de tâche",
+      "tiny": "une toute petite tâche : rapide et moins cher",
+      "huge": "une très grosse tâche : le plus puissant",
+      "chosen": "celui que tu as choisi"
+    }
   },
   "verdict": {
     "success": "Tout fonctionne",
@@ -787,7 +804,12 @@
     "resumeFailed": "Ça n'a pas marché. Réessaie dans un instant.",
     "anyway": "Lancer quand même aujourd'hui",
     "anywayHelp": "La part du jour ne bloque plus rien jusqu'à demain. Les limites de Claude (5 h, semaine) restent là : une tâche qu'elles arrêtent reprend après leur remise à zéro.",
-    "anywayDone": "La part du jour ne bloque plus rien jusqu'à demain."
+    "anywayDone": "La part du jour ne bloque plus rien jusqu'à demain.",
+    "plan": "Planifier…",
+    "planHint": "Choisis un jour et une heure : Baguette prépare la demande à ce moment-là, et la fait toute seule sauf si Claude a une question ou si le devis dépasse tes limites.",
+    "planWhen": "Jour et heure",
+    "planButton": "Planifier",
+    "dueAt": "Planifiée : {{time}}"
   },
   "conversations": {
     "title": "Conversations",
@@ -866,7 +888,8 @@
     "prepared": "Ta demande est prête",
     "spend_alert": "Alerte de dépenses : {{amount}} dépensés ce mois-ci",
     "share_near": "La part du jour est presque utilisée : il te reste environ {{left}} de la semaine pour aujourd'hui.",
-    "waiting_resume": "Limite atteinte : la tâche reprendra toute seule"
+    "waiting_resume": "Limite atteinte : la tâche reprendra toute seule",
+    "task_question": "Claude a une question pour toi"
   },
   "spending": {
     "title": "Dépenses",
@@ -940,12 +963,16 @@
     "lastKnown": "Dernière liste connue (pas vérifiée à nouveau)."
   },
   "thread": {
-    "title": "Tout le fil",
+    "title": "Fil de discussion",
     "sidebar": "Tout le fil",
     "intro": "Toutes les conversations de ce projet, à la suite, lues comme une seule qui continue. Sessions : {{count}}",
     "olderSessions": "Sessions plus anciennes ({{count}})",
     "openAlone": "Ouvrir cette session seule",
-    "empty": "Pas encore de conversation dans ce projet."
+    "empty": "Pas encore de conversation dans ce projet. Écris ta première demande en dessous.",
+    "goesOn": "Ta demande continue la conversation de ce projet : Claude garde ce qui a été dit.",
+    "goesOnHeavy": "Cette conversation est très longue : ta demande part dans une nouvelle session avec un résumé (moins cher).",
+    "backHint": "Remettre le projet comme il était juste après cette tâche (tes fichiers actuels sont sauvegardés d'abord).",
+    "allPoints": "Tous les points de retour du projet"
   },
   "batch": {
     "title": "Demandes qui peuvent attendre",
@@ -1014,7 +1041,8 @@
       "help": "Cette aide",
       "quit": "Quitter",
       "data": "Tes données : copies du jour, journal d'erreurs, passage sur un autre ordinateur"
-    }
+    },
+    "answerHint": "Tape ta réponse puis Entrée : le travail reprend."
   },
   "pro": {
     "settings": {
@@ -1105,6 +1133,28 @@
     "v0_1_32": "Une tâche arrêtée par la limite d'utilisation reprend maintenant vraiment toute seule après la remise à zéro, et sa page propose « Reprendre maintenant ».\n« Reprends » dans sa conversation continue cette tâche au lieu de demander laquelle.\nLa page de la tâche est gardée quand tu vas sur d'autres pages ou projets, et sa barre d'avancement revient.\nNouveau projet : choisis son nom et son dossier.",
     "v0_1_33": "Un point vert à côté d'un projet montre que quelque chose y est en cours (une demande en préparation, une tâche ou une question qui tourne, une tâche reprise après la limite).\nIl s'éteint quand le travail est fini.",
     "v0_1_34": "Un carré rouge à côté d'un projet qui travaille arrête son travail ; ce qui a été fait est gardé et une tâche arrêtée peut être reprise.\nLe fil de discussion montre en direct le travail en cours dans son projet, avec Ouvrir la tâche et Arrêter.",
-    "v0_1_35": "Le fil de discussion affiche maintenant en haut la page de la tâche en cours : questions, devis, travail en cours avec Arrêter.\nCliquer sur le projet la retrouve."
+    "v0_1_35": "Le fil de discussion affiche maintenant en haut la page de la tâche en cours : questions, devis, travail en cours avec Arrêter.\nCliquer sur le projet la retrouve.",
+    "v0_1_36": "Un seul fil de discussion par projet : écris ta demande en dessous, reviens à n'importe quelle tâche depuis le fil.\nClaude peut s'arrêter pour te poser une question pendant le travail, puis il continue avec ta réponse.\nDes boutons Lancer pour ce qui a été fait, et des demandes planifiées à un jour et une heure.\nDes skills et connecteurs proposés avec le devis, et une page Mémoire pour trier ce que retiennent Baguette et Claude Code."
+  },
+  "help": {
+    "title": "Ça peut t'aider",
+    "later": "Pas maintenant",
+    "skills": "Des skills prêts pour ce genre de travail : {{names}}.",
+    "install": "Les installer",
+    "read": "Lire {{name}}",
+    "installed": "Installés : {{names}}",
+    "connectors": "Ta demande parle de {{names}}, pas encore connecté à Claude. Connecte-le pour que Claude puisse s'en servir.",
+    "connect": "Connecter sur claude.ai"
+  },
+  "memory": {
+    "title": "Mémoire",
+    "intro": "Ce dont se souviennent Baguette (tes réponses à ses questions) et Claude Code (ses propres notes sur ce projet). Un souvenir commun aux deux n'apparaît qu'une fois.",
+    "empty": "Rien en mémoire pour ce projet pour l'instant.",
+    "filter": "Chercher dans la mémoire",
+    "both": "Baguette + Claude Code",
+    "forget": "Oublier",
+    "forgetConfirm": "L'oublier",
+    "forgetBoth": "Oublié par Baguette et par Claude Code. Impossible à annuler.",
+    "forgetOne": "Oublié pour de bon. Impossible à annuler."
   }
 }

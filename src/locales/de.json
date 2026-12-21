@@ -22,7 +22,8 @@
     "night": "Nacht",
     "spending": "Ausgaben",
     "client": "Kunde",
-    "newProject": "Neues Projekt"
+    "newProject": "Neues Projekt",
+    "memory": "Gedächtnis"
   },
   "mode": {
     "beginner": "Einsteiger",
@@ -211,7 +212,23 @@
     "splitWindow": "Was von deinem 5-Stunden-Fenster übrig ist (etwa {{left}}), reicht vielleicht nicht. Du kannst trotzdem starten: Hält das Limit die Aufgabe an, setzt Baguette sie nach {{time}} von selbst fort.",
     "splitWindowOff": "Was von deinem 5-Stunden-Fenster übrig ist (etwa {{left}}), reicht vielleicht nicht. Du kannst trotzdem starten; hält das Limit die Aufgabe an, setz sie später auf ihrer Seite fort.",
     "cutShort": "Diese Aufgabe hat vor dem Ende angehalten (Nutzungslimit, Störung oder gestoppt). Sie kann dort weitermachen, wo sie aufgehört hat, im selben Gespräch.",
-    "runningNow": "Diese Aufgabe läuft gerade."
+    "runningNow": "Diese Aufgabe läuft gerade.",
+    "asksTitle": "Claude hat eine Frage an dich",
+    "asksHint": "Die Arbeit ist pausiert. Sie geht dort weiter, wo sie aufgehört hat, sobald du antwortest.",
+    "answerPlaceholder": "Deine Antwort…",
+    "answerSend": "Antworten und weitermachen",
+    "launchTitle": "Ausprobieren, was gemacht wurde",
+    "launch": "Starten",
+    "launchAs": "Starten · {{label}}",
+    "launchHint": "Öffnet sich in einem eigenen Fenster, im Projektordner. Schließ dieses Fenster, um es zu beenden.",
+    "launchStarted": "Gestartet: Die Seite öffnet sich, sobald sie antwortet.",
+    "modelLine": "Modell: {{model}} · {{why}}",
+    "modelWhy": {
+      "default": "das, das Claude Code wählt, das beste gemessene Verhältnis für diese Aufgabengröße",
+      "tiny": "eine winzige Aufgabe: schnell und günstiger",
+      "huge": "eine sehr große Aufgabe: das stärkste",
+      "chosen": "das, das du gewählt hast"
+    }
   },
   "verdict": {
     "success": "Alles funktioniert",
@@ -787,7 +804,12 @@
     "resumeFailed": "Das hat nicht geklappt. Versuch es gleich noch einmal.",
     "anyway": "Heute trotzdem starten",
     "anywayHelp": "Der Tagesanteil blockiert bis morgen nichts mehr. Claudes eigene Limits (5 Stunden, Woche) gelten weiter: Eine Aufgabe, die sie anhalten, geht nach dem Zurücksetzen weiter.",
-    "anywayDone": "Der Tagesanteil blockiert bis morgen nichts mehr."
+    "anywayDone": "Der Tagesanteil blockiert bis morgen nichts mehr.",
+    "plan": "Planen…",
+    "planHint": "Wähle Tag und Uhrzeit: Baguette bereitet die Anfrage dann vor und erledigt sie selbst, außer Claude hat eine Frage oder das Angebot liegt über deinen Grenzen.",
+    "planWhen": "Tag und Uhrzeit",
+    "planButton": "Planen",
+    "dueAt": "Geplant: {{time}}"
   },
   "conversations": {
     "title": "Unterhaltungen",
@@ -866,7 +888,8 @@
     "prepared": "Deine Anfrage ist bereit",
     "spend_alert": "Ausgabenwarnung: {{amount}} diesen Monat ausgegeben",
     "share_near": "Der Anteil für heute ist fast aufgebraucht: Für heute bleiben etwa {{left}} der Woche.",
-    "waiting_resume": "Limit erreicht: Die Aufgabe geht von selbst weiter"
+    "waiting_resume": "Limit erreicht: Die Aufgabe geht von selbst weiter",
+    "task_question": "Claude hat eine Frage an dich"
   },
   "spending": {
     "title": "Ausgaben",
@@ -940,12 +963,16 @@
     "lastKnown": "Zuletzt bekannte Liste (nicht erneut geprüft)."
   },
   "thread": {
-    "title": "Ganzer Verlauf",
+    "title": "Gesprächsverlauf",
     "sidebar": "Ganzer Verlauf",
     "intro": "Alle Unterhaltungen dieses Projekts nacheinander, gelesen als eine einzige, die weitergeht. Sitzungen: {{count}}",
     "olderSessions": "Frühere Sitzungen ({{count}})",
     "openAlone": "Diese Sitzung allein öffnen",
-    "empty": "Noch keine Unterhaltung in diesem Projekt."
+    "empty": "Noch kein Gespräch in diesem Projekt. Schreib deine erste Anfrage unten.",
+    "goesOn": "Deine Anfrage setzt das Gespräch dieses Projekts fort: Claude behält, was gesagt wurde.",
+    "goesOnHeavy": "Dieses Gespräch ist sehr lang: Deine Anfrage startet eine neue Sitzung mit einer Zusammenfassung (günstiger).",
+    "backHint": "Das Projekt so zurücksetzen, wie es direkt nach dieser Aufgabe war (deine aktuellen Dateien werden vorher gesichert).",
+    "allPoints": "Alle Rücksprungpunkte des Projekts"
   },
   "batch": {
     "title": "Anfragen, die warten können",
@@ -1014,7 +1041,8 @@
       "help": "Diese Hilfe",
       "quit": "Beenden",
       "data": "Deine Daten: tägliche Kopien, Fehlerprotokoll, Umzug auf einen anderen Computer"
-    }
+    },
+    "answerHint": "Gib deine Antwort ein und drück Enter: Die Arbeit geht weiter."
   },
   "pro": {
     "settings": {
@@ -1105,6 +1133,28 @@
     "v0_1_32": "Eine Aufgabe, die das Nutzungslimit angehalten hat, geht jetzt wirklich von selbst nach dem Zurücksetzen weiter, und ihre Seite bietet „Jetzt fortsetzen“.\n„Mach weiter“ in ihrem Gespräch setzt diese Aufgabe fort, statt zu fragen, welche.\nDie Aufgabenseite bleibt erhalten, während du andere Seiten oder Projekte ansiehst, und ihr Fortschrittsbalken kommt zurück.\nNeues Projekt: Wähl seinen Namen und seinen Ordner.",
     "v0_1_33": "Ein grüner Punkt neben einem Projekt zeigt, dass darin gerade etwas läuft (eine Anfrage wird vorbereitet, eine Aufgabe oder Frage läuft, eine Aufgabe geht nach dem Limit weiter).\nEr erlischt, wenn die Arbeit fertig ist.",
     "v0_1_34": "Ein rotes Quadrat neben einem arbeitenden Projekt stoppt seine Arbeit; Erledigtes bleibt, und eine gestoppte Aufgabe kann fortgesetzt werden.\nDer Gesprächsverlauf zeigt die laufende Arbeit seines Projekts live, mit Aufgabe öffnen und Stoppen.",
-    "v0_1_35": "Der Gesprächsverlauf zeigt jetzt oben die Seite der laufenden Aufgabe: Fragen, Angebot, laufende Arbeit mit Stoppen.\nEin Klick auf das Projekt findet sie wieder."
+    "v0_1_35": "Der Gesprächsverlauf zeigt jetzt oben die Seite der laufenden Aufgabe: Fragen, Angebot, laufende Arbeit mit Stoppen.\nEin Klick auf das Projekt findet sie wieder.",
+    "v0_1_36": "Ein einziger Gesprächsverlauf pro Projekt: Schreib deine nächste Anfrage darunter und kehre von dort zu jeder Aufgabe zurück.\nClaude kann während der Arbeit anhalten, um dir eine Frage zu stellen, und macht mit deiner Antwort weiter.\nStarten-Knöpfe für das, was gemacht wurde, und Anfragen, geplant für Tag und Uhrzeit.\nSkills und Konnektoren werden mit dem Angebot vorgeschlagen, und eine Seite Gedächtnis zeigt, was Baguette und Claude Code sich merken."
+  },
+  "help": {
+    "title": "Das kann helfen",
+    "later": "Nicht jetzt",
+    "skills": "Fertige Skills für diese Art von Arbeit: {{names}}.",
+    "install": "Installieren",
+    "read": "{{name}} lesen",
+    "installed": "Installiert: {{names}}",
+    "connectors": "Deine Anfrage nennt {{names}}, noch nicht mit Claude verbunden. Verbinde es, damit Claude es nutzen kann.",
+    "connect": "Auf claude.ai verbinden"
+  },
+  "memory": {
+    "title": "Gedächtnis",
+    "intro": "Was Baguette (deine Antworten auf seine Fragen) und Claude Code (seine eigenen Notizen zu diesem Projekt) sich merken. Eine gemeinsame Erinnerung steht nur einmal da.",
+    "empty": "Für dieses Projekt ist noch nichts gemerkt.",
+    "filter": "Im Gedächtnis suchen",
+    "both": "Baguette + Claude Code",
+    "forget": "Vergessen",
+    "forgetConfirm": "Vergessen",
+    "forgetBoth": "Von Baguette und Claude Code vergessen. Lässt sich nicht rückgängig machen.",
+    "forgetOne": "Endgültig vergessen. Lässt sich nicht rückgängig machen."
   }
 }

@@ -1,6 +1,6 @@
 // In-browser stand-in for the Rust backend: lets the whole interface run in a normal browser
 // (design work, screenshots, UI tests). It never talks to Claude.
-import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView, Conversation, ConversationsView, ConversationSummary, ConvEntry, SearchHit, Connector, FoundSkill } from "./types";
+import type { AppStatus, Project, ProjectView, Settings, TaskRecord, LiveEvent, Answer, NightOptions, NightReport, NightView, FreelanceProfile, LicenceView, UsageView, WaitWhen, WaitingItem, WaitingView, Conversation, ConversationsView, ConversationSummary, ConvEntry, SearchHit, Connector, FoundSkill , MemoryFact } from "./types";
 
 type Handler = (payload: unknown) => void;
 const listeners = new Map<string, Set<Handler>>();
@@ -44,6 +44,12 @@ function nextMidnight(): number {
 }
 /** "Start anyway today" was pressed. */
 let goOnAnyway = false;
+const answered = new Set<string>();
+let memoryFacts: MemoryFact[] = [
+  { text: "Pour qui est le site ? → Les clients de la boulangerie", detail: "Site pour les clients de la boulangerie", baguette_key: "audience", claude_file: "audience.md" },
+  { text: "Quelle ambiance ? → Chaleureuse et traditionnelle", detail: "", baguette_key: "style", claude_file: null },
+  { text: "Hébergé gratuitement, pas de budget", detail: "Le site doit rester gratuit à héberger.", baguette_key: null, claude_file: "deploy.md" },
+];
 let mockWorking = false;
 let mockRunningTask: string | null = null;
 let newProjectsHome = "C:/Users/demo/Documents/Baguette";
@@ -525,6 +531,15 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       return r([]);
     case "forget_memory":
       return r([]);
+    case "memory_view":
+      return r(memoryFacts);
+    case "memory_forget":
+      memoryFacts = memoryFacts.filter((f) => !(f.baguette_key === (args.baguetteKey ?? null) && f.claude_file === (args.claudeFile ?? null)));
+      return r(memoryFacts);
+    case "task_suggestions":
+      return r({ skills: [], connectors: ["notion"] });
+    case "task_launch":
+      return r(undefined);
     case "waiting_get":
       return r(waitingView());
     case "conversations_list":
@@ -573,6 +588,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
         text: String(args.text).trim(),
         question: !!args.question,
         when: args.when as WaitWhen,
+        at: (args.at as number | null) ?? null,
         created_at: now,
         next_day_start: nextMidnight(),
         window_end: usageView().five_hour?.resets_at ?? null,
@@ -740,8 +756,17 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
         ],
       });
     }
+    case "task_answer":
     case "task_run": {
       const t = tasks.get(String(args.taskId))!;
+      if (cmd === "task_answer") answered.add(t.id);
+      // The first run stops on a question, as Claude does when only the person can choose.
+      if (!answered.has(t.id)) {
+        await sleep(900);
+        t.status = "stopped";
+        t.attempts = [{ started_at: 0, session_id: "s", model: "claude-sonnet-5-5", cost_usd: 0.12, usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, turns: 3, duration_ms: 20000, summary: "I read the project and prepared the page structure.", stopped: "question", error: null, denials: [], snapshot_before: null, snapshot_after: null, changes: [], leaks: [], questions: ["Quel est le nom de la boulangerie ?", "Tu veux les prix sur le site ? [oui, non]"] }];
+        return r({ ...t });
+      }
       const steps: LiveEvent["event"][] = [
         { kind: "text", text: "I'll start with the page structure." },
         { kind: "tool_use", id: "1", name: "Write", summary: "index.html" },
@@ -766,7 +791,7 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
       t.status = "done";
       t.total_cost_usd += cost;
       t.finished_at = Date.now() / 1000;
-      t.attempts = [{ started_at: 0, session_id: "s", model: "claude-sonnet-5-5", cost_usd: cost, usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, turns: 12, duration_ms: 95000, summary: "I created index.html and styles.css. Opening hours, products and a contact form are on the home page.", stopped: null, error: null, denials: [{ tool_name: "Bash", summary: "git push origin main" }], snapshot_before: "a1b2c3d4e5", snapshot_after: "f6a7b8c9d0", changes: [{ change: "added", path: "index.html" }, { change: "added", path: "styles.css" }, { change: "added", path: "config.js" }], leaks: [{ path: "config.js", line: 3, kind: "api_key", preview: 'const MAPS_KEY = "[REDACTED]";' }], screenshots: [{ device: "desktop", path: "mock/screens/t1/1/desktop.png", width: 1280, height: 800 }, { device: "mobile", path: "mock/screens/t1/1/mobile.png", width: 390, height: 844 }] }];
+      t.attempts = [{ started_at: 0, session_id: "s", model: "claude-sonnet-5-5", cost_usd: cost, usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, turns: 12, duration_ms: 95000, summary: "I created index.html and styles.css. Opening hours, products and a contact form are on the home page.", launches: [{ label: "Navigateur", command: "npm start", open: "http://localhost:3000" }, { label: "Fichier", command: "", open: "index.html" }], stopped: null, error: null, denials: [{ tool_name: "Bash", summary: "git push origin main" }], snapshot_before: "a1b2c3d4e5", snapshot_after: "f6a7b8c9d0", changes: [{ change: "added", path: "index.html" }, { change: "added", path: "styles.css" }, { change: "added", path: "config.js" }], leaks: [{ path: "config.js", line: 3, kind: "api_key", preview: 'const MAPS_KEY = "[REDACTED]";' }], screenshots: [{ device: "desktop", path: "mock/screens/t1/1/desktop.png", width: 1280, height: 800 }, { device: "mobile", path: "mock/screens/t1/1/mobile.png", width: 390, height: 844 }] }];
       t.report = {
         items: [
           { id: "c1", description: "The home page exists", kind: "file_exists", detail: "index.html", status: "passed", evidence: "index.html exists" },

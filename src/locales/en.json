@@ -22,7 +22,8 @@
     "night": "Night",
     "spending": "Spending",
     "client": "Client",
-    "newProject": "New project"
+    "newProject": "New project",
+    "memory": "Memory"
   },
   "mode": {
     "beginner": "Beginner",
@@ -211,7 +212,23 @@
     "splitWindow": "What is left of your 5-hour window (about {{left}}) may not be enough. You can still start: if the limit stops the task, Baguette continues it by itself after {{time}}.",
     "splitWindowOff": "What is left of your 5-hour window (about {{left}}) may not be enough. You can still start; if the limit stops the task, continue it later from its page.",
     "cutShort": "This task stopped before the end (usage limit, outage or stopped). It can go on where it stopped, in the same conversation.",
-    "runningNow": "This task is running now."
+    "runningNow": "This task is running now.",
+    "asksTitle": "Claude has a question for you",
+    "asksHint": "The work is paused. It goes on where it stopped once you answer.",
+    "answerPlaceholder": "Your answer…",
+    "answerSend": "Answer and go on",
+    "launchTitle": "Try what was made",
+    "launch": "Launch",
+    "launchAs": "Launch · {{label}}",
+    "launchHint": "It opens in a window of its own, in the project folder. Close that window to stop it.",
+    "launchStarted": "Started: the page opens as soon as it answers.",
+    "modelLine": "Model: {{model}} · {{why}}",
+    "modelWhy": {
+      "default": "the one Claude Code chooses, the best value measured for this size of task",
+      "tiny": "a tiny task: quick and cheaper",
+      "huge": "a very large task: the strongest",
+      "chosen": "the one you chose"
+    }
   },
   "verdict": {
     "success": "Everything works",
@@ -787,7 +804,12 @@
     "resumeFailed": "That did not work. Try again in a moment.",
     "anyway": "Start anyway today",
     "anywayHelp": "Today's share stops nothing more until tomorrow. Claude's own limits (5 hours, week) still apply: a task they stop continues after their reset.",
-    "anywayDone": "Today's share stops nothing more until tomorrow."
+    "anywayDone": "Today's share stops nothing more until tomorrow.",
+    "plan": "Plan…",
+    "planHint": "Choose a day and time: Baguette prepares the request then, and does it by itself unless Claude has a question or the quote is above your limits.",
+    "planWhen": "Day and time",
+    "planButton": "Plan",
+    "dueAt": "Planned: {{time}}"
   },
   "conversations": {
     "title": "Conversations",
@@ -866,7 +888,8 @@
     "prepared": "Your request is ready",
     "spend_alert": "Spending alert: {{amount}} spent this month",
     "share_near": "Today's share is nearly used: about {{left}} of the week is left for today.",
-    "waiting_resume": "Usage limit reached: the task will continue by itself"
+    "waiting_resume": "Usage limit reached: the task will continue by itself",
+    "task_question": "Claude has a question for you"
   },
   "spending": {
     "title": "Spending",
@@ -940,12 +963,16 @@
     "lastKnown": "Last known list (not checked again)."
   },
   "thread": {
-    "title": "Whole thread",
+    "title": "Discussion thread",
     "sidebar": "Whole thread",
     "intro": "Every conversation of this project, one after the other, read as a single one that goes on. Sessions: {{count}}",
     "olderSessions": "Earlier sessions ({{count}})",
     "openAlone": "Open this session alone",
-    "empty": "No conversation in this project yet."
+    "empty": "No conversation in this project yet. Write your first request below.",
+    "goesOn": "Your request goes on in this project's conversation: Claude keeps what was said.",
+    "goesOnHeavy": "This conversation is very long: your request starts a fresh session with a summary of it (cheaper).",
+    "backHint": "Put the project back as it was right after this task (your current files are saved first).",
+    "allPoints": "Every return point of the project"
   },
   "batch": {
     "title": "Requests that can wait",
@@ -1014,7 +1041,8 @@
       "help": "This help",
       "quit": "Leave",
       "data": "Your data: daily copies, error log, move to another computer"
-    }
+    },
+    "answerHint": "Type your answer and press Enter: the work goes on."
   },
   "pro": {
     "settings": {
@@ -1105,6 +1133,28 @@
     "v0_1_32": "A task stopped by the usage limit now really continues by itself after the reset, and its page has \"Continue now\".\n\"Continue\" in its conversation goes on with that task instead of asking which one.\nThe task page is kept while you look at other pages or projects, and its progress bar shows again.\nNew project: choose its name and its folder.",
     "v0_1_33": "A green dot next to a project shows that something is under way in it (a request being prepared, a task or a question running, a task continued after the limit).\nIt goes out when the work is done.",
     "v0_1_34": "A red square next to a working project stops its work; what was done is kept and a stopped task can be continued.\nThe discussion thread shows the work running in its project live, with Open the task and Stop.",
-    "v0_1_35": "The discussion thread now shows the page of the task under way on top: questions, quote, work in progress with Stop.\nClicking the project finds it again."
+    "v0_1_35": "The discussion thread now shows the page of the task under way on top: questions, quote, work in progress with Stop.\nClicking the project finds it again.",
+    "v0_1_36": "One discussion thread per project: write your next request under it, go back to any task from it.\nClaude can stop to ask you a question during the work, then goes on with your answer.\nLaunch buttons for what was made, and requests planned for a day and time.\nSkills and connectors suggested with the quote, and a Memory page to sort what Baguette and Claude Code remember."
+  },
+  "help": {
+    "title": "This may help",
+    "later": "Not now",
+    "skills": "Ready-made skills for this kind of work: {{names}}.",
+    "install": "Install them",
+    "read": "Read {{name}}",
+    "installed": "Installed: {{names}}",
+    "connectors": "Your request names {{names}}, not connected to Claude yet. Connect it so Claude can use it.",
+    "connect": "Connect on claude.ai"
+  },
+  "memory": {
+    "title": "Memory",
+    "intro": "What Baguette (your answers to its questions) and Claude Code (its own notes on this project) remember. A memory both share is shown once.",
+    "empty": "Nothing remembered for this project yet.",
+    "filter": "Search the memory",
+    "both": "Baguette + Claude Code",
+    "forget": "Forget",
+    "forgetConfirm": "Forget it",
+    "forgetBoth": "Forgotten by Baguette and by Claude Code. This cannot be undone.",
+    "forgetOne": "Forgotten for good. This cannot be undone."
   }
 }

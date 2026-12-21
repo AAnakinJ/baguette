@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, isApiError, on } from "../lib/api";
 import type { Answer, AppStatus, ClientQuote, Effort, LiveEvent, ProjectView, TaskRecord, TaskSpec } from "../lib/types";
-import { cutShort } from "../lib/types";
+import { cutShort, HEAVY_CONTEXT } from "../lib/types";
+import { HelpCard, LaunchBar, ModelLine, QuestionCard } from "./TaskExtras";
 import { amount, duration, minutes, moment, money, percent, retryKey } from "../lib/format";
 import { Card, ErrorBanner, Segmented, Spinner } from "../lib/ui";
 import { BatchWait, canDefer, NotUrgent } from "./Batch";
@@ -25,7 +26,10 @@ export function TaskFlow({
   onNew,
   onTask,
   resumeOnOpen,
+  latest,
 }: {
+  /** The latest conversation of the project's thread: a new request goes on in it. */
+  latest?: { id: string; contextTokens: number } | null;
   project: ProjectView;
   status: AppStatus;
   taskId: string | null;
@@ -142,9 +146,16 @@ export function TaskFlow({
     }
   }
 
-  /** Without `start`: the request written in the box (cleared once it became a task). */
-  async function prepare(start?: () => Promise<TaskRecord>): Promise<boolean> {
-    const started = await guard("preparing", start ?? (() => api.taskStart(project.project.id, request, deferred)));
+  /** Without `start`: the request written in the box (cleared once it became a task). In a
+   * thread that already has a conversation, the request goes on in it (with a summary instead,
+   * when that conversation has grown very long), so the project stays one conversation. */
+  async function prepare(start?: () => Promise<TaskRecord>, fresh = false): Promise<boolean> {
+    const pid = project.project.id;
+    const fallback = () =>
+      latest && !deferred
+        ? (fresh !== latest.contextTokens >= HEAVY_CONTEXT ? api.conversationRestart(pid, latest.id, request) : api.conversationContinue(pid, latest.id, request))
+        : api.taskStart(pid, request, deferred);
+    const started = await guard("preparing", start ?? fallback);
     if (!started) return false;
     if (!start) {
       setRequest("");
@@ -163,13 +174,29 @@ export function TaskFlow({
     return true;
   }
 
-  async function hold(when: WaitWhen) {
+  async function hold(when: WaitWhen, at?: number) {
     try {
-      setWaiting(await api.waitingAdd(project.project.id, request, mode === "question", when));
+      setWaiting(await api.waitingAdd(project.project.id, request, mode === "question", when, at));
       setRequest("");
     } catch (e) {
       setError(e);
     }
+  }
+
+  /** The answers to what Claude asked: the work goes on where it stopped. */
+  async function answerQuestions(tk: TaskRecord, text: string) {
+    setEvents([]);
+    setLiveCost(0);
+    const off = await on<LiveEvent>("task-event", (ev) => {
+      if (ev.task_id !== tk.id) return;
+      setEvents((list) => [...list.slice(-300), ev]);
+      setLiveCost(ev.cost_so_far_usd);
+    });
+    const done = await guard("running", () => api.taskAnswer(tk.id, text));
+    off();
+    if (done) setTask(done);
+    else api.taskGet(tk.id).then(setTask).catch(() => undefined);
+    changed();
   }
 
   async function plan(tk: TaskRecord, answers: Answer[]) {
@@ -253,16 +280,23 @@ export function TaskFlow({
   }
 
   const stage = busy === "asking" ? "asking" : !task ? "compose" : task.kind === "question" ? "answer" : busy === "running" || attached ? "running" : task.status === "draft" ? "grill" : task.status === "planned" || task.status === "blocked" ? "quote" : "report";
-  // Each new step (questions, quote, work, report) starts at its top, not where the last one was scrolled.
+  // Each new step (questions, quote, work, report) starts at its top, under the thread.
+  const root = useRef<HTMLDivElement>(null);
+  const firstStage = useRef(true);
   useEffect(() => {
-    document.querySelector(".main")?.scrollTo({ top: 0 });
+    if (firstStage.current) {
+      firstStage.current = false;
+      return;
+    }
+    root.current?.scrollIntoView({ block: "start" });
   }, [stage]);
+  const asks = !!task?.attempts?.[task.attempts.length - 1]?.questions?.length;
   const question = mode === "question";
   const submit = () => (question ? ask() : prepare());
   const canSubmit = !!request.trim() && !blocked;
 
   return (
-    <div className="flow">
+    <div className="flow" ref={root}>
       <ErrorBanner error={error} t={t} onClose={() => setError(null)} />
       <BatchWait keys={[`draft:${project.project.id}`, `ask:${project.project.id}`, ...(task ? [task.id, `draft:${task.id}`] : [])]} />
 
@@ -305,13 +339,21 @@ export function TaskFlow({
             </div>
           )}
           {canDefer(status.settings) && busy === null && <NotUrgent checked={later} question={question} onChange={setLater} />}
+          {latest && !question && <p className="muted small">{t(latest.contextTokens >= HEAVY_CONTEXT ? "thread.goesOnHeavy" : "thread.goesOn")}</p>}
           <div className="row end">
             {busy === "preparing" ? (
               <Spinner label={t("task.preparing")} />
             ) : (
-              <button className="btn" disabled={!canSubmit} onClick={() => void submit()}>
-                {question ? t("ask.submit") : t("task.prepare")}
-              </button>
+              <>
+                {latest && !question && (
+                  <button className="btn-ghost btn-small" disabled={!canSubmit} title={t("conversations.restartHelp")} onClick={() => void prepare(undefined, true)}>
+                    {latest.contextTokens >= HEAVY_CONTEXT ? t("conversations.continueAnyway") : t("conversations.restartButton")}
+                  </button>
+                )}
+                <button className="btn" disabled={!canSubmit} onClick={() => void submit()}>
+                  {question ? t("ask.submit") : t("task.prepare")}
+                </button>
+              </>
             )}
           </div>
           {waiting && <UsageLine usage={waiting.usage} />}
@@ -406,6 +448,8 @@ export function TaskFlow({
         </Card>
       )}
 
+      {stage === "quote" && task && <HelpCard task={task} projectId={project.project.id} />}
+
       {stage === "quote" && task && task.quote && task.spec && (
         <QuoteStage
           task={task}
@@ -446,7 +490,11 @@ export function TaskFlow({
         </Card>
       )}
 
-      {stage === "report" && task && (
+      {stage === "report" && task && asks && <QuestionCard task={task} busy={!!busy} onAnswer={(text) => void answerQuestions(task, text)} />}
+
+      {stage === "report" && task && <LaunchBar task={task} />}
+
+      {stage === "report" && task && !asks && (
         <ResumeNotice
           task={task}
           onResume={() => void resume(task)}
@@ -699,6 +747,7 @@ function QuoteStage({
                   : t("task.estimateNote")}
             </p>
             {sub && !q.quota!.measured && <p>{t("task.estimateUnmeasured")}</p>}
+            <ModelLine task={task} />
           </div>
         </div>
         {split && (
@@ -833,6 +882,8 @@ export function EventFeed({ events }: { events: LiveEvent[] }) {
             return [{ i, kind: "warn", text: t(retryKey(ev.reason)) }];
           case "model_switched":
             return [{ i, kind: "warn", text: t("event.modelSwitched", { model: ev.model }) }];
+          case "needs_person":
+            return [{ i, kind: "warn", text: `❓ ${ev.detail}` }];
           default:
             return [];
         }

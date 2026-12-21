@@ -28,6 +28,8 @@ pub enum StopReason {
     RetryLimit,
     /// Close to the cap, to go on with a cheaper model. Never the end of a task.
     NearCap,
+    /// Claude stopped to ask the person something (set by the task, never by the runner).
+    Question,
 }
 
 /// Running token/cost tally. Each assistant message is counted once even if the stream
